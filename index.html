@@ -1630,7 +1630,595 @@
       min-height: calc(100dvh - 58px);
       padding: 16px;
     }
-  </style>
+  
+
+/* === Integração Parte 1: vídeo, recorte e compressão === */
+.post-media {
+      width: 100%;
+      max-height: 560px;
+      object-fit: contain;
+      border-radius: 14px;
+      border: 1px solid var(--gold-border);
+      margin-bottom: 8px;
+      display: block;
+      background: #000;
+    }
+
+    .sb-video-stage {
+      position: relative;
+      width: 100%;
+      border-radius: 14px;
+      overflow: hidden;
+      margin-bottom: 8px;
+      background: #000;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .sb-video-stage .post-media {
+      margin-bottom: 0;
+      border: none;
+      pointer-events: none;
+    }
+
+    .sb-video-poster-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+      pointer-events: none;
+      z-index: 2;
+      display: none;
+    }
+
+    .sb-video-stage.is-paused .sb-video-poster-canvas.has-frame {
+      display: block;
+    }
+
+    .sb-video-overlay {
+      position: absolute;
+      inset: 0;
+      background: transparent !important;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .sb-video-overlay.is-playing,
+    .sb-video-stage:hover .sb-video-overlay.is-playing {
+      opacity: 0 !important;
+    }
+
+    .sb-video-play-btn {
+      background: transparent !important;
+      border: none !important;
+      color: transparent !important;
+      opacity: 0 !important;
+      font-size: 28px;
+      line-height: 1;
+      padding: 8px 12px;
+      cursor: pointer;
+      box-shadow: none !important;
+      animation: none !important;
+      outline: none !important;
+      pointer-events: none;
+    }
+
+    .sb-pending-bar {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+      min-width: 0;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      background: #0e1222;
+      border: 1px solid var(--gold-border);
+      border-radius: 16px;
+      pointer-events: auto;
+    }
+
+    .sb-pending-bar.active {
+      display: flex;
+    }
+
+    .sb-pending-top-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .sb-pending-thumb-box {
+      position: relative;
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--gold-accent);
+      background: #000;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .sb-pending-thumb-box img,
+    .sb-pending-thumb-box video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      cursor: pointer;
+    }
+
+    .sb-pending-meta {
+      flex: 1;
+      min-width: 0;
+      font-size: 11.5px;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+
+    .sb-trim-drawer {
+      background: #090c18;
+      border: 1px solid var(--gold-accent);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .sb-trim-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gold-accent);
+    }
+
+    .sb-trim-player-stage {
+      position: relative;
+      width: 100%;
+      max-height: 290px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #000;
+      border: 1px solid rgba(251, 191, 36, .25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sb-trim-stage-video {
+      width: 100%;
+      max-height: 290px;
+      object-fit: contain;
+      display: block;
+      background: #000;
+    }
+
+    .sb-trim-center-pill {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 9999px;
+      background: rgba(15, 20, 36, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      z-index: 4;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    }
+
+    .sb-trim-center-pill:active {
+      transform: translate(-50%, -50%) scale(0.96);
+    }
+
+    .sb-trim-timeline-shell {
+      display: flex;
+      align-items: stretch;
+      width: 100%;
+      padding: 4px 0;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .sb-trim-track-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      height: 58px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #14192b;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .sb-trim-frames-strip {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .sb-trim-frame-tile {
+      flex: 1;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      min-width: 0;
+    }
+
+    .sb-trim-dim-left,
+    .sb-trim-dim-right {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: rgba(4, 6, 14, 0.72);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .sb-trim-dim-left {
+      left: 0;
+      width: 0%;
+    }
+
+    .sb-trim-dim-right {
+      right: 0;
+      width: 0%;
+    }
+
+    .sb-trim-selection-box {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0%;
+      width: 100%;
+      border-top: 3px solid #ffffff;
+      border-bottom: 3px solid #ffffff;
+      box-sizing: border-box;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .sb-trim-handle {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 28px;
+      background: #ffffff;
+      color: #0b0f1c;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: ew-resize;
+      pointer-events: auto;
+      z-index: 9;
+      touch-action: none;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.75);
+    }
+
+    .sb-trim-handle-start {
+      border-radius: 12px 0 0 12px;
+    }
+
+    .sb-trim-handle-end {
+      border-radius: 0 12px 12px 0;
+      z-index: 10;
+    }
+
+    .sb-trim-handle-bar {
+      width: 3px;
+      height: 22px;
+      border-radius: 99px;
+      background: #1e2438;
+    }
+
+    .sb-trim-playhead {
+      position: absolute;
+      top: -2px;
+      bottom: -2px;
+      width: 3px;
+      background: #ffffff;
+      border-radius: 99px;
+      box-shadow: 0 0 8px rgba(0, 0, 0, 0.85);
+      z-index: 5;
+      pointer-events: none;
+      left: 0%;
+    }
+
+    .sb-trim-summary-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--gold-accent);
+      font-weight: 700;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(14, 18, 34, .9);
+      border: 1px solid rgba(251, 191, 36, .28);
+      line-height: 1.4;
+    }
+
+    .sb-trim-countdown-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--gold-accent);
+      background: #141b34;
+      border: 1px solid var(--gold-border);
+      padding: 4px 9px;
+      border-radius: 9999px;
+      line-height: 1.2;
+    }
+
+    .sb-compress-prompt-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .sb-compress-prompt-text {
+      flex: 1;
+      min-width: 0;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--gold-accent);
+      line-height: 1.35;
+    }
+
+    .sb-compress-strip {
+      position: relative;
+      width: 100%;
+      min-width: 0;
+      height: 28px;
+      border-radius: 9999px;
+      overflow: hidden;
+      background: #141b34;
+      border: 1px solid var(--gold-border);
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .sb-compress-strip-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0%;
+      background: linear-gradient(90deg, rgba(251, 191, 36, 0.34), rgba(251, 191, 36, 0.58));
+      transition: width 0.2s linear;
+      pointer-events: none;
+    }
+
+    .sb-compress-strip-content {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      min-width: 0;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .sb-compress-strip-label {
+      color: var(--gold-accent);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .sb-compress-strip-pct {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--gold-accent);
+      flex-shrink: 0;
+    }
+
+    .sb-compress-details-flat {
+      width: 100%;
+      min-width: 0;
+      padding-top: 6px;
+      border-top: 1px solid rgba(251, 191, 36, 0.16);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sb-compress-info-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 11.5px;
+      color: var(--text-main);
+      min-width: 0;
+    }
+
+    .sb-compress-info-lines strong {
+      color: var(--gold-accent);
+    }
+
+    .sb-compress-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .floating-composer-wrapper {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 760px;
+      padding: 0 20px;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      pointer-events: none;
+    }
+
+    .floating-composer-wrapper.hidden-in-challenge {
+      display: none !important;
+    }
+
+    .composer-toggle-fab {
+      pointer-events: auto;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #0e1222;
+      border: 1.5px solid var(--gold-accent);
+      color: var(--gold-accent);
+      font-size: 17px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .gemini-composer {
+      pointer-events: auto;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      background: #0e1222;
+      border: 1.5px solid var(--gold-accent);
+      border-radius: 9999px;
+      width: 100%;
+    }
+
+    .floating-composer-wrapper.expanded .composer-toggle-fab {
+      display: none;
+    }
+
+    .floating-composer-wrapper.expanded .gemini-composer {
+      display: flex;
+    }
+
+    .composer-plus-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1.5px solid var(--gold-accent);
+      background: #141b34;
+      color: var(--gold-accent);
+      font-size: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .composer-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text-main);
+      font-size: 13.5px;
+      outline: none;
+      padding: 6px 4px;
+    }
+
+    .composer-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .composer-send-btn {
+      background: #141b34;
+      border: 1px solid var(--gold-accent);
+      color: var(--gold-accent);
+      font-size: 18px;
+      font-weight: 700;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border-radius: 50%;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .chat-msg img,
+    .chat-msg video {
+      width: 100%;
+      max-height: 320px;
+      object-fit: contain;
+      border-radius: 10px;
+      margin-top: 6px;
+      background: #000;
+    }
+
+    .chat-composer {
+      flex-shrink: 0;
+      margin-top: 8px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 6px 10px;
+      background: #0e1222;
+      border: 1.5px solid var(--gold-accent);
+      border-radius: 9999px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, .8);
+    }
+
+    .chat-composer input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      color: var(--text-main);
+      font-size: 13.5px;
+      outline: none;
+      padding: 6px 4px;
+    }
+</style>
 </head>
 
 <body class="notranslate">
@@ -1970,6 +2558,7 @@
 
         <input type="file" id="challengeCameraInput" accept="image/*,video/*" capture="environment" style="display:none;">
         <input type="file" id="challengeGalleryInput" accept="image/*,video/*" style="display:none;">
+        <div id="challengePendingPreviewBar" class="sb-pending-bar"></div>
       </div>
 
       <div class="feed-list" id="challengeFeedList"></div>
@@ -2147,6 +2736,7 @@
     <div class="gemini-composer">
       <button type="button" class="composer-plus-btn" onclick="openMediaActionSheet()" title="Câmera e Galeria">+</button>
       <input type="file" id="universalMediaInput" accept="image/*,video/*" style="display:none;">
+      <div id="mainPendingPreviewBar" class="sb-pending-bar"></div>
       <input type="text" id="mainComposerInput" class="composer-input" placeholder="Escreva no Sher Bluss...">
       <button type="button" id="mainSendBtn" class="composer-send-btn" onclick="submitPost()">➤</button>
     </div>
@@ -3831,6 +4421,36 @@
       });
     }
 
+    // Progressão visual das curtidas: a flor muda conforme o total de likes.
+    function getFlowerForLikes(likesCount) {
+      const n = Math.max(0, Number(likesCount) || 0);
+      if (n >= 96) return '💐';
+      if (n >= 48) return '🪷';
+      if (n >= 24) return '🌹';
+      if (n >= 12) return '🌺';
+      if (n >= 6) return '🌼';
+      if (n >= 3) return '🌸';
+      return '🌷';
+    }
+
+    function updatePostLikeElementsInDom(postId, likesCount, isLiked) {
+      const count = Math.max(0, Number(likesCount) || 0);
+      const flower = getFlowerForLikes(count);
+      const card = document.getElementById(`post_card_${postId}`);
+      const buttons = card
+        ? card.querySelectorAll('.like-umbrella-btn')
+        : document.querySelectorAll('.like-umbrella-btn');
+      buttons.forEach(btn => {
+        if (btn.closest(`#post_card_${postId}`) || !card) {
+          btn.classList.toggle('liked', !!isLiked);
+          const flowerEl = btn.querySelector('.like-flower-icon');
+          const countEl = btn.querySelector('.like-count-num');
+          if (flowerEl) flowerEl.textContent = flower;
+          if (countEl) countEl.textContent = String(count);
+        }
+      });
+    }
+
     function renderWeeklyPodiumCarousel() {
       const topThree = getWeeklyTopThreePhotos();
 
@@ -3844,7 +4464,7 @@
         if (winner) {
           if (winner.media) img.src = winner.media;
           label.textContent = maskHandle(winner.authorHandle, winner.author);
-          biasEl.textContent = `${winner.likes || 0} 🌸 • ${winner.biasName || 'Foto'}`;
+          biasEl.textContent = `${winner.likes || 0} ${getFlowerForLikes(winner.likes || 0)} • ${winner.biasName || 'Foto'}`;
         } else {
           label.textContent = `${rank}º Pódio`;
           biasEl.textContent = 'Aguardando';
@@ -4693,10 +5313,7 @@
     document.getElementById('biasFrontalFile').addEventListener('change', e => previewBiasSquarePhoto(e));
     document.getElementById('challengeSelectedBiasInput').addEventListener('input', e => filterChallengeBiasList(e.target.value));
     document.getElementById('challengeSelectedBiasInput').addEventListener('focus', e => filterChallengeBiasList(e.target.value));
-    document.getElementById('challengeCameraInput').addEventListener('change', e => handleChallengeMediaSelected(e));
-    document.getElementById('challengeGalleryInput').addEventListener('change', e => handleChallengeMediaSelected(e));
-    document.getElementById('universalMediaInput').addEventListener('change', e => handleUniversalMediaSelected(e));
-    document.getElementById('globalSearchInput').addEventListener('input', () => executeGlobalSearch());
+document.getElementById('globalSearchInput').addEventListener('input', () => executeGlobalSearch());
     document.getElementById('globalSearchInput').addEventListener('keyup', e => {
       if (e.key === 'Enter') executeGlobalSearch();
     });
@@ -5935,21 +6552,15 @@
         const prevLikes = post.likes || 0;
         const prevDailyVotes = { ...appState.dailyVotes };
 
-        const btnEl = document.querySelector(`#post_card_${postId} .like-umbrella-btn`);
-        const spanCount = btnEl ? btnEl.querySelector('span:last-child') : null;
-
         if (already) {
-          if (btnEl) btnEl.classList.remove('liked');
-          if (spanCount) spanCount.textContent = Math.max(0, prevLikes - 1);
           post.likedBy = prevLikedBy.filter(u => u !== appState.user.uid);
           post.likes = Math.max(0, prevLikes - 1);
         } else {
-          if (btnEl) btnEl.classList.add('liked');
-          if (spanCount) spanCount.textContent = prevLikes + 1;
           post.likedBy = [...prevLikedBy, appState.user.uid];
           post.likes = prevLikes + 1;
         }
 
+        updatePostLikeElementsInDom(postId, post.likes, !already);
         renderWeeklyPodiumCarousel();
 
         try {
@@ -5983,6 +6594,7 @@
           post.likes = prevLikes;
           appState.dailyVotes = prevDailyVotes;
           saveLocal();
+          updatePostLikeElementsInDom(postId, prevLikes, prevLikedBy.includes(appState.user.uid));
           renderAll();
           console.error(e);
         }
@@ -6502,8 +7114,8 @@
 
           <div class="post-actions-clean" style="margin-top:8px;">
             <button type="button" class="like-umbrella-btn ${isLiked ? 'liked' : ''}" onclick="toggleLikeUmbrella('${escapeAttr(post.id)}')">
-              <span>🌸</span>
-              <span>${post.likes || 0}</span>
+              <span class="like-flower-icon">${getFlowerForLikes(post.likes || 0)}</span>
+              <span class="like-count-num">${post.likes || 0}</span>
             </button>
           </div>
         </article>
@@ -6611,6 +7223,7 @@
         : '<div class="glass-panel empty-state-box">Você ainda não adicionou amigos. Visite o perfil de alguém e clique em "Quero assistir um dorama"!</div>';
 
       updateNotifBadge();
+      if (window.observeFeedVideos) window.observeFeedVideos();
     }
 
     function updateNotifBadge() {
@@ -6685,6 +7298,2061 @@
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
-  </script>
+  
+/* === Integração Parte 1: fluxo de mídia, recorte e compressão === */
+(function () {
+    function syncPlayIconForVideo(videoEl, isPlaying) {
+      if (!videoEl) return;
+      const stage = videoEl.closest('.sb-video-stage');
+      if (!stage) return;
+      const overlay = stage.querySelector('.sb-video-overlay');
+      const btn = stage.querySelector('.sb-video-play-btn');
+      if (isPlaying) {
+        stage.classList.remove('is-paused');
+        if (overlay) overlay.classList.add('is-playing');
+      } else {
+        stage.classList.add('is-paused');
+        if (overlay) overlay.classList.remove('is-playing');
+      }
+      if (btn) {
+        btn.textContent = isPlaying ? '❚❚' : '▶';
+        btn.title = isPlaying ? 'Pausar vídeo' : 'Reproduzir vídeo';
+      }
+    }
+
+    function pauseOtherVideos(exceptVideo = null) {
+      document.querySelectorAll('video').forEach(v => {
+        if (v !== exceptVideo && !v.dataset.sbKeepAlive) {
+          try {
+            if (!v.paused) v.pause();
+          } catch (e) {}
+          syncPlayIconForVideo(v, false);
+        }
+      });
+    }
+
+    function pauseAllVideos() {
+      pauseOtherVideos(null);
+    }
+
+    document.addEventListener('play', (e) => {
+      const target = e.target;
+      if (target && target.tagName === 'VIDEO') {
+        pauseOtherVideos(target);
+        syncPlayIconForVideo(target, true);
+      }
+    }, true);
+
+    document.addEventListener('pause', (e) => {
+      const target = e.target;
+      if (target && target.tagName === 'VIDEO') {
+        syncPlayIconForVideo(target, false);
+      }
+    }, true);
+
+    function paintPosterCanvasFromVideo(videoEl) {
+      if (!videoEl) return;
+      const stage = videoEl.closest('.sb-video-stage');
+      const canvas = stage ? stage.querySelector('.sb-video-poster-canvas') : null;
+      if (!canvas) return;
+      const vw = videoEl.videoWidth;
+      const vh = videoEl.videoHeight;
+      if (!vw || !vh) return;
+      try {
+        canvas.width = vw;
+        canvas.height = vh;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(videoEl, 0, 0, vw, vh);
+        canvas.classList.add('has-frame');
+        videoEl.dataset.sbFirstFrameReady = '1';
+      } catch (e) {}
+    }
+
+    function ensureFirstFrameVisible(videoEl) {
+      if (!videoEl) return;
+      if (!videoEl.getAttribute('preload')) {
+        videoEl.setAttribute('preload', 'auto');
+      }
+      const stage = videoEl.closest('.sb-video-stage');
+      if (stage && videoEl.paused) {
+        stage.classList.add('is-paused');
+      }
+
+      const captureFrame = () => {
+        if (videoEl.videoWidth && videoEl.videoHeight) {
+          paintPosterCanvasFromVideo(videoEl);
+        }
+      };
+
+      if (videoEl.readyState >= 2 && videoEl.videoWidth) {
+        captureFrame();
+        return;
+      }
+
+      videoEl.addEventListener('loadeddata', () => {
+        try {
+          if (videoEl.currentTime < 0.04) videoEl.currentTime = 0.05;
+        } catch (e) {}
+        captureFrame();
+      }, { once: true });
+
+      videoEl.addEventListener('seeked', () => {
+        captureFrame();
+      }, { once: true });
+    }
+
+    const feedViewportObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        const v = entry.target;
+        if (!v || v.dataset.sbKeepAlive) return;
+        const stage = v.closest('.sb-video-stage');
+        const section = v.closest('.view-section');
+        const inActiveView = !section || section.classList.contains('active');
+
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.55 && inActiveView) {
+          if (!v.dataset.sbUserPaused && v.paused) {
+            pauseOtherVideos(v);
+            v.play().then(() => {
+              syncPlayIconForVideo(v, true);
+            }).catch(() => {
+              ensureFirstFrameVisible(v);
+              syncPlayIconForVideo(v, false);
+            });
+          }
+        } else {
+          if (!v.paused) {
+            try { v.pause(); } catch (err) {}
+          }
+          ensureFirstFrameVisible(v);
+          syncPlayIconForVideo(v, false);
+          if (stage) delete stage._sbClickTimer;
+        }
+      });
+    }, { threshold: [0, 0.25, 0.55, 0.85] });
+
+    function observeFeedVideos() {
+      document.querySelectorAll('.sb-video-stage video').forEach(v => {
+        ensureFirstFrameVisible(v);
+        if (!v.dataset.sbObserved) {
+          v.dataset.sbObserved = '1';
+          feedViewportObserver.observe(v);
+        }
+      });
+    }
+
+    window.toggleFeedVideoFullscreen = function(videoEl) {
+      if (!videoEl) return;
+      try { if (!videoEl.paused) videoEl.pause(); } catch (e) {}
+      syncPlayIconForVideo(videoEl, false);
+      ensureFirstFrameVisible(videoEl);
+      const src = videoEl.currentSrc || videoEl.getAttribute('src') || '';
+      if (src && typeof window.openLightbox === 'function') {
+        window.openLightbox(src, 'video', 'Vídeo em tela cheia');
+      }
+    };
+
+    window.handleFeedVideoStageClick = function(stageEl, event) {
+      if (event) event.stopPropagation();
+      const video = stageEl ? stageEl.querySelector('video') : null;
+      if (!video) return;
+      const src = video.currentSrc || video.getAttribute('src') || '';
+      if (src && typeof window.openLightbox === 'function') {
+        try { if (!video.paused) video.pause(); } catch (e) {}
+        ensureFirstFrameVisible(video);
+        syncPlayIconForVideo(video, false);
+        window.openLightbox(src, 'video', 'Vídeo em tela cheia');
+      }
+    };
+    window.toggleTransparentVideo = function(btnEl, event) {
+      if (event) event.stopPropagation();
+      const stage = btnEl ? btnEl.closest('.sb-video-stage') : null;
+      if (stage) {
+        window.handleFeedVideoStageClick(stage, event);
+      }
+    };
+    const CLOUDINARY_CLOUD_NAME = 'l6tlvzln';
+    const CLOUDINARY_UPLOAD_PRESET = 'umbrella';
+    const LOCAL_KEY = 'sherbluss_state_v3';
+    const MAX_FILE_BYTES = 25 * 1024 * 1024;
+    const TOLERANCE_BYTES = 25 * 1024 * 1024;
+    const MAX_COMPRESSION_ROUNDS = 3;
+    const ADMIN_UID = "AwDFf16FsOg7u95ifzz8kvmJQIf2";
+    const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+    const LONG_PRESS_DURATION_MS = 10000;
+    const SCROLL_CANCEL_THRESHOLD_PX = 4;
+    const MAX_DURATION_SECONDS = 300;
+    const COMPACT_BAR_TEXT = 'Continue usando o ShareBliss normalmente';
+    function buildTiktokUltraSettings(file, durationSec, roundIndex = 1) {
+      const dur = Math.max(1, Number(durationSec) || 1);
+      const origMB = (Number(file?.size) || 0) / (1024 * 1024);
+      const roundScale = roundIndex === 1 ? 0.65 : (roundIndex === 2 ? 0.52 : 0.42);
+      const maxRes = roundIndex === 1 ? 1080 : (roundIndex === 2 ? 720 : 540);
+      const fps = roundIndex <= 2 ? 24 : 20;
+      const audioBitrateKbps = 64;
+
+      const desiredCapMB = Math.max(2.5, 22 / Math.pow(1.45, Math.max(0, roundIndex - 1)));
+      const targetMB = Math.min(desiredCapMB, Math.max(2.0, origMB * roundScale));
+      const totalKbps = (targetMB * 8192) / dur;
+      const videoBitrateKbps = Math.round(Math.max(180, Math.min(2400, totalKbps - audioBitrateKbps)));
+
+      return {
+        maxRes,
+        fps,
+        videoBitrateKbps,
+        audioBitrateKbps,
+        sharpen: true,
+        roundIndex,
+        label: `TikTok Ultra (Rodada ${roundIndex})`
+      };
+    }
+
+    function attachVideoAudioTrackToStream(videoEl, targetStream) {
+      if (!videoEl || !targetStream) return null;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        const audioCtx = new AudioCtx();
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        const sourceNode = audioCtx.createMediaElementSource(videoEl);
+        const destNode = audioCtx.createMediaStreamDestination();
+        sourceNode.connect(destNode);
+        destNode.stream.getAudioTracks().forEach(track => {
+          targetStream.addTrack(track);
+        });
+        return {
+          close: () => {
+            try { sourceNode.disconnect(); } catch (e) {}
+            try { destNode.disconnect(); } catch (e) {}
+            try { audioCtx.close(); } catch (e) {}
+          }
+        };
+      } catch (e) {
+        return null;
+      }
+    }
+    function formatDurationLowercase(seconds) {
+      const totalSec = Math.max(0, Math.round(Number(seconds) || 0));
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      return `${mins}m${String(secs).padStart(2, '0')}s`;
+    }
+
+    function formatPlayerClock(seconds) {
+      const totalSec = Math.max(0, Math.floor(Number(seconds) || 0));
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      return `${mins}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function formatSizeMbLabel(bytes) {
+      const mb = (Number(bytes) || 0) / (1024 * 1024);
+      if (mb >= 10) return `${Math.round(mb)} MB`;
+      return `${Math.max(0.1, Number(mb.toFixed(1)))} MB`;
+    }
+
+    function estimateTrimmedSizeMb(item, selectedLenSec) {
+      const totalDur = Math.max(1, Number(item?.durationSec) || 1);
+      const activeFile = item?.workingFile || item?.file;
+      const totalBytes = Number(activeFile?.size) || 0;
+      if (!totalBytes) return '0 MB';
+      const ratio = Math.max(0.01, Math.min(1, (Number(selectedLenSec) || 0) / totalDur));
+      const estBytes = totalBytes * ratio;
+      return `~${formatSizeMbLabel(estBytes)}`;
+    }
+
+    let pendingUploadState = {
+      main: createEmptyPendingSlot(false),
+      challenge: createEmptyPendingSlot(true)
+    };
+
+    function createEmptyPendingSlot(isChallenge) {
+      return {
+        file: null,
+        workingFile: null,
+        url: '',
+        isChallenge,
+        isVideo: false,
+        durationSec: 0,
+        formattedDuration: '',
+        originalSizeMB: 0,
+        originalSizeLabel: '',
+        finalSizeLabel: '',
+        needsCompression: false,
+        awaitingUserChoice: false,
+        attemptIndex: 0,
+        maxAttempts: MAX_COMPRESSION_ROUNDS,
+        progress: 0,
+        statusText: COMPACT_BAR_TEXT,
+        feedbackMessage: '',
+        suggestTrimOnExhausted: false,
+        isCompressing: false,
+        isCompleted: false,
+        isExpanded: false,
+        trimOpen: false,
+        trimStartSec: 0,
+        trimEndSec: 0,
+        playheadSec: 0,
+        frameThumbUrls: [],
+        isGeneratingFrames: false,
+        isTrimming: false,
+        trimRemainingSec: 0,
+        trimEstimatedMbLabel: '',
+        readyToSend: false,
+        compressionExhausted: false,
+        cancelRequested: false,
+        activeCancelFn: null
+      };
+    }
+
+    function resetComposerInputAndBar() {
+      const mainInp = document.getElementById('mainComposerInput');
+      if (mainInp) mainInp.value = '';
+      const mainSendBtn = document.getElementById('mainSendBtn');
+      if (mainSendBtn) {
+        mainSendBtn.disabled = false;
+        mainSendBtn.textContent = '➤';
+      }
+      const composerWrap = document.getElementById('floatingComposerWrapper');
+      if (composerWrap) {
+        composerWrap.classList.remove('expanded');
+      }
+    }
+
+    function resetUploadAndComposerState() {
+      ['universalMediaInput', 'challengeCameraInput', 'challengeGalleryInput', 'chatMediaInput'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+
+      ['main', 'challenge'].forEach(slotKey => {
+        const slot = pendingUploadState[slotKey];
+        if (slot) {
+          slot.cancelRequested = true;
+          if (typeof slot.activeCancelFn === 'function') {
+            try { slot.activeCancelFn(); } catch (e) {}
+          }
+          if (slot.url && slot.url.startsWith('blob:')) {
+            try { URL.revokeObjectURL(slot.url); } catch (e) {}
+          }
+        }
+        pendingUploadState[slotKey] = createEmptyPendingSlot(slotKey === 'challenge');
+      });
+
+      renderPendingPreviewBars();
+      resetComposerInputAndBar();
+    }
+
+    function showSpecificUploadError(title, message) {
+      resetUploadAndComposerState();
+      showSherBlussModal({
+        title: title,
+        htmlBody: message,
+        buttons: [{
+          label: 'OK',
+          primary: true,
+          onClick: () => {
+            resetUploadAndComposerState();
+            closeSherBlussModal();
+          }
+        }]
+      });
+    }
+
+    function clearPendingSlot(slotKey, event) {
+      if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      const slot = pendingUploadState[slotKey];
+      if (slot) {
+        slot.cancelRequested = true;
+        slot.isCompressing = false;
+        if (typeof slot.activeCancelFn === 'function') {
+          try { slot.activeCancelFn(); } catch (e) {}
+        }
+        if (slot.url && slot.url.startsWith('blob:')) {
+          try { URL.revokeObjectURL(slot.url); } catch (e) {}
+        }
+      }
+      pendingUploadState[slotKey] = createEmptyPendingSlot(slotKey === 'challenge');
+      if (slotKey === 'main') {
+        const u = document.getElementById('universalMediaInput');
+        if (u) u.value = '';
+      } else {
+        const c = document.getElementById('challengeCameraInput');
+        const g = document.getElementById('challengeGalleryInput');
+        if (c) c.value = '';
+        if (g) g.value = '';
+      }
+      renderPendingPreviewBars();
+    }
+
+    window.clearPendingSlot = clearPendingSlot;
+
+    window.toggleCompressionStripExpand = function(slotKey, event) {
+      if (event) event.stopPropagation();
+      const item = pendingUploadState[slotKey];
+      if (!item || !item.isVideo) return;
+      item.isExpanded = !item.isExpanded;
+      renderPendingPreviewBars();
+    };
+
+    function normalizeTrimRange(item) {
+      const total = Math.max(1, Number(item.durationSec) || 1);
+      const minGap = total > 1 ? 1 : 0.1;
+      let start = Number(item.trimStartSec);
+      let end = Number(item.trimEndSec);
+      if (!Number.isFinite(start) || start < 0) start = 0;
+      if (!Number.isFinite(end) || end <= 0 || end > total) end = total;
+      if (start > total - minGap) start = Math.max(0, total - minGap);
+      if (end < start + minGap) end = Math.min(total, start + minGap);
+      item.trimStartSec = Number(start.toFixed(1));
+      item.trimEndSec = Number(end.toFixed(1));
+      if (!Number.isFinite(item.playheadSec) || item.playheadSec < item.trimStartSec || item.playheadSec > item.trimEndSec) {
+        item.playheadSec = item.trimStartSec;
+      }
+    }
+
+    async function generateFilmstripFrames(videoUrl, durationSec, tileCount = 7) {
+      return new Promise((resolve) => {
+        if (!videoUrl) {
+          resolve([]);
+          return;
+        }
+        const vid = document.createElement('video');
+        vid.src = videoUrl;
+        vid.muted = true;
+        vid.playsInline = true;
+        vid.preload = 'auto';
+        vid.dataset.sbKeepAlive = '1';
+
+        const dur = Math.max(1, Number(durationSec) || 1);
+        const canvas = document.createElement('canvas');
+        canvas.width = 96;
+        canvas.height = 68;
+        const ctx = canvas.getContext('2d');
+        const thumbs = [];
+        let idx = 0;
+        let finished = false;
+
+        const done = () => {
+          if (finished) return;
+          finished = true;
+          try { vid.pause(); } catch (e) {}
+          try { vid.src = ''; } catch (e) {}
+          resolve(thumbs);
+        };
+
+        const captureAt = (timeSec) => {
+          vid.onseeked = () => {
+            try {
+              ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+              thumbs.push(canvas.toDataURL('image/jpeg', 0.65));
+            } catch (e) {}
+            idx++;
+            if (idx < tileCount) {
+              const nextT = Math.min(dur - 0.05, ((idx + 0.5) / tileCount) * dur);
+              captureAt(Math.max(0, nextT));
+            } else {
+              done();
+            }
+          };
+          vid.currentTime = Math.max(0, Math.min(dur - 0.05, timeSec));
+        };
+
+        vid.onloadedmetadata = () => {
+          captureAt(Math.min(dur - 0.05, (0.5 / tileCount) * dur));
+        };
+        vid.onerror = () => done();
+        setTimeout(() => done(), 4000);
+      });
+    }
+
+    window.toggleVideoTrimDrawer = async function(slotKey, event) {
+      if (event) event.stopPropagation();
+      const item = pendingUploadState[slotKey];
+      if (!item || !item.isVideo || item.isCompressing || item.isTrimming) return;
+      normalizeTrimRange(item);
+      item.trimOpen = !item.trimOpen;
+      renderPendingPreviewBars();
+
+      if (item.trimOpen) {
+        if (!item.frameThumbUrls || !item.frameThumbUrls.length) {
+          item.isGeneratingFrames = true;
+          const frames = await generateFilmstripFrames(item.url, item.durationSec, 7);
+          item.isGeneratingFrames = false;
+          if (item.trimOpen && frames.length) {
+            item.frameThumbUrls = frames;
+            renderPendingPreviewBars();
+          }
+        }
+        const vid = document.getElementById(`sbTrimStageVideo_${slotKey}`);
+        if (vid) {
+          try { vid.currentTime = item.trimStartSec || 0; } catch (e) {}
+        }
+        syncTrimVisualsInDom(slotKey);
+      } else {
+        const vid = document.getElementById(`sbTrimStageVideo_${slotKey}`);
+        if (vid) {
+          try { vid.pause(); } catch (e) {}
+        }
+      }
+    };
+
+    window.toggleTrimStagePlayback = function(slotKey, event) {
+      if (event) event.stopPropagation();
+      const item = pendingUploadState[slotKey];
+      const vid = document.getElementById(`sbTrimStageVideo_${slotKey}`);
+      if (!item || !vid) return;
+      normalizeTrimRange(item);
+
+      if (vid.paused) {
+        pauseOtherVideos(vid);
+        if (vid.currentTime < item.trimStartSec - 0.05 || vid.currentTime >= item.trimEndSec - 0.05) {
+          try { vid.currentTime = item.trimStartSec; } catch (e) {}
+        }
+        vid.play().catch(() => {});
+      } else {
+        vid.pause();
+      }
+      syncTrimVisualsInDom(slotKey);
+    };
+
+    window.onTrimVideoTimeUpdate = function(slotKey) {
+      const item = pendingUploadState[slotKey];
+      const vid = document.getElementById(`sbTrimStageVideo_${slotKey}`);
+      if (!item || !vid) return;
+      normalizeTrimRange(item);
+      item.playheadSec = vid.currentTime;
+
+      if (!vid.paused && vid.currentTime >= item.trimEndSec) {
+        vid.pause();
+        try { vid.currentTime = item.trimStartSec; } catch (e) {}
+        item.playheadSec = item.trimStartSec;
+      }
+      syncTrimVisualsInDom(slotKey);
+    };
+
+    function syncTrimVisualsInDom(slotKey) {
+      const item = pendingUploadState[slotKey];
+      if (!item) return;
+      normalizeTrimRange(item);
+
+      const totalDur = Math.max(1, Number(item.durationSec) || 1);
+      const selLen = Math.max(0.1, item.trimEndSec - item.trimStartSec);
+      const startPct = Math.max(0, Math.min(100, (item.trimStartSec / totalDur) * 100));
+      const endPct = Math.max(startPct, Math.min(100, (item.trimEndSec / totalDur) * 100));
+      const widthPct = Math.max(0, endPct - startPct);
+      const rightDimPct = Math.max(0, 100 - endPct);
+      const playPct = Math.max(startPct, Math.min(endPct, ((item.playheadSec || item.trimStartSec) / totalDur) * 100));
+
+      const dimLeft = document.getElementById(`sbTrimDimLeft_${slotKey}`);
+      const dimRight = document.getElementById(`sbTrimDimRight_${slotKey}`);
+      const selBox = document.getElementById(`sbTrimSelBox_${slotKey}`);
+      const startHandle = document.getElementById(`sbTrimHandleStart_${slotKey}`);
+      const endHandle = document.getElementById(`sbTrimHandleEnd_${slotKey}`);
+      const playhead = document.getElementById(`sbTrimPlayhead_${slotKey}`);
+      const clockLbl = document.getElementById(`sbTrimClockPill_${slotKey}`);
+      const playIcon = document.getElementById(`sbTrimPlayIcon_${slotKey}`);
+      const sumLbl = document.getElementById(`sbTrimSummary_${slotKey}`);
+      const vid = document.getElementById(`sbTrimStageVideo_${slotKey}`);
+
+      if (dimLeft) dimLeft.style.width = `${startPct}%`;
+      if (dimRight) dimRight.style.width = `${rightDimPct}%`;
+      if (selBox) {
+        selBox.style.left = `${startPct}%`;
+        selBox.style.width = `${widthPct}%`;
+      }
+      if (startHandle) {
+        startHandle.style.left = `clamp(0px, calc(${startPct}% - ${(startPct / 100) * 28}px), calc(100% - 28px))`;
+      }
+      if (endHandle) {
+        endHandle.style.left = `clamp(0px, calc(${endPct}% - 28px), calc(100% - 28px))`;
+      }
+      if (playhead) playhead.style.left = `${playPct}%`;
+
+      const curClock = formatPlayerClock(item.playheadSec || item.trimStartSec);
+      const selClock = formatPlayerClock(selLen);
+      if (clockLbl) clockLbl.textContent = `${curClock} / ${selClock}`;
+      if (playIcon) playIcon.textContent = vid && !vid.paused ? '❚❚' : '▶';
+      if (sumLbl) {
+        const estMb = estimateTrimmedSizeMb(item, selLen);
+        sumLbl.textContent = `Corte: ${formatPlayerClock(item.trimStartSec)} até ${formatPlayerClock(item.trimEndSec)} • Tamanho do vídeo: ${formatDurationLowercase(selLen)} | ${estMb}`;
+      }
+    }
+
+    window.startTimelineHandleDrag = function(slotKey, handleType, event) {
+      event.preventDefault();
+      event.stopPropagation();
+      const item = pendingUploadState[slotKey];
+      const trackEl = document.getElementById(`sbTrimTrack_${slotKey}`);
+      const vid = document.getElementById(`sbTrimStageVideo_${slotKey}`);
+      if (!item || !trackEl) return;
+
+      if (vid && !vid.paused) {
+        try { vid.pause(); } catch (e) {}
+      }
+
+      const totalDur = Math.max(1, Number(item.durationSec) || 1);
+      const minGap = totalDur > 1 ? 1 : 0.1;
+      const initialSpan = Math.max(minGap, item.trimEndSec - item.trimStartSec);
+
+      const rect0 = trackEl.getBoundingClientRect();
+      const startRatio0 = rect0.width ? Math.max(0, Math.min(1, (event.clientX - rect0.left) / rect0.width)) : 0;
+      const startTime0 = startRatio0 * totalDur;
+      const offsetFromStart = startTime0 - item.trimStartSec;
+
+      const updateFromClientX = (clientX) => {
+        const rect = trackEl.getBoundingClientRect();
+        if (!rect.width) return;
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        const timeAtPos = Number((ratio * totalDur).toFixed(1));
+
+        if (handleType === 'start') {
+          const maxStart = Math.max(0, item.trimEndSec - minGap);
+          item.trimStartSec = Math.max(0, Math.min(maxStart, timeAtPos));
+          item.playheadSec = item.trimStartSec;
+          if (vid) {
+            try { vid.currentTime = item.trimStartSec; } catch (e) {}
+          }
+        } else if (handleType === 'end') {
+          const minEnd = Math.min(totalDur, item.trimStartSec + minGap);
+          item.trimEndSec = Math.max(minEnd, Math.min(totalDur, timeAtPos));
+          item.playheadSec = item.trimEndSec;
+          if (vid) {
+            try { vid.currentTime = item.trimEndSec; } catch (e) {}
+          }
+        } else if (handleType === 'segment') {
+          let nextStart = Number((timeAtPos - offsetFromStart).toFixed(1));
+          if (nextStart < 0) nextStart = 0;
+          if (nextStart + initialSpan > totalDur) nextStart = Math.max(0, Number((totalDur - initialSpan).toFixed(1)));
+          item.trimStartSec = nextStart;
+          item.trimEndSec = Number(Math.min(totalDur, nextStart + initialSpan).toFixed(1));
+          item.playheadSec = item.trimStartSec;
+          if (vid) {
+            try { vid.currentTime = item.trimStartSec; } catch (e) {}
+          }
+        } else {
+          item.playheadSec = Math.max(item.trimStartSec, Math.min(item.trimEndSec, timeAtPos));
+          if (vid) {
+            try { vid.currentTime = item.playheadSec; } catch (e) {}
+          }
+        }
+        syncTrimVisualsInDom(slotKey);
+      };
+
+      updateFromClientX(event.clientX);
+
+      const onMove = (moveEv) => {
+        updateFromClientX(moveEv.clientX);
+      };
+
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    };
+
+    function updateTrimProgressInPlace(slotKey, remainingSec, estMbLabel) {
+      const cdEl = document.getElementById(`sbTrimCountdown_${slotKey}`);
+      if (cdEl) {
+        const rSec = Math.max(0, Math.ceil(Number(remainingSec) || 0));
+        cdEl.textContent = `Restam ${rSec}s • ${estMbLabel}`;
+      }
+    }
+
+    async function trimVideoSegmentPreservingQuality(file, startSec, endSec, totalDurationSec, onTick = null, onRegisterCancel = null) {
+      if (!file || typeof MediaRecorder === 'undefined') return null;
+      const dur = Number(totalDurationSec) > 0 ? Number(totalDurationSec) : await getVideoDuration(file);
+      const safeStart = Math.max(0, Math.min(Number(startSec) || 0, Math.max(0, dur - 1)));
+      const safeEnd = Math.max(safeStart + 1, Math.min(Number(endSec) || dur, dur));
+      const segmentDuration = Math.max(1, safeEnd - safeStart);
+      const estMbLabel = `~${formatSizeMbLabel((Number(file.size) || 0) * (segmentDuration / Math.max(1, dur)))}`;
+
+      const codecInfo = detectBestRecorderCodec();
+      const inputUrl = URL.createObjectURL(file);
+
+      return new Promise((resolve) => {
+        const vid = document.createElement('video');
+        vid.src = inputUrl;
+        vid.playsInline = true;
+        vid.muted = false;
+        vid.volume = 1;
+        vid.preload = 'auto';
+        vid.dataset.sbKeepAlive = '1';
+
+        let timerId = null;
+        let safetyTimeoutId = null;
+        let stopGuardTimeoutId = null;
+        let settled = false;
+        let chunks = [];
+        let recorder = null;
+        let audioHelper = null;
+        const startedWallMs = Date.now();
+        const maxAllowedMs = Math.max(8000, Math.min(120000, segmentDuration * 2200 + 6000));
+
+        const finalizeFromChunks = () => {
+          if (!chunks.length) return null;
+          const blob = new Blob(chunks, { type: recorder?.mimeType || codecInfo.outMime || 'video/webm' });
+          const baseName = (file.name || 'video').replace(/\.[^/.]+$/, '');
+          const outExt = (recorder?.mimeType || '').includes('mp4') ? 'mp4' : codecInfo.ext;
+          return new File([blob], `${baseName}_recorte.${outExt}`, {
+            type: blob.type
+          });
+        };
+
+        const finish = (outFile) => {
+          if (settled) return;
+          settled = true;
+          if (timerId) {
+            clearInterval(timerId);
+            timerId = null;
+          }
+          if (safetyTimeoutId) {
+            clearTimeout(safetyTimeoutId);
+            safetyTimeoutId = null;
+          }
+          if (stopGuardTimeoutId) {
+            clearTimeout(stopGuardTimeoutId);
+            stopGuardTimeoutId = null;
+          }
+          if (onTick) {
+            try { onTick(0, estMbLabel); } catch (e) {}
+          }
+          if (audioHelper && typeof audioHelper.close === 'function') {
+            try { audioHelper.close(); } catch (e) {}
+          }
+          try { vid.pause(); } catch (e) {}
+          try { vid.src = ''; } catch (e) {}
+          try { URL.revokeObjectURL(inputUrl); } catch (e) {}
+          resolve(outFile || finalizeFromChunks() || null);
+        };
+
+        const safeStopRecorder = () => {
+          if (!recorder || recorder.state === 'inactive') {
+            finish(finalizeFromChunks());
+            return;
+          }
+          try {
+            if (recorder.requestData) {
+              try { recorder.requestData(); } catch (reqErr) {}
+            }
+            recorder.stop();
+          } catch (e) {
+            finish(finalizeFromChunks());
+            return;
+          }
+          if (!stopGuardTimeoutId) {
+            stopGuardTimeoutId = setTimeout(() => {
+              finish(finalizeFromChunks());
+            }, 1500);
+          }
+        };
+
+        if (typeof onRegisterCancel === 'function') {
+          onRegisterCancel(() => {
+            safeStopRecorder();
+          });
+        }
+
+        if (onTick) {
+          onTick(Math.ceil(segmentDuration), estMbLabel);
+        }
+
+        safetyTimeoutId = setTimeout(() => {
+          safeStopRecorder();
+        }, maxAllowedMs);
+
+        vid.onloadedmetadata = () => {
+          if (settled) return;
+          try {
+            const srcW = vid.videoWidth || 1280;
+            const srcH = vid.videoHeight || 720;
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(2, Math.round(srcW / 2) * 2);
+            canvas.height = Math.max(2, Math.round(srcH / 2) * 2);
+            const ctx = canvas.getContext('2d', { alpha: false });
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+
+            const fps = 30;
+            const stream = canvas.captureStream(fps);
+            audioHelper = attachVideoAudioTrackToStream(vid, stream);
+
+            chunks = [];
+            const origBitrateKbps = Math.max(400, Math.min(4500, Math.round(((file.size * 8) / Math.max(1, dur)) / 1000)));
+            const opts = {
+              videoBitsPerSecond: origBitrateKbps * 1000,
+              audioBitsPerSecond: 96000
+            };
+            if (codecInfo.mime) opts.mimeType = codecInfo.mime;
+
+            try {
+              recorder = new MediaRecorder(stream, opts);
+            } catch (e) {
+              try {
+                recorder = new MediaRecorder(stream, { videoBitsPerSecond: origBitrateKbps * 1000 });
+              } catch (e2) {
+                recorder = new MediaRecorder(stream);
+              }
+            }
+
+            recorder.ondataavailable = (ev) => {
+              if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+            };
+
+            recorder.onstop = () => {
+              finish(finalizeFromChunks());
+            };
+
+            const drawNow = () => {
+              try {
+                ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+              } catch (e) {}
+            };
+
+            const startRecordingAtPoint = async () => {
+              if (settled) return;
+              drawNow();
+              recorder.start(300);
+              try { await vid.play(); } catch (e) {}
+
+              timerId = setInterval(() => {
+                if (settled) {
+                  clearInterval(timerId);
+                  return;
+                }
+                const elapsedSec = Math.max(0, vid.currentTime - safeStart);
+                const remainingByMedia = Math.max(0, segmentDuration - elapsedSec);
+                const elapsedWallSec = (Date.now() - startedWallMs) / 1000;
+                const remainingByWall = Math.max(0, segmentDuration - elapsedWallSec);
+                const remainingSec = Math.max(0, Math.min(remainingByMedia, remainingByWall));
+
+                if (onTick) {
+                  onTick(Math.ceil(remainingSec), estMbLabel);
+                }
+
+                if (vid.currentTime >= safeEnd || vid.ended || elapsedSec >= segmentDuration + 0.15 || remainingSec <= 0.05) {
+                  clearInterval(timerId);
+                  timerId = null;
+                  drawNow();
+                  safeStopRecorder();
+                  return;
+                }
+                drawNow();
+              }, Math.max(50, Math.round(1000 / Math.min(fps, 20))));
+            };
+
+            if (safeStart > 0.05) {
+              vid.onseeked = () => {
+                vid.onseeked = null;
+                startRecordingAtPoint();
+              };
+              vid.currentTime = safeStart;
+            } else {
+              vid.currentTime = 0;
+              startRecordingAtPoint();
+            }
+          } catch (err) {
+            finish(null);
+          }
+        };
+
+        vid.onerror = () => finish(finalizeFromChunks());
+      });
+    }
+
+    window.applyVideoSegmentTrim = async function(slotKey, event) {
+      if (event) event.stopPropagation();
+      const item = pendingUploadState[slotKey];
+      const currentFile = item?.workingFile || item?.file;
+      if (!item || !currentFile || item.isTrimming || item.isCompressing) return;
+
+      normalizeTrimRange(item);
+      const chosenStart = item.trimStartSec;
+      const chosenEnd = item.trimEndSec;
+      const segLen = Math.max(1, chosenEnd - chosenStart);
+      const estMbLabel = estimateTrimmedSizeMb(item, segLen);
+
+      item.isTrimming = true;
+      item.trimOpen = false;
+      item.trimRemainingSec = Math.ceil(segLen);
+      item.trimEstimatedMbLabel = estMbLabel;
+      renderPendingPreviewBars();
+
+      const trimmed = await trimVideoSegmentPreservingQuality(
+        currentFile,
+        chosenStart,
+        chosenEnd,
+        item.durationSec,
+        (remSec, mbLbl) => {
+          item.trimRemainingSec = remSec;
+          item.trimEstimatedMbLabel = mbLbl;
+          updateTrimProgressInPlace(slotKey, remSec, mbLbl);
+        },
+        (cancelFn) => {
+          item.activeCancelFn = cancelFn;
+        }
+      );
+
+      item.activeCancelFn = null;
+      item.isTrimming = false;
+      item.trimRemainingSec = 0;
+
+      if (!trimmed) {
+        item.feedbackMessage = 'Não foi possível aplicar o recorte selecionado neste vídeo.';
+        renderPendingPreviewBars();
+        return;
+      }
+
+      if (item.url && item.url.startsWith('blob:')) {
+        try { URL.revokeObjectURL(item.url); } catch (e) {}
+      }
+
+      const newDur = await getVideoDuration(trimmed);
+      const effectiveDur = newDur > 0 ? newDur : segLen;
+
+      item.workingFile = trimmed;
+      item.url = URL.createObjectURL(trimmed);
+      item.durationSec = effectiveDur;
+      item.formattedDuration = formatDurationLowercase(effectiveDur);
+      item.trimStartSec = 0;
+      item.trimEndSec = effectiveDur;
+      item.playheadSec = 0;
+      item.frameThumbUrls = [];
+      item.originalSizeMB = Number((trimmed.size / (1024 * 1024)).toFixed(1));
+      item.originalSizeLabel = formatSizeMbLabel(trimmed.size);
+      item.finalSizeLabel = formatSizeMbLabel(trimmed.size);
+      item.isCompleted = false;
+      item.compressionExhausted = false;
+      item.suggestTrimOnExhausted = false;
+
+      if (trimmed.size > TOLERANCE_BYTES) {
+        item.awaitingUserChoice = true;
+        item.needsCompression = false;
+        item.readyToSend = false;
+        item.feedbackMessage = `O vídeo recortado ainda tem ${item.originalSizeLabel} (limite de 25 MB). Deseja comprimir?`;
+      } else {
+        item.awaitingUserChoice = false;
+        item.needsCompression = false;
+        item.readyToSend = true;
+        item.feedbackMessage = '';
+      }
+
+      renderPendingPreviewBars();
+      showSentFeedbackToast(`Trecho salvo • ${item.formattedDuration} • ${item.originalSizeLabel}`);
+    };
+
+    window.previewPendingSlotFullscreen = function(slotKey, event) {
+      if (event) event.stopPropagation();
+      const item = pendingUploadState[slotKey];
+      const activeFile = item?.workingFile || item?.file;
+      if (!item || !activeFile || !item.url) return;
+      pauseAllVideos();
+      const mediaType = activeFile.type.startsWith('video/') ? 'video' : 'image';
+      const capParts = [activeFile.name];
+      if (item.formattedDuration) capParts.push(item.formattedDuration);
+      if (item.finalSizeLabel) capParts.push(item.finalSizeLabel);
+      else if (item.originalSizeLabel) capParts.push(item.originalSizeLabel);
+      openLightbox(item.url, mediaType, capParts.join(' • '));
+    };
+
+    window.startCompressionFromPrompt = async function(slotKey) {
+      const item = pendingUploadState[slotKey];
+      if (!item || !item.workingFile || item.isCompressing) return;
+      item.cancelRequested = false;
+      item.awaitingUserChoice = false;
+      item.needsCompression = true;
+      item.isCompressing = true;
+      item.isCompleted = false;
+      item.feedbackMessage = '';
+      item.suggestTrimOnExhausted = false;
+      item.progress = 3;
+      item.statusText = COMPACT_BAR_TEXT;
+      renderPendingPreviewBars();
+      await runNextCompressionStep(slotKey);
+    };
+
+    window.declineCompressionFromPrompt = function(slotKey) {
+      const item = pendingUploadState[slotKey];
+      if (!item) return;
+      const currentFile = item.workingFile || item.file;
+      if (currentFile && currentFile.size > TOLERANCE_BYTES) {
+        item.awaitingUserChoice = false;
+        item.needsCompression = true;
+        item.readyToSend = false;
+        item.feedbackMessage = `O vídeo tem ${formatSizeMbLabel(currentFile.size)} (limite de 25 MB). Comprima ou corte um trecho menor para enviar.`;
+        renderPendingPreviewBars();
+        return;
+      }
+      item.awaitingUserChoice = false;
+      item.needsCompression = false;
+      item.readyToSend = true;
+      item.isCompleted = false;
+      renderPendingPreviewBars();
+    };
+
+    function updateProgressBarInPlace(slotKey, pct, isCompleted = false) {
+      const barId = slotKey === 'challenge' ? 'challengePendingPreviewBar' : 'mainPendingPreviewBar';
+      const bar = document.getElementById(barId);
+      if (!bar) return;
+      const clamped = Math.max(0, Math.min(100, Math.round(pct || 0)));
+      const fill = bar.querySelector('.sb-compress-strip-fill');
+      const pctEl = bar.querySelector('.sb-compress-strip-pct');
+      const labelEl = bar.querySelector('.sb-compress-strip-label');
+      if (fill) fill.style.width = `${clamped}%`;
+      if (pctEl) pctEl.textContent = `${clamped}%`;
+      if (labelEl) {
+        labelEl.textContent = isCompleted ? 'Compressão concluída' : COMPACT_BAR_TEXT;
+      }
+    }
+
+    function renderPendingPreviewBars() {
+      const configs = [
+        { key: 'main', barId: 'mainPendingPreviewBar' },
+        { key: 'challenge', barId: 'challengePendingPreviewBar' }
+      ];
+
+      configs.forEach(({ key, barId }) => {
+        const bar = document.getElementById(barId);
+        const item = pendingUploadState[key];
+        if (!bar) return;
+
+        const activeFile = item?.workingFile || item?.file;
+        if (!item || item.cancelRequested || !activeFile || !item.url) {
+          bar.classList.remove('active');
+          bar.innerHTML = '';
+          return;
+        }
+
+        const isVid = activeFile.type.startsWith('video/');
+        const mediaTag = isVid
+          ? `<video src="${escapeAttr(item.url)}#t=0.05" muted playsinline preload="auto" data-sb-keep-alive="1" onclick="toggleVideoTrimDrawer('${key}',event)" title="Toque para abrir o editor de corte"></video>`
+          : `<img src="${escapeAttr(item.url)}" alt="Prévia" onclick="previewPendingSlotFullscreen('${key}',event)" title="Toque para abrir em tela cheia">`;
+
+        const durSuffix = item.formattedDuration ? ` • ${item.formattedDuration}` : '';
+        const sizeDisplay = item.finalSizeLabel || item.originalSizeLabel || formatSizeMbLabel(activeFile.size);
+
+        normalizeTrimRange(item);
+        const totalDur = Math.max(1, Number(item.durationSec) || 1);
+        const selectedLen = Math.max(0.1, item.trimEndSec - item.trimStartSec);
+        const startPct = Math.max(0, Math.min(100, (item.trimStartSec / totalDur) * 100));
+        const endPct = Math.max(startPct, Math.min(100, (item.trimEndSec / totalDur) * 100));
+        const widthPct = Math.max(0, endPct - startPct);
+        const rightDimPct = Math.max(0, 100 - endPct);
+        const playPct = Math.max(startPct, Math.min(endPct, ((item.playheadSec || item.trimStartSec) / totalDur) * 100));
+        const estMb = estimateTrimmedSizeMb(item, selectedLen);
+
+        const framesHtml = (item.frameThumbUrls && item.frameThumbUrls.length)
+          ? item.frameThumbUrls
+              .map(src => `<img src="${escapeAttr(src)}" class="sb-trim-frame-tile" alt="">`)
+              .join('')
+          : Array.from({ length: 7 })
+              .map(() => `<div class="sb-trim-frame-tile" style="background:linear-gradient(90deg,#141b34,#1e294b);"></div>`)
+              .join('');
+
+        const trimDrawerHtml = (isVid && item.trimOpen && !item.isCompressing)
+          ? `
+            <div class="sb-trim-drawer" onclick="event.stopPropagation()">
+              <div class="sb-trim-title-row">
+                <span>✂️ Cortar vídeo • Teste ao vivo</span>
+                <button type="button" class="delicate-x-btn" style="padding:0 4px;font-size:13px;" onclick="toggleVideoTrimDrawer('${key}',event)">✕</button>
+              </div>
+
+              <div class="sb-trim-player-stage">
+                <video
+                  id="sbTrimStageVideo_${key}"
+                  class="sb-trim-stage-video"
+                  src="${escapeAttr(item.url)}#t=0.05"
+                  playsinline
+                  preload="auto"
+                  data-sb-keep-alive="1"
+                  ontimeupdate="onTrimVideoTimeUpdate('${key}')"
+                  onplay="syncTrimVisualsInDom('${key}')"
+                  onpause="syncTrimVisualsInDom('${key}')"
+                ></video>
+                <button
+                  type="button"
+                  class="sb-trim-center-pill"
+                  onclick="toggleTrimStagePlayback('${key}',event)"
+                  title="Play / Pause para testar o corte"
+                >
+                  <span id="sbTrimPlayIcon_${key}">▶</span>
+                  <span id="sbTrimClockPill_${key}">${escapeHtml(formatPlayerClock(item.playheadSec || item.trimStartSec))} / ${escapeHtml(formatPlayerClock(selectedLen))}</span>
+                </button>
+              </div>
+
+              <div class="sb-trim-timeline-shell">
+                <div
+                  id="sbTrimTrack_${key}"
+                  class="sb-trim-track-wrap"
+                  onpointerdown="startTimelineHandleDrag('${key}','playhead',event)"
+                >
+                  <div class="sb-trim-frames-strip">${framesHtml}</div>
+                  <div id="sbTrimDimLeft_${key}" class="sb-trim-dim-left" style="width:${startPct}%;"></div>
+                  <div id="sbTrimDimRight_${key}" class="sb-trim-dim-right" style="width:${rightDimPct}%;"></div>
+                  <div
+                    id="sbTrimSelBox_${key}"
+                    class="sb-trim-selection-box"
+                    style="left:${startPct}%;width:${widthPct}%;pointer-events:auto;cursor:grab;"
+                    onpointerdown="startTimelineHandleDrag('${key}','segment',event)"
+                    title="Arraste para mover o trecho inteiro"
+                  ></div>
+                  <div
+                    id="sbTrimHandleStart_${key}"
+                    class="sb-trim-handle sb-trim-handle-start"
+                    style="left:clamp(0px, calc(${startPct}% - ${(startPct / 100) * 28}px), calc(100% - 28px));"
+                    onpointerdown="startTimelineHandleDrag('${key}','start',event)"
+                    title="Arraste para escolher o início"
+                  >
+                    <span class="sb-trim-handle-bar"></span>
+                  </div>
+                  <div
+                    id="sbTrimHandleEnd_${key}"
+                    class="sb-trim-handle sb-trim-handle-end"
+                    style="left:clamp(0px, calc(${endPct}% - 28px), calc(100% - 28px));"
+                    onpointerdown="startTimelineHandleDrag('${key}','end',event)"
+                    title="Arraste da direita para a esquerda para escolher o fim"
+                  >
+                    <span class="sb-trim-handle-bar"></span>
+                  </div>
+                  <div id="sbTrimPlayhead_${key}" class="sb-trim-playhead" style="left:${playPct}%;"></div>
+                </div>
+              </div>
+
+              <div id="sbTrimSummary_${key}" class="sb-trim-summary-bar">
+                Corte: ${escapeHtml(formatPlayerClock(item.trimStartSec))} até ${escapeHtml(formatPlayerClock(item.trimEndSec))} • Tamanho do vídeo: ${escapeHtml(formatDurationLowercase(selectedLen))} | ${escapeHtml(estMb)}
+              </div>
+
+              <div class="sb-compress-actions">
+                <button type="button" class="btn-gold" style="width:auto;padding:6px 14px;font-size:11.5px;" onclick="applyVideoSegmentTrim('${key}',event)">${item.isTrimming ? 'Cortando...' : 'Confirmar recorte'}</button>
+              </div>
+            </div>
+          `
+          : '';
+
+        let bodyHtml = '';
+
+        if (item.isTrimming) {
+          const remSec = Math.max(0, Math.ceil(Number(item.trimRemainingSec) || 0));
+          const trimMbLabel = item.trimEstimatedMbLabel || estMb;
+          bodyHtml = `
+            <div class="sb-pending-top-row">
+              <div class="sb-pending-thumb-box">${mediaTag}</div>
+              <div class="sb-pending-meta"><strong>Cortando trecho escolhido...</strong> • ${escapeHtml(sizeDisplay)}${escapeHtml(durSuffix)}</div>
+              <span id="sbTrimCountdown_${key}" class="sb-trim-countdown-badge">Restam ${remSec}s • ${escapeHtml(trimMbLabel)}</span>
+              <button type="button" class="delicate-x-btn" onclick="clearPendingSlot('${key}',event)" title="Cancelar">✕</button>
+            </div>
+          `;
+        } else if (item.awaitingUserChoice) {
+          const mbLabel = item.originalSizeLabel || formatSizeMbLabel(activeFile.size);
+          bodyHtml = `
+            <div class="sb-compress-prompt-row">
+              <div class="sb-pending-thumb-box" onclick="toggleVideoTrimDrawer('${key}',event)" title="Abrir editor de corte">${mediaTag}</div>
+              <div class="sb-compress-prompt-text">Seu vídeo tem ${escapeHtml(mbLabel)} (limite de 25 MB), deseja comprimir?</div>
+              <button type="button" class="delicate-x-btn" onclick="clearPendingSlot('${key}',event)" title="Cancelar">✕</button>
+            </div>
+            <div class="sb-compress-details-flat">
+              <div style="font-size:11.5px;color:var(--text-muted);" onclick="toggleVideoTrimDrawer('${key}',event)">${escapeHtml(activeFile.name)} • ${escapeHtml(mbLabel)}${escapeHtml(durSuffix)} • Toque para cortar e testar</div>
+              <div class="sb-compress-actions">
+                <button type="button" class="btn-pill-gold" style="padding:5px 10px;font-size:11.5px;" onclick="toggleVideoTrimDrawer('${key}',event)">✂️ Cortar trecho</button>
+                <button type="button" class="btn-pill-gold" style="padding:5px 12px;font-size:11.5px;" onclick="declineCompressionFromPrompt('${key}')">Não comprimir</button>
+                <button type="button" class="btn-gold" style="width:auto;padding:5px 14px;font-size:11.5px;" onclick="startCompressionFromPrompt('${key}')">Comprimir</button>
+              </div>
+            </div>
+            ${trimDrawerHtml}
+          `;
+        } else if (item.isCompressing || item.needsCompression || item.feedbackMessage || item.isCompleted) {
+          const pct = item.isCompleted && item.readyToSend ? 100 : Math.max(0, Math.min(99, Math.round(item.progress || 0)));
+          const stripText = item.isCompleted && item.readyToSend
+            ? `Compressão concluída • ${sizeDisplay}`
+            : COMPACT_BAR_TEXT;
+
+          const stripHtml = `
+            <div class="sb-compress-strip" onclick="toggleCompressionStripExpand('${key}',event)" title="Toque para expandir ou recolher">
+              <div class="sb-compress-strip-fill" style="width:${pct}%;"></div>
+              <div class="sb-compress-strip-content">
+                <span class="sb-compress-strip-label">${escapeHtml(stripText)}</span>
+                <span class="sb-compress-strip-pct">${pct}%</span>
+              </div>
+            </div>
+          `;
+
+          const feedbackBoxHtml = item.feedbackMessage
+            ? `
+              <div class="sb-compress-details-flat">
+                <div style="font-size:12px;font-weight:700;color:var(--gold-accent);line-height:1.4;">
+                  ${escapeHtml(item.feedbackMessage)}
+                </div>
+                <div class="sb-compress-actions">
+                  ${isVid ? `<button type="button" class="btn-pill-gold" style="padding:5px 12px;font-size:11.5px;" onclick="toggleVideoTrimDrawer('${key}',event)">✂️ Cortar trecho</button>` : ''}
+                  ${!item.readyToSend && item.attemptIndex < (item.maxAttempts || MAX_COMPRESSION_ROUNDS) ? `<button type="button" class="btn-gold" style="width:auto;padding:5px 14px;font-size:11.5px;" onclick="startCompressionFromPrompt('${key}')">Comprimir</button>` : ''}
+                </div>
+              </div>
+            `
+            : '';
+
+          const detailsHtml = item.isExpanded
+            ? `
+              <div class="sb-compress-details-flat">
+                <div class="sb-compress-info-lines">
+                  <div>Tamanho atual: <strong>${escapeHtml(sizeDisplay)}</strong> (limite: <strong>25 MB</strong>)</div>
+                  ${item.formattedDuration ? `<div>Duração: <strong>${escapeHtml(item.formattedDuration)}</strong></div>` : ''}
+                  <div>Rodadas usadas: <strong>${item.attemptIndex}/${item.maxAttempts}</strong></div>
+                </div>
+                <div class="sb-compress-actions">
+                  ${isVid ? `<button type="button" class="btn-pill-gold" style="padding:4px 10px;font-size:11px;" onclick="toggleVideoTrimDrawer('${key}',event)">✂️ Cortar trecho</button>` : ''}
+                  <button type="button" class="btn-pill-gold" style="padding:4px 10px;font-size:11px;" onclick="previewPendingSlotFullscreen('${key}',event)">Expandir</button>
+                  <button type="button" class="btn-pill-gold" style="padding:3px 10px;font-size:11px;" onclick="toggleCompressionStripExpand('${key}',event)">Recolher</button>
+                </div>
+              </div>
+            `
+            : '';
+
+          bodyHtml = `
+            <div class="sb-pending-top-row">
+              <div class="sb-pending-thumb-box" onclick="toggleVideoTrimDrawer('${key}',event)" title="Toque para abrir o editor de corte">${mediaTag}</div>
+              <div class="sb-pending-meta" onclick="toggleVideoTrimDrawer('${key}',event)" title="Toque para abrir o editor de corte"><strong>${escapeHtml(activeFile.name)}</strong> • ${escapeHtml(sizeDisplay)}${escapeHtml(durSuffix)}</div>
+              <button type="button" class="delicate-x-btn" onclick="clearPendingSlot('${key}',event)" title="Cancelar">✕</button>
+            </div>
+            ${stripHtml}
+            ${feedbackBoxHtml}
+            ${detailsHtml}
+            ${trimDrawerHtml}
+          `;
+        } else {
+          bodyHtml = `
+            <div class="sb-pending-top-row">
+              <div class="sb-pending-thumb-box" onclick="${isVid ? `toggleVideoTrimDrawer('${key}',event)` : `previewPendingSlotFullscreen('${key}',event)`}" title="${isVid ? 'Toque para abrir o editor de corte' : 'Abrir em tela cheia'}">${mediaTag}</div>
+              <div class="sb-pending-meta" onclick="${isVid ? `toggleVideoTrimDrawer('${key}',event)` : `previewPendingSlotFullscreen('${key}',event)`}" title="${isVid ? 'Toque para abrir o editor de corte' : 'Abrir em tela cheia'}"><strong>${escapeHtml(activeFile.name)}</strong> • ${escapeHtml(sizeDisplay)}${escapeHtml(durSuffix)}</div>
+              <button type="button" class="delicate-x-btn" onclick="clearPendingSlot('${key}',event)" title="Cancelar">✕</button>
+            </div>
+            ${trimDrawerHtml}
+          `;
+        }
+
+        bar.innerHTML = bodyHtml;
+        bar.classList.add('active');
+      });
+    }
+
+    window.runNextCompressionStep = async function(slotKey) {
+      const item = pendingUploadState[slotKey];
+      if (!item || !item.workingFile || item.isCompressing || item.cancelRequested) return;
+
+      if (item.attemptIndex >= (item.maxAttempts || MAX_COMPRESSION_ROUNDS)) {
+        item.compressionExhausted = true;
+        item.readyToSend = item.workingFile.size <= TOLERANCE_BYTES;
+        item.suggestTrimOnExhausted = !item.readyToSend;
+        item.feedbackMessage = item.readyToSend
+          ? `Vídeo dentro do limite de 25 MB (${formatSizeMbLabel(item.workingFile.size)}).`
+          : `Seu vídeo tem ${formatSizeMbLabel(item.workingFile.size)} (limite de 25 MB) após ${item.maxAttempts} rodadas. Corte um trecho menor para reduzir o tamanho.`;
+        renderPendingPreviewBars();
+        return;
+      }
+
+      const nextRound = item.attemptIndex + 1;
+      const settings = buildTiktokUltraSettings(item.workingFile, item.durationSec, nextRound);
+      item.attemptIndex = nextRound;
+      item.isCompressing = true;
+      item.isCompleted = false;
+      item.needsCompression = true;
+      item.feedbackMessage = '';
+      item.suggestTrimOnExhausted = false;
+      item.statusText = COMPACT_BAR_TEXT;
+      item.progress = 4;
+      renderPendingPreviewBars();
+
+      let lastDomUpdate = 0;
+
+      const compressed = await compressVideoWithStudioEngine(
+        item.workingFile,
+        settings,
+        (pct) => {
+          if (item.cancelRequested || !item.isCompressing) return;
+          const nextPct = Math.max(4, Math.min(99, Math.round(pct)));
+          item.progress = nextPct;
+          const now = performance.now();
+          if (now - lastDomUpdate >= 220) {
+            lastDomUpdate = now;
+            updateProgressBarInPlace(slotKey, nextPct, false);
+          }
+        },
+        (cancelFn) => {
+          item.activeCancelFn = cancelFn;
+        }
+      );
+
+      item.activeCancelFn = null;
+      item.isCompressing = false;
+
+      if (item.cancelRequested) {
+        return;
+      }
+
+      if (compressed && compressed !== item.workingFile) {
+        if (item.url && item.url.startsWith('blob:')) {
+          try { URL.revokeObjectURL(item.url); } catch (e) {}
+        }
+        item.workingFile = compressed;
+        item.url = URL.createObjectURL(compressed);
+        item.frameThumbUrls = [];
+        const updatedDur = await getVideoDuration(compressed);
+        if (updatedDur > 0) {
+          item.durationSec = updatedDur;
+          item.formattedDuration = formatDurationLowercase(updatedDur);
+          item.trimStartSec = 0;
+          item.trimEndSec = updatedDur;
+          item.playheadSec = 0;
+        }
+      }
+
+      const finalFile = item.workingFile;
+      item.finalSizeLabel = formatSizeMbLabel(finalFile.size);
+      const withinLimit = finalFile.size <= TOLERANCE_BYTES;
+
+      if (withinLimit) {
+        item.readyToSend = true;
+        item.isCompleted = true;
+        item.needsCompression = false;
+        item.compressionExhausted = false;
+        item.suggestTrimOnExhausted = false;
+        item.feedbackMessage = '';
+        item.progress = 100;
+        renderPendingPreviewBars();
+        return;
+      }
+
+      item.readyToSend = false;
+      item.isCompleted = false;
+      item.needsCompression = true;
+      item.progress = 95;
+
+      if (item.attemptIndex < (item.maxAttempts || MAX_COMPRESSION_ROUNDS)) {
+        item.compressionExhausted = false;
+        item.suggestTrimOnExhausted = true;
+        item.feedbackMessage = `Seu vídeo tem ${item.finalSizeLabel} (limite de 25 MB). Deseja comprimir novamente ou cortar um trecho?`;
+      } else {
+        item.compressionExhausted = true;
+        item.suggestTrimOnExhausted = true;
+        item.feedbackMessage = `Seu vídeo tem ${item.finalSizeLabel} (limite de 25 MB) após ${item.maxAttempts} tentativas. Corte o trecho exato desejado para reduzir o tamanho.`;
+      }
+
+      renderPendingPreviewBars();
+    };
+
+    function detectBestRecorderCodec() {
+      const candidates = [
+        { mime: 'video/mp4;codecs=av01.0.05M.08,mp4a.40.2', ext: 'mp4', outMime: 'video/mp4' },
+        { mime: 'video/mp4;codecs=av01', ext: 'mp4', outMime: 'video/mp4' },
+        { mime: 'video/webm;codecs=av01,opus', ext: 'webm', outMime: 'video/webm' },
+        { mime: 'video/mp4;codecs=hvc1.1.6.L93.B0,mp4a.40.2', ext: 'mp4', outMime: 'video/mp4' },
+        { mime: 'video/mp4;codecs=hev1', ext: 'mp4', outMime: 'video/mp4' },
+        { mime: 'video/webm;codecs=vp9,opus', ext: 'webm', outMime: 'video/webm' },
+        { mime: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4', outMime: 'video/mp4' },
+        { mime: 'video/webm;codecs=vp8,opus', ext: 'webm', outMime: 'video/webm' },
+        { mime: 'video/webm', ext: 'webm', outMime: 'video/webm' }
+      ];
+
+      if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported) {
+        for (const c of candidates) {
+          if (MediaRecorder.isTypeSupported(c.mime)) {
+            return c;
+          }
+        }
+      }
+      return { mime: '', ext: 'webm', outMime: 'video/webm' };
+    }
+
+    async function compressVideoWithStudioEngine(file, stepConfig, onProgress = null, onRegisterCancel = null) {
+      if (!file || typeof MediaRecorder === 'undefined') return file;
+
+      const codecInfo = detectBestRecorderCodec();
+      const inputUrl = URL.createObjectURL(file);
+
+      return new Promise((resolve) => {
+        const procVideo = document.createElement('video');
+        procVideo.src = inputUrl;
+        procVideo.playsInline = true;
+        procVideo.muted = false;
+        procVideo.volume = 1;
+        procVideo.preload = 'auto';
+        procVideo.dataset.sbKeepAlive = '1';
+
+        let timerId = null;
+        let settled = false;
+        let wasCancelled = false;
+        let audioHelper = null;
+
+        const cleanup = (resultFile) => {
+          if (settled) return;
+          settled = true;
+          if (timerId) {
+            clearInterval(timerId);
+            timerId = null;
+          }
+          if (audioHelper && typeof audioHelper.close === 'function') {
+            try { audioHelper.close(); } catch (e) {}
+          }
+          try { procVideo.pause(); } catch (e) {}
+          try { procVideo.src = ''; } catch (e) {}
+          try { URL.revokeObjectURL(inputUrl); } catch (e) {}
+          resolve(wasCancelled ? null : (resultFile || file));
+        };
+
+        const abortNow = () => {
+          wasCancelled = true;
+          try {
+            if (recorder && recorder.state !== 'inactive') {
+              recorder.stop();
+            }
+          } catch (e) {}
+          cleanup(null);
+        };
+
+        if (typeof onRegisterCancel === 'function') {
+          onRegisterCancel(abortNow);
+        }
+
+        let recorder = null;
+
+        procVideo.onloadedmetadata = async () => {
+          if (wasCancelled) {
+            cleanup(null);
+            return;
+          }
+          try {
+            const duration = procVideo.duration && isFinite(procVideo.duration) ? procVideo.duration : 1;
+            const srcW = procVideo.videoWidth || 1280;
+            const srcH = procVideo.videoHeight || 720;
+            const isPortrait = srcH > srcW;
+
+            let outWidth, outHeight;
+            if (isPortrait) {
+              const targetShort = Math.min(srcW, stepConfig.maxRes || 1080);
+              const aspect = srcH / srcW;
+              outWidth = Math.max(2, Math.round(targetShort / 2) * 2);
+              outHeight = Math.max(2, Math.round((outWidth * aspect) / 2) * 2);
+            } else {
+              const targetShort = Math.min(srcH, stepConfig.maxRes || 1080);
+              const aspect = srcW / srcH;
+              outHeight = Math.max(2, Math.round(targetShort / 2) * 2);
+              outWidth = Math.max(2, Math.round((outHeight * aspect) / 2) * 2);
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = outWidth;
+            canvas.height = outHeight;
+            const ctx = canvas.getContext('2d', { alpha: false });
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+
+            const targetFps = Math.min(stepConfig.fps || 24, 24);
+            const canvasStream = canvas.captureStream(targetFps);
+            audioHelper = attachVideoAudioTrackToStream(procVideo, canvasStream);
+
+            const chunks = [];
+            const recorderOptions = {
+              videoBitsPerSecond: (stepConfig.videoBitrateKbps || 600) * 1000,
+              audioBitsPerSecond: (stepConfig.audioBitrateKbps || 64) * 1000
+            };
+            if (codecInfo.mime) {
+              recorderOptions.mimeType = codecInfo.mime;
+            }
+
+            try {
+              recorder = new MediaRecorder(canvasStream, recorderOptions);
+            } catch (e) {
+              try {
+                recorder = new MediaRecorder(canvasStream, {
+                  videoBitsPerSecond: (stepConfig.videoBitrateKbps || 600) * 1000
+                });
+              } catch (e2) {
+                recorder = new MediaRecorder(canvasStream);
+              }
+            }
+
+            recorder.ondataavailable = (ev) => {
+              if (!wasCancelled && ev.data && ev.data.size > 0) chunks.push(ev.data);
+            };
+
+            recorder.onstop = () => {
+              if (wasCancelled) {
+                cleanup(null);
+                return;
+              }
+              if (!chunks.length) {
+                cleanup(file);
+                return;
+              }
+              const blob = new Blob(chunks, { type: recorder.mimeType || codecInfo.outMime || 'video/webm' });
+              const baseName = (file.name || 'video').replace(/\.[^/.]+$/, '');
+              const outExt = (recorder.mimeType || '').includes('mp4') ? 'mp4' : codecInfo.ext;
+              const outFile = new File([blob], `${baseName}_tiktok_ultra_r${stepConfig.roundIndex || 1}.${outExt}`, {
+                type: blob.type
+              });
+              cleanup(outFile.size < file.size ? outFile : file);
+            };
+
+            const drawFrame = () => {
+              if (wasCancelled) return;
+              try {
+                if (stepConfig.sharpen !== false && 'filter' in ctx) {
+                  ctx.filter = 'contrast(1.04) saturate(1.05)';
+                } else {
+                  ctx.filter = 'none';
+                }
+                ctx.drawImage(procVideo, 0, 0, outWidth, outHeight);
+              } catch (e) {}
+            };
+
+            procVideo.currentTime = 0;
+            recorder.start(350);
+
+            try {
+              await procVideo.play();
+            } catch (playErr) {}
+
+            const nearEndThresholdSec = Math.max(0.15, Math.min(0.6, duration * 0.02));
+            const intervalMs = Math.max(50, Math.round(1000 / targetFps));
+            timerId = setInterval(() => {
+              if (wasCancelled || settled) {
+                clearInterval(timerId);
+                return;
+              }
+
+              const rawPct = Math.min(100, (procVideo.currentTime / duration) * 100);
+              const nearEnd = procVideo.ended || rawPct >= 98 || (duration - procVideo.currentTime) <= nearEndThresholdSec;
+
+              if (nearEnd) {
+                clearInterval(timerId);
+                timerId = null;
+                drawFrame();
+                if (onProgress) onProgress(100);
+                if (recorder && recorder.state !== 'inactive') {
+                  try {
+                    if (recorder.requestData) {
+                      try { recorder.requestData(); } catch (reqErr) {}
+                    }
+                    recorder.stop();
+                  } catch (e) {
+                    cleanup(file);
+                  }
+                } else {
+                  cleanup(file);
+                }
+                return;
+              }
+
+              drawFrame();
+              if (onProgress) {
+                onProgress(Math.min(97, rawPct));
+              }
+            }, intervalMs);
+          } catch (err) {
+            cleanup(file);
+          }
+        };
+
+        procVideo.onerror = () => cleanup(file);
+      });
+    }
+
+    async function checkH264Compatibility(file) {
+      if (!file || !file.type.startsWith('video/')) return { ok: true };
+      return { ok: true };
+    }
+    function validMediaFile(file) {
+      if (!file) return false;
+      if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) return false;
+      return true;
+    }
+
+    function showFileError(file) {
+      if (!file) return;
+      showSpecificUploadError(
+        'Formato de arquivo não suportado',
+        'Selecione apenas uma imagem ou vídeo válido para enviar.'
+      );
+    }
+
+    function getVideoDuration(file) {
+      return new Promise(res => {
+        const v = document.createElement('video');
+        v.preload = 'auto';
+        let settled = false;
+        const finish = (val) => {
+          if (settled) return;
+          settled = true;
+          try { URL.revokeObjectURL(v.src); } catch (e) {}
+          const num = Number(val);
+          res(Number.isFinite(num) && num > 0 ? num : 0);
+        };
+        v.onloadedmetadata = () => finish(v.duration);
+        v.onerror = () => finish(0);
+        setTimeout(() => finish(0), 2500);
+        v.src = URL.createObjectURL(file);
+      });
+    }
+
+    async function prepareMediaFile(file) {
+      if (!file) return null;
+      if (!validMediaFile(file)) {
+        showFileError(file);
+        return null;
+      }
+
+      if (file.type.startsWith('video/')) {
+        const h264Check = await checkH264Compatibility(file);
+        if (!h264Check.ok) {
+          showSpecificUploadError(
+            'Incompatibilidade de vídeo',
+            escapeHtml(h264Check.reason)
+          );
+          return null;
+        }
+
+        const dur = await getVideoDuration(file);
+        if (Number.isFinite(dur) && dur > MAX_DURATION_SECONDS) {
+          showSpecificUploadError(
+            'Limite de 5 minutos',
+            'O vídeo ultrapassou o limite de 5 minutos.'
+          );
+          return null;
+        }
+
+        let cur = file;
+        let round = 1;
+        while (cur && cur.size > TOLERANCE_BYTES && round <= MAX_COMPRESSION_ROUNDS) {
+          const settings = buildTiktokUltraSettings(cur, dur, round);
+          try {
+            cur = await compressVideoWithStudioEngine(cur, settings);
+          } catch (compErr) {
+            showSpecificUploadError(
+              'Erro na compressão do vídeo',
+              'Não foi possível comprimir o vídeo selecionado. Tente outro arquivo.'
+            );
+            return null;
+          }
+          round++;
+        }
+        if (!cur) return null;
+
+        if (cur.size > TOLERANCE_BYTES) {
+          showSpecificUploadError(
+            'Limite de tamanho excedido (25 MB)',
+            `O arquivo excede o limite de 25 MB mesmo após compressão (${(cur.size / (1024 * 1024)).toFixed(1)} MB).`
+          );
+          return null;
+        }
+        return cur;
+      }
+
+      if (file.type.startsWith('image/') && file.size > MAX_FILE_BYTES) {
+        const compressedImg = await compressImageToTarget(file);
+        if (!compressedImg || compressedImg.size > MAX_FILE_BYTES) {
+          showSpecificUploadError(
+            'Limite de tamanho excedido (25 MB)',
+            'A imagem ultrapassa o limite permitido de 25 MB.'
+          );
+          return null;
+        }
+        return compressedImg;
+      }
+
+      return file;
+    }
+
+    async function uploadMediaToCloudinary(file) {
+      const ready = await prepareMediaFile(file);
+      if (!ready) return null;
+
+      const isVideo = ready.type.startsWith('video/');
+      const rt = isVideo ? 'video' : 'image';
+      const fd = new FormData();
+      fd.append('file', ready);
+      fd.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+
+      try {
+        const r = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/${rt}/upload`, {
+          method: 'POST',
+          body: fd
+        });
+        const d = await r.json();
+        if (d.secure_url) {
+          return {
+            url: d.secure_url,
+            type: rt
+          };
+        }
+        const errMsg = String(d.error?.message || '').toLowerCase();
+        if (errMsg.includes('file size too large') || errMsg.includes('too large')) {
+          showSpecificUploadError(
+            'Limite de tamanho excedido (25 MB)',
+            'O arquivo excede o tamanho máximo permitido de 25 MB.'
+          );
+          return null;
+        }
+        throw new Error(d.error?.message || 'Falha no upload');
+      } catch (e) {
+        console.error(e);
+        showSpecificUploadError(
+          'Erro no envio do arquivo',
+          `Não foi possível concluir o envio da mídia: ${escapeHtml(e.message || 'falha de rede ou arquivo inválido')}.`
+        );
+        return null;
+      }
+    }
+
+    window.toggleComposerPanel = function() {
+      const wrap = document.getElementById('floatingComposerWrapper');
+      wrap.classList.toggle('expanded');
+      if (wrap.classList.contains('expanded')) {
+        document.getElementById('mainComposerInput').focus();
+      }
+    };
+
+    window.openMediaActionSheet = function() {
+      requireAuthForAction(() => {
+        showSherBlussModal({
+          title: 'Adicionar Foto ou Vídeo',
+          htmlBody: `
+            <p style="font-size:12.5px;color:var(--text-muted);margin-bottom:14px;">Escolha uma opção para anexar à sua publicação:</p>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <button type="button" class="btn-gold" onclick="pickMediaFromDevice('camera')">📸 Tirar Foto / Gravar Vídeo com Câmera</button>
+              <button type="button" class="btn-pill-gold" style="width:100%;padding:11px;" onclick="pickMediaFromDevice('gallery')">🖼️ Escolher da Galeria</button>
+            </div>
+          `,
+          buttons: [{ label: 'Cancelar', primary: false, onClick: closeSherBlussModal }]
+        });
+      });
+    };
+
+    window.pickMediaFromDevice = function(mode) {
+      closeSherBlussModal();
+      const input = document.getElementById('universalMediaInput');
+      if (mode === 'camera') {
+        input.setAttribute('capture', 'environment');
+      } else {
+        input.removeAttribute('capture');
+      }
+      input.click();
+    };
+
+    function renderVideoPostHtml(mediaUrl) {
+      return `
+        <div class="sb-video-stage is-paused" onclick="window.handleFeedVideoStageClick(this, event)">
+          <video src="${escapeAttr(mediaUrl)}#t=0.05" class="post-media" loop playsinline preload="auto" onloadeddata="paintPosterCanvasFromVideo(this)" onseeked="paintPosterCanvasFromVideo(this)"></video>
+          <canvas class="sb-video-poster-canvas"></canvas>
+          <div class="sb-video-overlay">
+            <button type="button" class="sb-video-play-btn" title="Reproduzir vídeo" onclick="window.toggleTransparentVideo(this, event)">▶</button>
+          </div>
+        </div>
+      `;
+    }
+    window.submitPost = async function() {
+      const mainSendBtn = document.getElementById('mainSendBtn');
+      const mainSlot = pendingUploadState.main;
+
+      if (mainSlot.isCompressing) {
+        showSherBlussModal({
+          title: 'Compressão em andamento',
+          htmlBody: 'Aguarde a compressão do vídeo terminar antes de enviar.'
+        });
+        return;
+      }
+
+      if (mainSlot.awaitingUserChoice) {
+        showSherBlussModal({
+          title: 'Escolha como deseja prosseguir',
+          htmlBody: 'Seu vídeo ultrapassa o limite de 25 MB. Escolha <strong>Comprimir</strong> ou <strong>Cortar trecho</strong> antes de enviar.'
+        });
+        return;
+      }
+
+      const activeFile = mainSlot.workingFile || mainSlot.file;
+      if (activeFile && !mainSlot.readyToSend && activeFile.size > TOLERANCE_BYTES) {
+        showSpecificUploadError(
+          'Limite de 25 MB',
+          `O arquivo selecionado tem ${formatSizeMbLabel(activeFile.size)}, acima do limite de 25 MB. Comprima ou corte um trecho menor.`
+        );
+        return;
+      }
+
+      requireAuthForAction(async () => {
+        if (mainSendBtn && mainSendBtn.disabled) return;
+
+        const textInput = document.getElementById('mainComposerInput');
+        const txt = textInput.value.trim();
+
+        if (!txt && !activeFile) {
+          showSherBlussModal({
+            title: 'Atenção',
+            htmlBody: 'Escreva uma mensagem ou adicione uma foto/vídeo antes de enviar.'
+          });
+          return;
+        }
+
+        if (txt && !assertCleanContent(txt, 'a publicação')) return;
+
+        if (mainSendBtn) {
+          mainSendBtn.disabled = true;
+          mainSendBtn.textContent = '...';
+        }
+
+        try {
+          let mediaUrl = '';
+          let mediaType = '';
+
+          if (activeFile) {
+            const up = await uploadMediaToCloudinary(activeFile);
+            if (!up) {
+              if (mainSendBtn) {
+                mainSendBtn.disabled = false;
+                mainSendBtn.textContent = '➤';
+              }
+              return;
+            }
+            mediaUrl = up.url;
+            mediaType = up.type;
+          }
+
+          const fandomObj = activeFandomFilter ? appState.fandoms.find(f => f.name === activeFandomFilter) : null;
+          const isPrivateRoom = !!fandomObj;
+          const postData = {
+            text: txt,
+            media: mediaUrl,
+            mediaType: mediaType,
+            author: appState.user.name,
+            authorHandle: appState.user.handle,
+            authorAvatar: appState.user.avatar || './aconchego.png',
+            authorUid: appState.user.uid,
+            fandom: activeFandomFilter || 'Geral',
+            fandomDocId: fandomObj ? fandomObj.id : '',
+            isPrivateFandom: isPrivateRoom,
+            memberUids: isPrivateRoom ? withAdminMember(fandomObj.members) : [],
+            isChallenge: false,
+            likes: 0,
+            likedBy: [],
+            comments: [],
+            clientCreatedAt: Date.now(),
+            createdAt: serverTimestamp()
+          };
+
+          await addDoc(collection(db, "posts"), postData);
+          resetUploadAndComposerState();
+          showSentFeedbackToast('Enviado!');
+        } catch (err) {
+          console.error(err);
+          showSherBlussModal({
+            title: 'Erro ao Publicar',
+            htmlBody: escapeHtml(err.message)
+          });
+        } finally {
+          if (mainSendBtn) {
+            mainSendBtn.disabled = false;
+            mainSendBtn.textContent = '➤';
+          }
+        }
+      });
+    };
+    async function handleIncomingMediaSelection(file, slotKey) {
+      if (!file) return;
+      if (!validMediaFile(file)) {
+        showFileError(file);
+        return;
+      }
+
+      if (file.type.startsWith('video/')) {
+        const h264Check = await checkH264Compatibility(file);
+        if (!h264Check.ok) {
+          showSpecificUploadError(
+            'Incompatibilidade de vídeo',
+            escapeHtml(h264Check.reason)
+          );
+          return;
+        }
+      }
+
+      const existing = pendingUploadState[slotKey];
+      if (existing && existing.url && existing.url.startsWith('blob:')) {
+        try { URL.revokeObjectURL(existing.url); } catch (e) {}
+      }
+
+      const objectUrl = URL.createObjectURL(file);
+      const isVid = file.type.startsWith('video/');
+      const sizeBytes = file.size || 0;
+      const sizeMB = Number((sizeBytes / (1024 * 1024)).toFixed(1));
+      const sizeLabel = formatSizeMbLabel(sizeBytes);
+      let durSec = 0;
+      let formattedDur = '';
+
+      if (isVid) {
+        durSec = await getVideoDuration(file);
+        if (Number.isFinite(durSec) && durSec > MAX_DURATION_SECONDS) {
+          try { URL.revokeObjectURL(objectUrl); } catch (e) {}
+          showSpecificUploadError(
+            'Limite de 5 minutos',
+            'O vídeo ultrapassou o limite de 5 minutos.'
+          );
+          return;
+        }
+        if (durSec > 0) {
+          formattedDur = formatDurationLowercase(durSec);
+        }
+      }
+
+      const overLimit = isVid && sizeBytes > TOLERANCE_BYTES;
+
+      const newSlot = createEmptyPendingSlot(slotKey === 'challenge');
+      newSlot.file = file;
+      newSlot.workingFile = file;
+      newSlot.url = objectUrl;
+      newSlot.isVideo = isVid;
+      newSlot.durationSec = durSec;
+      newSlot.formattedDuration = formattedDur;
+      newSlot.trimStartSec = 0;
+      newSlot.trimEndSec = durSec > 0 ? durSec : 1;
+      newSlot.playheadSec = 0;
+      newSlot.originalSizeMB = sizeMB;
+      newSlot.originalSizeLabel = sizeLabel;
+      newSlot.finalSizeLabel = sizeLabel;
+      newSlot.needsCompression = overLimit;
+      newSlot.awaitingUserChoice = overLimit;
+      newSlot.readyToSend = !overLimit;
+      newSlot.statusText = COMPACT_BAR_TEXT;
+      newSlot.feedbackMessage = overLimit
+        ? `Seu vídeo tem ${sizeLabel} (limite de 25 MB), deseja comprimir?`
+        : '';
+
+      pendingUploadState[slotKey] = newSlot;
+
+      if (slotKey === 'main') {
+        const composerWrap = document.getElementById('floatingComposerWrapper');
+        if (composerWrap) composerWrap.classList.add('expanded');
+      }
+
+      renderPendingPreviewBars();
+    }
+
+    document.getElementById('universalMediaInput').addEventListener('change', async event => {
+      const f = event.target.files[0];
+      event.target.value = '';
+      if (f) {
+        await handleIncomingMediaSelection(f, 'main');
+      }
+    });
+
+    async function handleChallengeMediaSelected(event) {
+      const f = event.target.files[0];
+      event.target.value = '';
+      if (!f) return;
+      if (!validateChallengeSelectionAgainstRequest()) return;
+      if (!appState.bias.id || !appState.bias.name) {
+        showSherBlussModal({
+          title: 'Selecione seu Bias',
+          htmlBody: 'Escolha seu Bias da sua lista acima ou cadastre um novo antes de enviar.'
+        });
+        return;
+      }
+      await handleIncomingMediaSelection(f, 'challenge');
+    }
+
+    document.getElementById('challengeCameraInput').addEventListener('change', handleChallengeMediaSelected);
+    document.getElementById('challengeGalleryInput').addEventListener('change', handleChallengeMediaSelected);
+
+    window.submitChallengeEntry = async function() {
+      const chSlot = pendingUploadState.challenge;
+      if (chSlot.isCompressing) {
+        showSherBlussModal({
+          title: 'Compressão em andamento',
+          htmlBody: 'Aguarde a compressão do vídeo terminar antes de participar do desafio.'
+        });
+        return;
+      }
+
+      if (chSlot.awaitingUserChoice) {
+        showSherBlussModal({
+          title: 'Escolha como deseja prosseguir',
+          htmlBody: 'Seu vídeo ultrapassa o limite de 25 MB. Escolha <strong>Comprimir</strong> ou <strong>Cortar trecho</strong> antes de enviar.'
+        });
+        return;
+      }
+
+      const activeFile = chSlot.workingFile || chSlot.file;
+      if (!activeFile) {
+        showSherBlussModal({
+          title: 'Mídia obrigatória',
+          htmlBody: 'Escolha uma foto ou vídeo pela Câmera ou Galeria para participar do desafio.'
+        });
+        return;
+      }
+
+      if (!chSlot.readyToSend && activeFile.size > TOLERANCE_BYTES) {
+        showSpecificUploadError(
+          'Limite de 25 MB',
+          `O arquivo selecionado tem ${formatSizeMbLabel(activeFile.size)}, acima do limite de 25 MB. Comprima ou corte um trecho menor.`
+        );
+        return;
+      }
+
+      if (!validateChallengeSelectionAgainstRequest()) return;
+
+      const up = await uploadMediaToCloudinary(activeFile);
+      if (!up) return;
+
+      const rankNum = getActiveChallengeRankNumber() || appState.bias.id;
+      const typedVal = document.getElementById('challengeSelectedBiasInput').value.trim();
+      const matchedRecord = biasesDatabase.find(b => Number(b.id) === Number(rankNum));
+      const chosenName = matchedRecord ? matchedRecord.name : (typedVal || appState.bias.name);
+      const chosenPhoto = matchedRecord?.frontalUrl || appState.bias.frontalUrl || up.url;
+
+      const entryText = `Participou do Desafio com o Bias: ${chosenName} (Posição #${rankNum}) 🌸`;
+      await addDoc(collection(db, "posts"), {
+        text: entryText,
+        media: up.url,
+        mediaType: up.type,
+        biasName: chosenName,
+        biasPhotoUrl: chosenPhoto,
+        biasRankNumber: rankNum,
+        author: appState.user.name,
+        authorHandle: appState.user.handle,
+        authorAvatar: appState.user.avatar || './aconchego.png',
+        authorUid: appState.user.uid,
+        fandom: 'Geral',
+        isPrivateFandom: false,
+        isChallenge: true,
+        likes: 0,
+        likedBy: [],
+        comments: [],
+        clientCreatedAt: Date.now(),
+        createdAt: serverTimestamp()
+      });
+
+      clearPendingSlot('challenge');
+      showSentFeedbackToast('Participação enviada!');
+    };
+  // No desafio, o botão de envio do compositor envia a participação do desafio.
+  const submitRegularPost = window.submitPost;
+  window.submitPost = async function () {
+    const challengeView = document.getElementById('view-desafio');
+    if (challengeView && challengeView.classList.contains('active')) {
+      return window.submitChallengeEntry();
+    }
+    return submitRegularPost();
+  };
+
+  // Disponibiliza a observação dos vídeos recém-renderizados para a aplicação-base.
+  window.observeFeedVideos = observeFeedVideos;
+})();
+
+</script>
 </body>
 </html>
