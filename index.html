@@ -3167,8 +3167,21 @@
       return true;
     }
 
+    // O administrador geral continua sendo exclusivamente o UID principal.
+    // Este UID temporário só é preenchido após confirmar o documento
+    // challengeEditors/{uid} no Firestore; não concede nenhum outro poder.
+    let challengeEditorAuthorizedUid = '';
+
     function isModAdminUser() {
       return !!(appState.user.loggedIn && appState.user.uid && appState.user.uid === ADMIN_UID);
+    }
+
+    function isChallengeEditorUser() {
+      return !!(appState.user.loggedIn && appState.user.uid && challengeEditorAuthorizedUid === appState.user.uid);
+    }
+
+    function canManageChallenges() {
+      return isModAdminUser() || isChallengeEditorUser();
     }
 
     function withAdminMember(list = []) {
@@ -3761,6 +3774,8 @@
     let biasesDatabase = [];
     let usersDirectory = [];
     let activeFandomFilter = null;
+    let adminReportsCache = [];
+    let adminReportsUnsubscribe = null;
     let activeVisitedUserUid = null;
     let selectedAconchegoFilterId = null;
     let coverUploadTargetId = 'oficial';
@@ -4127,6 +4142,16 @@
         const userRef = doc(db, "users", user.uid);
         const userDoc = await getDoc(userRef);
 
+        // Colaboradores de desafios são autorizados por um documento separado.
+        // Nunca usamos esse perfil como administrador geral.
+        challengeEditorAuthorizedUid = '';
+        try {
+          const challengeEditorDoc = await getDoc(doc(db, "challengeEditors", user.uid));
+          if (challengeEditorDoc.exists()) challengeEditorAuthorizedUid = user.uid;
+        } catch (roleError) {
+          console.warn("Não foi possível verificar a permissão de desafios:", roleError.code || roleError.message);
+        }
+
         if (!userDoc.exists()) {
           await setDoc(userRef, {
             name: appState.user.name,
@@ -4167,11 +4192,29 @@
         applyUserTheme();
         syncAllNotifications();
         renderAll();
+        if (isModAdminUser()) {
+          startAdminReportsListener();
+        } else {
+          stopAdminReportsListener();
+        }
+
+        // Administradora geral e colaboradores autorizados vão direto ao painel.
+        if (canManageChallenges()) {
+          if (window.__challengePanelAutoOpenedUid !== user.uid) {
+            window.__challengePanelAutoOpenedUid = user.uid;
+            openMasterAdminPanel();
+          }
+        } else {
+          window.__challengePanelAutoOpenedUid = null;
+        }
         startOnlineHeartbeat();
         if (window.__subscribePrivatePosts) window.__subscribePrivatePosts();
         if (window.__subscribeMyBiases) window.__subscribeMyBiases();
       } else {
         appState.user.loggedIn = false;
+        stopAdminReportsListener();
+        challengeEditorAuthorizedUid = '';
+        window.__challengePanelAutoOpenedUid = null;
         biasesDatabase = [];
         appState.user.uid = '';
         saveLocal();
@@ -4539,6 +4582,25 @@
         </div>
       `;
 
+      if (isModAdminUser()) {
+        const pendingReports = adminReportsCache.filter(report => (report.status || 'pending') === 'pending').length;
+        html += `
+          <div
+            class="aconchego-bubble-wrapper"
+            onclick="openAdminReportsPanel()"
+            role="button"
+            tabindex="0"
+            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openAdminReportsPanel();}"
+          >
+            <div class="aconchego-circle-100" style="position:relative;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#4b1d35,#1b2444);border:2px solid var(--gold-accent);">
+              <span style="font-size:31px;line-height:1;">🚨</span>
+              ${pendingReports ? `<span style="position:absolute;right:-2px;top:-3px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#dc3545;color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid var(--bg-main);">${pendingReports > 99 ? '99+' : pendingReports}</span>` : ''}
+            </div>
+            <span class="aconchego-bubble-label">Denúncias recebidas</span>
+          </div>
+        `;
+      }
+
       (appState.user.aconchegoGroups || []).forEach(grp => {
         const isAct = selectedAconchegoFilterId === grp.id;
         const isInact = selectedAconchegoFilterId && selectedAconchegoFilterId !== grp.id;
@@ -4561,6 +4623,7 @@
     }
 
     window.reportPostFromMenu = function(postId) {
+      if (isModAdminUser()) return;
       requireAuthForAction(() => {
         const post = postsFromFirebase.find(p => p.id === postId);
         if (!post) return;
@@ -4582,7 +4645,7 @@
             </div>
             <div class="form-group">
               <label class="form-label">Detalhes (opcional)</label>
-              <input type="text" id="reportDetailsInput" class="glass-input" placeholder="Descreva brevemente o que aconteceu...">
+              <input type="text" id="reportDetailsInput" class="glass-input" maxlength="1000" placeholder="Descreva brevemente o que aconteceu...">
             </div>
           `,
           buttons: [
@@ -4591,47 +4654,146 @@
               label: 'Enviar Denúncia 🚨',
               primary: true,
               onClick: async () => {
-                const reason = document.getElementById('reportReasonSelect').value;
-                const details = document.getElementById('reportDetailsInput').value.trim();
-
-                const summary =
-                  `🚨 Denúncia recebida!\n` +
-                  `Post ID: ${post.id}\n` +
-                  `Autor: ${post.author} (${post.authorHandle || '@usuaria'} | UID: ${post.authorUid})\n` +
-                  `Fandom: ${post.fandom || 'Geral'}\n` +
-                  `Motivo: ${reason}` +
-                  (details ? `\nDetalhes: ${details}` : '');
+                const reasonEl = document.getElementById('reportReasonSelect');
+                const detailsEl = document.getElementById('reportDetailsInput');
+                if (!reasonEl || !detailsEl || !appState.user.uid) return;
+                const reason = reasonEl.value;
+                const details = detailsEl.value.trim().slice(0, 1000);
 
                 try {
-                  if (ADMIN_UID && ADMIN_UID !== appState.user.uid) {
-                    const cid = [appState.user.uid, ADMIN_UID].sort().join('_');
-                    await setDoc(doc(db, "chats", cid), {
-                      participants: [appState.user.uid, ADMIN_UID],
-                      updatedAt: serverTimestamp()
-                    }, { merge: true });
+                  await addDoc(collection(db, 'reports'), {
+                    reporterUid: appState.user.uid,
+                    reporterName: appState.user.name || 'Usuário',
+                    postId: post.id,
+                    postAuthorUid: post.authorUid || '',
+                    postAuthor: post.author || 'Usuário',
+                    postAuthorHandle: post.authorHandle || '@usuaria',
+                    fandom: post.fandom || 'Geral',
+                    fandomDocId: post.fandomDocId || '',
+                    reason,
+                    details,
+                    status: 'pending',
+                    createdAt: serverTimestamp()
+                  });
 
-                    await addDoc(collection(db, "chats", cid, "messages"), {
-                      text: summary,
-                      senderUid: appState.user.uid,
-                      senderName: `Denúncia • ${appState.user.name}`,
-                      participants: [appState.user.uid, ADMIN_UID],
-                      media: '',
-                      mediaType: '',
-                      createdAt: serverTimestamp()
-                    });
-                  }
-                } catch (e) {}
-
-                closeSherBlussModal();
-                showSherBlussModal({
-                  title: 'Denúncia registrada 🛡️',
-                  htmlBody: 'Sua denúncia foi registrada para análise da administração.'
-                });
+                  closeSherBlussModal();
+                  showSherBlussModal({
+                    title: 'Denúncia registrada 🛡️',
+                    htmlBody: 'Sua denúncia foi enviada para análise da administração.'
+                  });
+                } catch (e) {
+                  showSherBlussModal({
+                    title: 'Não foi possível enviar',
+                    htmlBody: 'A denúncia não foi salva. Tente novamente mais tarde.'
+                  });
+                  console.error('Erro ao salvar denúncia:', e);
+                }
               }
             }
           ]
         });
       });
+    };
+
+    function getReportDateLabel(value) {
+      try {
+        const date = value && typeof value.toDate === 'function' ? value.toDate() : (value ? new Date(value) : null);
+        return date && !isNaN(date.getTime()) ? date.toLocaleString('pt-BR') : 'Data não disponível';
+      } catch (e) {
+        return 'Data não disponível';
+      }
+    }
+
+    window.openAdminReportsPanel = function() {
+      if (!isModAdminUser()) {
+        showSherBlussModal({ title: 'Acesso restrito', htmlBody: 'Somente a administradora pode consultar as denúncias.' });
+        return;
+      }
+
+      const reports = [...adminReportsCache].sort((a, b) => {
+        const ta = a.createdAt?.toMillis?.() || 0;
+        const tb = b.createdAt?.toMillis?.() || 0;
+        return tb - ta;
+      });
+
+      const listHtml = reports.length ? reports.map(report => `
+        <button type="button" class="glass-panel" style="display:block;width:100%;text-align:left;padding:12px;margin:0 0 9px;border:1px solid var(--gold-border);color:var(--text-main);" onclick="openReportedPost('${escapeAttr(report.postId || '')}')">
+          <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px;">
+            <strong style="color:var(--gold-accent);font-size:12.5px;">${escapeHtml(report.reason || 'Denúncia')}</strong>
+            <span style="font-size:10px;color:${(report.status || 'pending') === 'pending' ? '#ff7777' : 'var(--text-muted)'};">${(report.status || 'pending') === 'pending' ? 'Nova' : 'Analisada'}</span>
+          </div>
+          <div style="font-size:11.5px;line-height:1.5;">
+            <strong>Autor da publicação:</strong> ${escapeHtml(report.postAuthor || 'Não identificado')} (${escapeHtml(report.postAuthorHandle || '')})<br>
+            <strong>Fandom:</strong> ${escapeHtml(report.fandom || 'Geral')}<br>
+            <strong>Denunciado por:</strong> ${escapeHtml(report.reporterName || 'Usuário')}<br>
+            <strong>Recebida em:</strong> ${escapeHtml(getReportDateLabel(report.createdAt))}
+            ${report.details ? `<br><strong>Detalhes:</strong> ${escapeHtml(report.details)}` : ''}
+          </div>
+          <div style="font-size:10.5px;color:var(--gold-accent);margin-top:8px;">Toque para abrir a publicação denunciada →</div>
+        </button>
+      `).join('') : '<div class="glass-panel empty-state-box">Nenhuma denúncia recebida ainda.</div>';
+
+      showSherBlussModal({
+        title: `🚨 Denúncias recebidas (${reports.length})`,
+        htmlBody: `<div style="max-height:65vh;overflow-y:auto;padding-right:3px;">${listHtml}</div>`,
+        buttons: [{ label: 'Fechar', primary: false, onClick: closeSherBlussModal }]
+      });
+    };
+
+    window.openReportedPost = async function(postId) {
+      if (!isModAdminUser()) return;
+      if (!postId) {
+        showSherBlussModal({ title: 'Publicação não encontrada', htmlBody: 'Esta denúncia não contém um identificador de publicação válido.' });
+        return;
+      }
+
+      let post = postsFromFirebase.find(item => item.id === postId);
+      if (!post) {
+        try {
+          const postSnap = await getDoc(doc(db, 'posts', postId));
+          if (postSnap.exists()) post = { id: postSnap.id, ...postSnap.data() };
+        } catch (e) {
+          console.error('Erro ao localizar publicação denunciada:', e);
+        }
+      }
+
+      if (!post) {
+        showSherBlussModal({ title: 'Publicação não encontrada', htmlBody: 'A publicação pode ter sido excluída ou não estar mais disponível.' });
+        return;
+      }
+
+      closeSherBlussModal();
+      if (post.fandom && post.fandom !== 'Geral') {
+        activeFandomFilter = post.fandom;
+        window.switchView('inside-fandom');
+      } else {
+        activeFandomFilter = null;
+        window.switchView('feed');
+      }
+
+      requestAnimationFrame(() => {
+        const card = document.getElementById(`post_card_${postId}`);
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        else showSherBlussModal({ title: 'Publicação denunciada', htmlBody: renderPostCardHTML(post) });
+      });
+    };
+
+    function startAdminReportsListener() {
+      if (adminReportsUnsubscribe || !isModAdminUser()) return;
+      adminReportsUnsubscribe = onSnapshot(collection(db, 'reports'), snapshot => {
+        adminReportsCache = snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
+        renderMyAconchegoShowcase();
+      }, error => {
+        console.warn('Não foi possível carregar denúncias administrativas:', error.code || error.message);
+      });
+    }
+
+    function stopAdminReportsListener() {
+      if (adminReportsUnsubscribe) {
+        try { adminReportsUnsubscribe(); } catch (e) {}
+        adminReportsUnsubscribe = null;
+      }
+      adminReportsCache = [];
     };
 
     window.openPostThreeDotsMenu = function(postId) {
@@ -4663,7 +4825,7 @@
             </button>
             ${subHtml}
             ${
-              !isOwn
+              !isOwn && !isModAdminUser()
                 ? `<button class="btn-danger-pill" style="width:100%;padding:9px;margin-top:6px;" onclick="closeSherBlussModal();reportPostFromMenu('${escapeAttr(postId)}')">🚨 Denunciar publicação</button>`
                 : ''
             }
@@ -5526,7 +5688,7 @@
     };
 
     window.openMasterAdminPanel = function() {
-      if (!appState.user.loggedIn || !ADMIN_UID || ADMIN_UID === "COLE_SEU_UID_AQUI" || appState.user.uid !== ADMIN_UID) {
+      if (!appState.user.loggedIn || !canManageChallenges()) {
         showSherBlussModal({
           title: 'Acesso restrito',
           htmlBody: 'Este painel é só da administradora.'
@@ -6481,19 +6643,27 @@
 
     window.banMemberFromFandom = async function(fandomName, targetUid) {
       const f = appState.fandoms.find(x => x.name === fandomName);
-      if (!f || !isFandomModerator(f)) return;
-      if (targetUid === f.creatorUid || targetUid === ADMIN_UID) return;
+      const isGlobalAdmin = isModAdminUser();
+      if (!f || (!isGlobalAdmin && !isFandomModerator(f))) return;
+      if (targetUid === ADMIN_UID) return;
+      if (targetUid === f.creatorUid && !isGlobalAdmin) return;
 
       const nextMembers = withAdminMember((f.members || []).filter(id => id !== targetUid));
       const nextAdmins = withAdminMember((f.admins || []).filter(id => id !== targetUid));
       const nextPending = (f.pendingRequests || []).filter(r => r.uid !== targetUid);
+      const fandomUpdate = {
+        members: nextMembers,
+        admins: nextAdmins,
+        pendingRequests: nextPending
+      };
+      // O campo creatorUid já existente é transferido para a administradora
+      // quando ela remove o criador original, impedindo que ele mantenha acesso por ser dono.
+      if (targetUid === f.creatorUid && isGlobalAdmin) {
+        fandomUpdate.creatorUid = ADMIN_UID;
+      }
 
       try {
-        await updateDoc(doc(db, "fandoms", f.id), {
-          members: nextMembers,
-          admins: nextAdmins,
-          pendingRequests: nextPending
-        });
+        await updateDoc(doc(db, "fandoms", f.id), fandomUpdate);
 
         const fandomPosts = postsFromFirebase.filter(p => p.fandom === fandomName || p.fandomDocId === f.id);
         for (const post of fandomPosts) {
@@ -6551,13 +6721,11 @@
             else if (isAdminMember) roleBadge = '<span class="admin-badge">Admin</span>';
 
             let controls = '';
-            if (canModerate && !isCreator) {
-              const promoteBtn = uid !== ADMIN_UID
+            if (canModerate && (!isCreator || isModAdminUser()) && uid !== ADMIN_UID) {
+              const promoteBtn = !isCreator
                 ? `<button type="button" class="btn-pill-gold" style="padding:3px 8px;font-size:10.5px;" onclick="toggleFandomAdminRole('${escapeAttr(fandomName)}','${escapeAttr(uid)}')">${isAdminMember ? 'Tirar Admin' : 'Tornar Admin'}</button>`
                 : '';
-              const banBtn = uid !== ADMIN_UID
-                ? `<button type="button" class="btn-danger-pill" style="padding:3px 8px;font-size:10.5px;" onclick="banMemberFromFandom('${escapeAttr(fandomName)}','${escapeAttr(uid)}')">Banir</button>`
-                : '';
+              const banBtn = `<button type="button" class="btn-danger-pill" style="padding:3px 8px;font-size:10.5px;" onclick="banMemberFromFandom('${escapeAttr(fandomName)}','${escapeAttr(uid)}')">Banir</button>`;
               controls = `<div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">${promoteBtn}${banBtn}</div>`;
             }
 
