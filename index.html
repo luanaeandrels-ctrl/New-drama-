@@ -931,24 +931,14 @@
       margin-bottom: 0;
     }
 
-    .sb-video-stage video::-webkit-media-controls-start-playback-button,
-    .sb-video-stage video::-webkit-media-controls-overlay-play-button {
-      opacity: 0 !important;
-      visibility: hidden !important;
-      background: transparent !important;
-      color: transparent !important;
-      box-shadow: none !important;
-      animation: none !important;
-      pointer-events: none !important;
-    }
-
+    /* Área de toque invisível sobre a imagem: play/pause sem esconder os controles nativos. */
     .sb-transparent-center-play {
       position: absolute;
-      inset: 0;
-      margin: auto;
-      width: 68px;
-      height: 68px;
-      border-radius: 50%;
+      inset: 0 0 48px 0;
+      width: 100%;
+      height: auto;
+      margin: 0;
+      border-radius: 0;
       background: transparent !important;
       border: none !important;
       box-shadow: none !important;
@@ -956,15 +946,11 @@
       color: transparent !important;
       cursor: pointer;
       z-index: 3;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      display: block;
+      padding: 0;
       animation: none !important;
       transition: none !important;
-    }
-
-    .sb-video-stage.is-playing .sb-transparent-center-play {
-      display: none;
+      -webkit-tap-highlight-color: transparent;
     }
 
     .comments-section-clean {
@@ -2499,6 +2485,28 @@
         </div>
       </div>
 
+      <div class="glass-panel" id="challengeEditorPanel" style="padding:16px;margin-bottom:14px;display:none;">
+        <h4 style="font-size:14px;color:var(--gold-accent);margin:0 0 6px;">Painel de publicação dos desafios</h4>
+        <p id="challengeEditorStatus" style="font-size:11.5px;color:var(--text-muted);margin:0 0 12px;line-height:1.45;"></p>
+        <div class="form-group"><label class="form-label">Segunda-feira</label><input id="challengeEditSeg" class="glass-input" type="text" placeholder="Desafio de segunda"></div>
+        <div class="form-group"><label class="form-label">Terça-feira</label><input id="challengeEditTer" class="glass-input" type="text" placeholder="Desafio de terça"></div>
+        <div class="form-group"><label class="form-label">Quarta-feira</label><input id="challengeEditQua" class="glass-input" type="text" placeholder="Desafio de quarta"></div>
+        <div class="form-group"><label class="form-label">Quinta-feira</label><input id="challengeEditQui" class="glass-input" type="text" placeholder="Desafio de quinta"></div>
+        <div class="form-group"><label class="form-label">Sexta-feira</label><input id="challengeEditSex" class="glass-input" type="text" placeholder="Desafio de sexta"></div>
+        <div class="form-group"><label class="form-label">Sábado / Domingo</label><input id="challengeEditSabDom" class="glass-input" type="text" placeholder="Aviso de fim de semana"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+          <button class="btn-gold" id="challengeEditorSaveBtn" style="flex:1;" onclick="saveWeeklyChallenges()">Salvar desafios da semana</button>
+          <button class="btn-pill-gold" id="challengeEditorClearBtn" onclick="clearWeeklyChallengeDay()" style="display:none;">Apagar um dia</button>
+        </div>
+        <p style="font-size:10.5px;color:var(--text-muted);margin:10px 0 0;">A publicação fica vinculada à colaboradora responsável até a virada de domingo. A administradora principal pode corrigir a qualquer momento.</p>
+      </div>
+
+      <div class="glass-panel" id="challengeModeratorRequestPanel" style="padding:14px;margin-bottom:14px;">
+        <h4 style="font-size:14px;color:var(--gold-accent);margin:0 0 6px;">🌸 Quer ajudar a moderar os desafios?</h4>
+        <p id="challengeModeratorRequestStatus" style="font-size:11.5px;color:var(--text-muted);line-height:1.5;margin-bottom:10px;">Se quiser participar da equipe de moderadoras de desafios, envie sua solicitação para a administradora principal.</p>
+        <button class="btn-gold" id="challengeModeratorRequestBtn" style="width:100%;" onclick="requestChallengeModerator()">Quero ser moderadora de desafios</button>
+      </div>
+
       <div class="glass-panel" style="padding:16px;margin-bottom:14px;">
         <h4 style="font-size:14px;color:var(--gold-accent);margin-bottom:6px;">Minha Lista Privada (Nº 1 a 1000)</h4>
         <p style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;">
@@ -2849,12 +2857,71 @@
       const stage = btnEl?.closest('.sb-video-stage');
       const vid = stage?.querySelector('video');
       if (!vid) return;
-      pauseAllVideos(vid);
-      const p = vid.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => {});
+
+      if (!vid.paused && !vid.ended) {
+        vid.pause();
+        return;
       }
+
+      pauseAllVideos(vid);
+      // A reprodução iniciada por toque pode usar áudio; autoplay automático permanece mudo.
+      vid.muted = false;
+      const p = vid.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
     };
+
+    // Reprodução automática estilo feed: só o vídeo mais visível toca, inicialmente sem áudio.
+    // O toque na imagem permite pausar ou iniciar manualmente; os controles nativos continuam acessíveis.
+    let sbFeedVideoObserver = null;
+    function registerSherBlussFeedVideos(root = document) {
+      if (!sbFeedVideoObserver || !root?.querySelectorAll) return;
+      root.querySelectorAll('.sb-video-stage.is-feed-media video').forEach(vid => {
+        if (vid.dataset.sbAutoObserved === '1') return;
+        vid.dataset.sbAutoObserved = '1';
+        vid.muted = true;
+        vid.playsInline = true;
+        sbFeedVideoObserver.observe(vid);
+      });
+    }
+
+    function setupSherBlussFeedAutoplay() {
+      if (!('IntersectionObserver' in window)) return;
+      sbFeedVideoObserver = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          const vid = entry.target;
+          if (!vid || !vid.isConnected) return;
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.65) {
+            pauseAllVideos(vid);
+            vid.muted = true;
+            const playPromise = vid.play();
+            if (playPromise && typeof playPromise.catch === 'function') playPromise.catch(() => {});
+          } else if (entry.intersectionRatio < 0.35 && !vid.paused) {
+            vid.pause();
+          }
+        });
+      }, { threshold: [0, 0.35, 0.65, 0.85] });
+
+      registerSherBlussFeedVideos(document);
+      const feedVideoMutationObserver = new MutationObserver(mutations => {
+        mutations.forEach(mutation => mutation.addedNodes.forEach(node => {
+          if (node.nodeType === 1) {
+            if (node.matches?.('.sb-video-stage.is-feed-media')) {
+              const video = node.querySelector('video');
+              if (video) registerSherBlussFeedVideos(node);
+            } else {
+              registerSherBlussFeedVideos(node);
+            }
+          }
+        }));
+      });
+      if (document.body) feedVideoMutationObserver.observe(document.body, { childList: true, subtree: true });
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', setupSherBlussFeedAutoplay, { once: true });
+    } else {
+      setupSherBlussFeedAutoplay();
+    }
 
     document.addEventListener('play', event => {
       const target = event.target;
@@ -3171,6 +3238,7 @@
     // Este UID temporário só é preenchido após confirmar o documento
     // challengeEditors/{uid} no Firestore; não concede nenhum outro poder.
     let challengeEditorAuthorizedUid = '';
+    let challengePublicationMeta = {};
 
     function isModAdminUser() {
       return !!(appState.user.loggedIn && appState.user.uid && appState.user.uid === ADMIN_UID);
@@ -3715,7 +3783,7 @@
       const posterSrc = getVideoPosterUrl(rawUrl);
       const posterAttr = posterSrc ? ` poster="${escapeAttr(posterSrc)}"` : '';
       const stageClass = isFeedMedia ? 'sb-video-stage is-feed-media' : 'sb-video-stage';
-      return `<div class="${stageClass}"><video src="${escapeAttr(playSrc)}"${posterAttr} ${extraAttrs} controls preload="metadata" playsinline webkit-playsinline></video><button type="button" class="sb-transparent-center-play" aria-label="Reproduzir vídeo" onclick="triggerTransparentCenterPlay(this, event)"></button></div>`;
+      return `<div class="${stageClass}"><video src="${escapeAttr(playSrc)}"${posterAttr} ${extraAttrs} controls preload="metadata" playsinline webkit-playsinline></video><button type="button" class="sb-transparent-center-play" aria-label="Tocar ou pausar vídeo" title="Toque para tocar ou pausar" onclick="triggerTransparentCenterPlay(this, event)"></button></div>`;
     }
 
     let appState = JSON.parse(localStorage.getItem(LOCAL_KEY)) || {
@@ -3776,6 +3844,12 @@
     let activeFandomFilter = null;
     let adminReportsCache = [];
     let adminReportsUnsubscribe = null;
+    let challengeModeratorRequestsCache = [];
+    let challengeModeratorEditorsCache = [];
+    let challengeModeratorRequestsUnsubscribe = null;
+    let challengeModeratorEditorsUnsubscribe = null;
+    let selectedChallengeModeratorRequests = new Set();
+    let challengeRequestPressTimer = null;
     let activeVisitedUserUid = null;
     let selectedAconchegoFilterId = null;
     let coverUploadTargetId = 'oficial';
@@ -4036,9 +4110,18 @@
       });
 
       onSnapshot(doc(db, "config", "desafios"), snap => {
-        if (snap.exists() && snap.data().directives) {
-          appState.directives = snap.data().directives;
+        if (snap.exists()) {
+          const data = snap.data() || {};
+          if (data.directives) appState.directives = data.directives;
+          challengePublicationMeta = {
+            ownerUid: data.weekOwnerUid || '',
+            weekKey: data.weekKey || '',
+            updatedBy: data.updatedBy || ''
+          };
           saveLocal();
+          renderAll();
+        } else {
+          challengePublicationMeta = {};
           renderAll();
         }
       });
@@ -4194,27 +4277,22 @@
         renderAll();
         if (isModAdminUser()) {
           startAdminReportsListener();
+          startChallengeModeratorAdminListeners();
         } else {
           stopAdminReportsListener();
+          stopChallengeModeratorAdminListeners();
         }
+        refreshChallengeModeratorRequestStatus();
 
-        // Administradora geral e colaboradores autorizados vão direto ao painel.
-        if (canManageChallenges()) {
-          if (window.__challengePanelAutoOpenedUid !== user.uid) {
-            window.__challengePanelAutoOpenedUid = user.uid;
-            openMasterAdminPanel();
-          }
-        } else {
-          window.__challengePanelAutoOpenedUid = null;
-        }
+        // O login sempre entra na plataforma normalmente; o editor fica na aba Desafios.
         startOnlineHeartbeat();
         if (window.__subscribePrivatePosts) window.__subscribePrivatePosts();
         if (window.__subscribeMyBiases) window.__subscribeMyBiases();
       } else {
         appState.user.loggedIn = false;
         stopAdminReportsListener();
+        stopChallengeModeratorAdminListeners();
         challengeEditorAuthorizedUid = '';
-        window.__challengePanelAutoOpenedUid = null;
         biasesDatabase = [];
         appState.user.uid = '';
         saveLocal();
@@ -4601,6 +4679,19 @@
         `;
       }
 
+      if (isModAdminUser()) {
+        const pendingModeratorRequests = challengeModeratorRequestsCache.filter(item => (item.status || 'pending') === 'pending').length;
+        html += `
+          <div class="aconchego-bubble-wrapper" onclick="openChallengeModeratorsPanel()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openChallengeModeratorsPanel();}">
+            <div class="aconchego-circle-100" style="position:relative;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#49305e,#1b2444);border:2px solid var(--gold-accent);">
+              <span style="font-size:29px;line-height:1;">🌸</span>
+              ${pendingModeratorRequests ? `<span style="position:absolute;right:-2px;top:-3px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#dc3545;color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid var(--bg-main);">${pendingModeratorRequests > 99 ? '99+' : pendingModeratorRequests}</span>` : ''}
+            </div>
+            <span class="aconchego-bubble-label">Moderadoras de desafios</span>
+          </div>
+        `;
+      }
+
       (appState.user.aconchegoGroups || []).forEach(grp => {
         const isAct = selectedAconchegoFilterId === grp.id;
         const isInact = selectedAconchegoFilterId && selectedAconchegoFilterId !== grp.id;
@@ -4703,6 +4794,134 @@
         return 'Data não disponível';
       }
     }
+
+    window.requestChallengeModerator = async function() {
+      if (!appState.user.loggedIn || !appState.user.uid) {
+        showSherBlussModal({ title: 'Entre na sua conta', htmlBody: 'Faça login para solicitar participação na equipe de moderadoras.' });
+        return;
+      }
+      const requestRef = doc(db, 'challengeModeratorRequests', appState.user.uid);
+      try {
+        const existing = await getDoc(requestRef);
+        if (existing.exists()) {
+          const status = existing.data().status || 'pending';
+          const labels = { pending: 'Sua solicitação já está aguardando análise.', approved: 'Sua solicitação foi aprovada.', rejected: 'Sua solicitação foi analisada e não foi aprovada.' };
+          showSherBlussModal({ title: 'Solicitação já registrada', htmlBody: labels[status] || 'Sua solicitação já está registrada.' });
+          refreshChallengeModeratorRequestStatus();
+          return;
+        }
+        await setDoc(requestRef, {
+          uid: appState.user.uid,
+          name: appState.user.name || 'Usuária',
+          handle: appState.user.handle || '',
+          status: 'pending',
+          createdAt: serverTimestamp()
+        });
+        showSherBlussModal({ title: 'Solicitação enviada 🌸', htmlBody: 'Sua solicitação foi encaminhada à administradora principal.' });
+        refreshChallengeModeratorRequestStatus();
+      } catch (e) {
+        console.error('Erro ao solicitar moderação:', e);
+        showSherBlussModal({ title: 'Não foi possível enviar', htmlBody: 'A solicitação ainda não pôde ser registrada. A conexão com as regras do Firebase será concluída na próxima etapa.' });
+      }
+    };
+
+    async function refreshChallengeModeratorRequestStatus() {
+      const panel = document.getElementById('challengeModeratorRequestPanel');
+      const statusEl = document.getElementById('challengeModeratorRequestStatus');
+      const button = document.getElementById('challengeModeratorRequestBtn');
+      if (!panel || !statusEl || !button) return;
+      panel.style.display = appState.user.loggedIn && !isModAdminUser() ? '' : 'none';
+      if (!appState.user.loggedIn || isModAdminUser()) return;
+      try {
+        const snap = await getDoc(doc(db, 'challengeModeratorRequests', appState.user.uid));
+        if (!snap.exists()) {
+          statusEl.textContent = 'Se quiser participar da equipe de moderadoras de desafios, envie sua solicitação para a administradora principal.';
+          button.disabled = false;
+          button.textContent = 'Quero ser moderadora de desafios';
+          return;
+        }
+        const state = snap.data().status || 'pending';
+        const labels = { pending: 'Sua solicitação está pendente. Ela ficará registrada até a administradora decidir.', approved: 'Sua solicitação foi aprovada. A administradora concluirá sua liberação de acesso.', rejected: 'Sua solicitação foi analisada e não foi aprovada.' };
+        statusEl.textContent = labels[state] || 'Sua solicitação está registrada.';
+        button.disabled = true;
+        button.textContent = state === 'approved' ? 'Solicitação aprovada' : state === 'rejected' ? 'Solicitação analisada' : 'Solicitação enviada';
+      } catch (e) { console.warn('Status da solicitação indisponível:', e.code || e.message); }
+    }
+
+    function startChallengeModeratorAdminListeners() {
+      if (!isModAdminUser()) return;
+      if (!challengeModeratorRequestsUnsubscribe) {
+        challengeModeratorRequestsUnsubscribe = onSnapshot(collection(db, 'challengeModeratorRequests'), snap => {
+          challengeModeratorRequestsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          renderMyAconchegoShowcase();
+        }, e => console.warn('Solicitações de moderadoras:', e.code || e.message));
+      }
+      if (!challengeModeratorEditorsUnsubscribe) {
+        challengeModeratorEditorsUnsubscribe = onSnapshot(collection(db, 'challengeEditors'), snap => {
+          challengeModeratorEditorsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        }, e => console.warn('Lista de moderadoras:', e.code || e.message));
+      }
+    }
+
+    function stopChallengeModeratorAdminListeners() {
+      if (challengeModeratorRequestsUnsubscribe) { challengeModeratorRequestsUnsubscribe(); challengeModeratorRequestsUnsubscribe = null; }
+      if (challengeModeratorEditorsUnsubscribe) { challengeModeratorEditorsUnsubscribe(); challengeModeratorEditorsUnsubscribe = null; }
+      challengeModeratorRequestsCache = [];
+      challengeModeratorEditorsCache = [];
+      selectedChallengeModeratorRequests.clear();
+    }
+
+    window.openChallengeModeratorsPanel = function() {
+      if (!isModAdminUser()) return;
+      selectedChallengeModeratorRequests.clear();
+      const requests = [...challengeModeratorRequestsCache].sort((a,b) => {
+        const av = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
+        const bv = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
+        return bv-av;
+      });
+      const statusLabel = { pending: 'Pendente', approved: 'Aprovada', rejected: 'Reprovada' };
+      const list = requests.length ? requests.map(r => {
+        const name = escapeHtml(r.name || 'Usuária');
+        const handle = escapeHtml(r.handle || '');
+        const uid = escapeHtml(r.uid || r.id);
+        const state = r.status || 'pending';
+        return `<div class="glass-panel challenge-request-item" data-request-id="${escapeAttr(r.id)}" style="padding:12px;margin-bottom:9px;touch-action:pan-y;" oncontextmenu="event.preventDefault();toggleChallengeRequestSelection('${escapeAttr(r.id)}')" ontouchstart="startChallengeRequestLongPress('${escapeAttr(r.id)}')" ontouchend="cancelChallengeRequestLongPress()" ontouchmove="cancelChallengeRequestLongPress()" onmousedown="startChallengeRequestLongPress('${escapeAttr(r.id)}')" onmouseup="cancelChallengeRequestLongPress()" onmouseleave="cancelChallengeRequestLongPress()">
+          <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><strong>${name}</strong><span style="font-size:10px;color:var(--gold-accent);font-weight:700;">${statusLabel[state] || 'Registrada'}</span></div>
+          <div style="font-size:11px;color:var(--text-muted);margin:4px 0 8px;">${handle}</div>
+          <div style="font-size:10px;word-break:break-all;margin-bottom:8px;"><strong>UID:</strong> ${uid} <button class="btn-pill-gold" style="padding:4px 8px;margin-left:5px;" onclick="event.stopPropagation();copyChallengeModeratorUid('${escapeAttr(uid)}')">Copiar UID</button></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn-pill-gold" style="padding:6px 9px;" onclick="event.stopPropagation();openChallengeApplicantProfile('${escapeAttr(uid)}','${escapeAttr(name)}','${escapeAttr(handle)}')">Ver perfil</button>
+            ${state === 'pending' ? `<button class="btn-gold" style="padding:6px 9px;" onclick="event.stopPropagation();setChallengeRequestStatus('${escapeAttr(r.id)}','approved')">Aprovada</button><button class="btn-pill-gold" style="padding:6px 9px;" onclick="event.stopPropagation();setChallengeRequestStatus('${escapeAttr(r.id)}','rejected')">Reprovada</button>` : ''}
+            <button class="btn-pill-gold" style="padding:6px 9px;" onclick="event.stopPropagation();deleteChallengeModeratorRequest('${escapeAttr(r.id)}')">⋮ Excluir</button>
+          </div><div class="challenge-request-select-mark" style="display:none;font-size:10px;color:var(--gold-accent);margin-top:7px;">Selecionada para exclusão</div>
+        </div>`;
+      }).join('') : '<div class="glass-panel empty-state-box">Nenhuma solicitação recebida.</div>';
+      const editors = challengeModeratorEditorsCache.map(e => `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--gold-border);"><span style="font-size:10px;word-break:break-all;">${escapeHtml(e.id)}</span><button class="btn-pill-gold" style="padding:5px 8px;" onclick="removeChallengeEditor('${escapeAttr(e.id)}')">Remover acesso</button></div>`).join('') || '<p style="font-size:11px;color:var(--text-muted);">Nenhuma moderadora cadastrada.</p>';
+      showSherBlussModal({ title: '🌸 Moderadoras de desafios', htmlBody: `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;"><button class="btn-pill-gold" onclick="selectAllChallengeRequests()">Selecionar todas</button><button class="btn-pill-gold" onclick="deleteSelectedChallengeRequests()">Excluir selecionadas</button></div><h4 style="color:var(--gold-accent);margin:8px 0;">Solicitações</h4><div style="max-height:42vh;overflow:auto;">${list}</div><h4 style="color:var(--gold-accent);margin:14px 0 6px;">Moderadoras cadastradas</h4><div>${editors}</div>`, buttons: [{label:'Fechar',primary:false,onClick:closeSherBlussModal}] });
+    };
+
+    window.copyChallengeModeratorUid = function(uid) { if (uid && navigator.clipboard) navigator.clipboard.writeText(uid).then(() => showSherBlussModal({title:'UID copiado',htmlBody:'O UID foi copiado.'})).catch(() => showSherBlussModal({title:'UID',htmlBody:escapeHtml(uid)})); };
+    window.openChallengeApplicantProfile = function(uid,name,handle) { if (!isModAdminUser()) return; closeSherBlussModal(); window.visitUserProfile(uid,name,handle); };
+    window.setChallengeRequestStatus = async function(id,status) {
+      if (!isModAdminUser() || !['approved','rejected'].includes(status)) return;
+      try { await updateDoc(doc(db,'challengeModeratorRequests',id),{status,reviewedAt:serverTimestamp(),reviewedBy:appState.user.uid}); openChallengeModeratorsPanel(); }
+      catch(e) { showSherBlussModal({title:'Não foi possível atualizar',htmlBody:'A atualização depende das regras do Firebase, que serão configuradas na segunda etapa.'}); }
+    };
+    window.deleteChallengeModeratorRequest = async function(id) {
+      if (!isModAdminUser() || !confirm('Excluir esta solicitação permanentemente?')) return;
+      try { await deleteDoc(doc(db,'challengeModeratorRequests',id)); openChallengeModeratorsPanel(); }
+      catch(e) { showSherBlussModal({title:'Não foi possível excluir',htmlBody:'A exclusão depende das regras do Firebase, que serão configuradas na segunda etapa.'}); }
+    };
+    window.removeChallengeEditor = async function(uid) {
+      if (!isModAdminUser() || !confirm('Remover definitivamente o acesso desta moderadora?')) return;
+      try { await deleteDoc(doc(db,'challengeEditors',uid)); showSherBlussModal({title:'Acesso removido',htmlBody:'O documento de autorização foi removido.'}); }
+      catch(e) { showSherBlussModal({title:'Não foi possível remover',htmlBody:'Confira as regras do Firebase na etapa de publicação.'}); }
+    };
+    window.startChallengeRequestLongPress = function(id) { cancelChallengeRequestLongPress(); challengeRequestPressTimer = setTimeout(() => toggleChallengeRequestSelection(id),5000); };
+    window.cancelChallengeRequestLongPress = function() { if (challengeRequestPressTimer) { clearTimeout(challengeRequestPressTimer); challengeRequestPressTimer = null; } };
+    window.toggleChallengeRequestSelection = function(id) { if (!isModAdminUser()) return; if (selectedChallengeModeratorRequests.has(id)) selectedChallengeModeratorRequests.delete(id); else selectedChallengeModeratorRequests.add(id); document.querySelectorAll('.challenge-request-item').forEach(el => { const chosen = selectedChallengeModeratorRequests.has(el.dataset.requestId); el.style.border = chosen ? '2px solid var(--gold-accent)' : ''; const mark = el.querySelector('.challenge-request-select-mark'); if (mark) mark.style.display = chosen ? 'block' : 'none'; }); };
+    window.selectAllChallengeRequests = function() { if (!isModAdminUser()) return; challengeModeratorRequestsCache.forEach(r => selectedChallengeModeratorRequests.add(r.id)); document.querySelectorAll('.challenge-request-item').forEach(el => {el.style.border='2px solid var(--gold-accent)';const m=el.querySelector('.challenge-request-select-mark');if(m)m.style.display='block';}); };
+    window.deleteSelectedChallengeRequests = async function() { if (!isModAdminUser() || !selectedChallengeModeratorRequests.size) return; if (!confirm(`Excluir ${selectedChallengeModeratorRequests.size} solicitação(ões) selecionada(s)?`)) return; try { for (const id of [...selectedChallengeModeratorRequests]) await deleteDoc(doc(db,'challengeModeratorRequests',id)); selectedChallengeModeratorRequests.clear(); openChallengeModeratorsPanel(); } catch(e) { showSherBlussModal({title:'Exclusão não concluída',htmlBody:'A operação depende das regras do Firebase.'}); } };
 
     window.openAdminReportsPanel = function() {
       if (!isModAdminUser()) {
@@ -5645,12 +5864,6 @@
     };
 
     window.onBiasNameType = function(val) {
-      const clean = val.toLowerCase().replace(/\s+/g, '');
-      if (clean === 'luanaeandre' || val.toLowerCase().includes('luana e andré')) {
-        openMasterAdminPanel();
-        return;
-      }
-
       const dropdown = document.getElementById('biasCountryDropdown');
       const q = val.trim().toLowerCase();
       const parsedNum = parseNumberFromQuery(val);
@@ -5687,85 +5900,113 @@
       dropdown.classList.add('open');
     };
 
-    window.openMasterAdminPanel = function() {
-      if (!appState.user.loggedIn || !canManageChallenges()) {
-        showSherBlussModal({
-          title: 'Acesso restrito',
-          htmlBody: 'Este painel é só da administradora.'
-        });
+    function getChallengeWeekKey(dateObj = new Date()) {
+      const sunday = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+      sunday.setDate(sunday.getDate() - sunday.getDay());
+      const y = sunday.getFullYear();
+      const m = String(sunday.getMonth() + 1).padStart(2, '0');
+      const d = String(sunday.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function canCurrentUserEditWeeklyChallenges() {
+      if (isModAdminUser()) return true;
+      if (!isChallengeEditorUser()) return false;
+      const thisWeek = getChallengeWeekKey();
+      return !challengePublicationMeta.weekKey || challengePublicationMeta.weekKey !== thisWeek || challengePublicationMeta.ownerUid === appState.user.uid;
+    }
+
+    function renderChallengeEditor() {
+      const panel = document.getElementById('challengeEditorPanel');
+      if (!panel) return;
+      const allowed = canManageChallenges();
+      panel.style.display = allowed ? '' : 'none';
+      if (!allowed) return;
+
+      const editable = canCurrentUserEditWeeklyChallenges();
+      const fields = [
+        ['challengeEditSeg', 'segunda'], ['challengeEditTer', 'terca'],
+        ['challengeEditQua', 'quarta'], ['challengeEditQui', 'quinta'],
+        ['challengeEditSex', 'sexta'], ['challengeEditSabDom', 'sabadoDomingo']
+      ];
+      fields.forEach(([id, key]) => {
+        const input = document.getElementById(id);
+        if (input && document.activeElement !== input) input.value = (appState.directives || {})[key] || '';
+        if (input) input.disabled = !editable;
+      });
+      const status = document.getElementById('challengeEditorStatus');
+      if (status) {
+        if (isModAdminUser()) status.textContent = 'Acesso da administradora principal: você pode corrigir os desafios em qualquer dia.';
+        else if (editable && challengePublicationMeta.ownerUid === appState.user.uid && challengePublicationMeta.weekKey === getChallengeWeekKey()) status.textContent = 'Você é a responsável por esta semana. Pode editar seus desafios até sábado, às 23h59.';
+        else if (editable) status.textContent = 'Semana livre para publicação. Ao salvar, seu UID ficará responsável pelos desafios até o próximo domingo.';
+        else status.textContent = 'Esta semana já foi publicada por outra colaboradora. A edição será liberada na virada para domingo.';
+      }
+      const saveBtn = document.getElementById('challengeEditorSaveBtn');
+      if (saveBtn) saveBtn.disabled = !editable;
+      const clearBtn = document.getElementById('challengeEditorClearBtn');
+      if (clearBtn) clearBtn.style.display = isModAdminUser() ? '' : 'none';
+    }
+
+    window.saveWeeklyChallenges = async function() {
+      if (!appState.user.loggedIn || !canManageChallenges()) return;
+      if (!canCurrentUserEditWeeklyChallenges()) {
+        showSherBlussModal({ title: 'Edição bloqueada', htmlBody: 'Outra colaboradora é responsável pelos desafios desta semana. A edição será liberada no próximo domingo.' });
         return;
       }
+      const weekKeyNow = getChallengeWeekKey();
+      const hasOwnerThisWeek = challengePublicationMeta.weekKey === weekKeyNow && !!challengePublicationMeta.ownerUid;
+      if (!isModAdminUser() && !hasOwnerThisWeek && new Date().getDay() !== 0) {
+        showSherBlussModal({ title: 'Publicação semanal', htmlBody: 'A nova responsável pode assumir e publicar os desafios a partir de domingo. Depois disso, somente ela poderá editar até sábado, às 23h59.' });
+        return;
+      }
+      const ids = ['challengeEditSeg','challengeEditTer','challengeEditQua','challengeEditQui','challengeEditSex','challengeEditSabDom'];
+      const keys = ['segunda','terca','quarta','quinta','sexta','sabadoDomingo'];
+      const newDirectives = {};
+      ids.forEach((id, i) => newDirectives[keys[i]] = (document.getElementById(id)?.value || '').trim());
+      const weekKey = getChallengeWeekKey();
+      const currentOwner = challengePublicationMeta.weekKey === weekKey ? challengePublicationMeta.ownerUid : '';
+      const ownerUid = isModAdminUser() ? (currentOwner || appState.user.uid) : (currentOwner || appState.user.uid);
+      try {
+        await setDoc(doc(db, 'config', 'desafios'), {
+          directives: newDirectives,
+          weekKey,
+          weekOwnerUid: ownerUid,
+          updatedBy: appState.user.uid,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        appState.directives = newDirectives;
+        challengePublicationMeta = { weekKey, ownerUid, updatedBy: appState.user.uid };
+        saveLocal();
+        renderAll();
+        showSherBlussModal({ title: 'Desafios salvos!', htmlBody: 'Os desafios da semana foram atualizados.' });
+      } catch (e) {
+        showSherBlussModal({ title: 'Erro ao salvar', htmlBody: escapeHtml(e.message) });
+      }
+    };
 
-      const d = appState.directives || {};
-      showSherBlussModal({
-        title: 'Painel: Desafios (Segunda a Sexta)',
-        htmlBody: `
-          <div class="form-group">
-            <label class="form-label">Segunda-feira</label>
-            <input type="text" id="admSeg" class="glass-input" value="${escapeAttr(d.segunda || '')}" placeholder="Ex: Envie a foto do seu #6">
-          </div>
-          <div class="form-group">
-            <label class="form-label">Terça-feira</label>
-            <input type="text" id="admTer" class="glass-input" value="${escapeAttr(d.terca || '')}" placeholder="Escreva o desafio de terça...">
-          </div>
-          <div class="form-group">
-            <label class="form-label">Quarta-feira</label>
-            <input type="text" id="admQua" class="glass-input" value="${escapeAttr(d.quarta || '')}" placeholder="Escreva o desafio de quarta...">
-          </div>
-          <div class="form-group">
-            <label class="form-label">Quinta-feira</label>
-            <input type="text" id="admQui" class="glass-input" value="${escapeAttr(d.quinta || '')}" placeholder="Escreva o desafio de quinta...">
-          </div>
-          <div class="form-group">
-            <label class="form-label">Sexta-feira</label>
-            <input type="text" id="admSex" class="glass-input" value="${escapeAttr(d.sexta || '')}" placeholder="Escreva o desafio de sexta...">
-          </div>
-          <div class="form-group">
-            <label class="form-label">Sábado / Domingo</label>
-            <input type="text" id="admSabDom" class="glass-input" value="${escapeAttr(d.sabadoDomingo || '')}" placeholder="Escreva o aviso de fim de semana...">
-          </div>
-        `,
-        buttons: [
-          { label: 'Fechar', primary: false, onClick: closeSherBlussModal },
-          {
-            label: 'Salvar no Servidor',
-            primary: true,
-            onClick: async () => {
-              const newDirectives = {
-                segunda: document.getElementById('admSeg').value.trim(),
-                terca: document.getElementById('admTer').value.trim(),
-                quarta: document.getElementById('admQua').value.trim(),
-                quinta: document.getElementById('admQui').value.trim(),
-                sexta: document.getElementById('admSex').value.trim(),
-                sabadoDomingo: document.getElementById('admSabDom').value.trim()
-              };
+    window.clearWeeklyChallengeDay = async function() {
+      if (!isModAdminUser()) return;
+      const day = prompt('Qual desafio deseja apagar? Digite: segunda, terca, quarta, quinta, sexta ou sabadoDomingo');
+      const key = String(day || '').trim();
+      const labels = {segunda:'segunda-feira',terca:'terça-feira',quarta:'quarta-feira',quinta:'quinta-feira',sexta:'sexta-feira',sabadoDomingo:'sábado/domingo'};
+      if (!labels[key]) return;
+      if (!confirm(`Confirma apagar o desafio de ${labels[key]}?`)) return;
+      if (!confirm(`Confirma novamente? O desafio de ${labels[key]} será removido da semana.`)) return;
+      const updated = { ...(appState.directives || {}), [key]: '' };
+      try {
+        await setDoc(doc(db, 'config', 'desafios'), { directives: updated, updatedBy: appState.user.uid, updatedAt: serverTimestamp() }, { merge: true });
+        appState.directives = updated;
+        saveLocal();
+        renderAll();
+      } catch (e) {
+        showSherBlussModal({ title: 'Erro ao apagar', htmlBody: escapeHtml(e.message) });
+      }
+    };
 
-              try {
-                await setDoc(doc(db, "config", "desafios"), {
-                  directives: newDirectives,
-                  updatedBy: appState.user.uid,
-                  updatedAt: serverTimestamp()
-                }, { merge: true });
-
-                appState.directives = newDirectives;
-                saveLocal();
-                renderAll();
-                closeSherBlussModal();
-
-                showSherBlussModal({
-                  title: 'Sucesso!',
-                  htmlBody: 'Os desafios foram atualizados no servidor.'
-                });
-              } catch (e) {
-                showSherBlussModal({
-                  title: 'Erro ao Salvar',
-                  htmlBody: escapeHtml(e.message)
-                });
-              }
-            }
-          }
-        ]
-      });
+    window.openMasterAdminPanel = function() {
+      if (!canManageChallenges()) return;
+      window.switchView('desafio');
+      renderChallengeEditor();
     };
 
     window.selectBiasFromDatabase = function(name, role, id, frontalUrl, lastUpdatedMs = 0) {
@@ -6885,6 +7126,8 @@
       const currentDirective = getCurrentDayDirective();
       document.getElementById('carouselChallengeText').textContent = currentDirective;
       document.getElementById('weeklyDirectiveText').textContent = currentDirective;
+      renderChallengeEditor();
+      refreshChallengeModeratorRequestStatus();
 
       const requestedNum = extractRequestedChallengeNumber(currentDirective);
       const reqBanner = document.getElementById('requiredNumberBanner');
