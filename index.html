@@ -1631,7 +1631,8 @@
       padding: 16px;
     }
   
-/* Integrações do código complementar */
+
+/* Editor de vídeo e barra de compressão enviados no segundo arquivo */
 .post-media {
       width: 100%;
       max-height: 560px;
@@ -2218,55 +2219,6 @@
       padding: 6px 4px;
     }
 
-        authorAvatar: appState.user.avatar || './aconchego.png',
-        authorUid: appState.user.uid,
-        fandom: 'Geral',
-        isPrivateFandom: false,
-        isChallenge: true,
-        likes: 0,
-        likedBy: [],
-        comments: [],
-        clientCreatedAt: Date.now(),
-        createdAt: serverTimestamp()
-      });
-
-      clearPendingSlot('challenge');
-      showSentFeedbackToast('Participação enviada!');
-    };
-.post-actions-clean {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 4px;
-}
-
-.like-umbrella-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: #141b34;
-  border: 1px solid var(--gold-border);
-  color: var(--text-main);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 4px 10px;
-  border-radius: 99px;
-  transition: transform 0.12s ease, border-color 0.15s ease;
-}
-
-.like-umbrella-btn:active {
-  transform: scale(0.92);
-}
-
-.like-umbrella-btn.liked {
-  border-color: var(--gold-accent);
-}
-
-.like-umbrella-btn.liked span:first-child {
-  color: var(--gold-accent);
-}
-
 </style>
 </head>
 
@@ -2599,6 +2551,7 @@
         </div>
 
         <div id="challengeMiniAttachmentBox" class="sb-mini-attachment-strip" style="margin-bottom:10px;"></div>
+        <div id="challengePendingPreviewBar" class="sb-pending-bar"></div>
 
         <div style="display:flex;gap:10px;">
           <button class="btn-gold" style="flex:1;" onclick="triggerChallengeMedia('camera')">📸 Câmera</button>
@@ -2779,7 +2732,6 @@
   <div class="floating-composer-wrapper" id="floatingComposerWrapper">
     <div id="mainMiniAttachmentBox" class="sb-mini-attachment-strip"></div>
     <div id="mainPendingPreviewBar" class="sb-pending-bar"></div>
-    <div id="challengePendingPreviewBar" class="sb-pending-bar"></div>
 
     <button type="button" class="composer-toggle-fab" onclick="toggleComposerPanel()" title="Abrir painel de envio">➤</button>
 
@@ -2857,12 +2809,13 @@
     const LOCAL_KEY = 'sherbluss_state_v3';
     const MAX_FILE_BYTES = 25 * 1024 * 1024;
     const TOLERANCE_BYTES = 25 * 1024 * 1024;
-    const MAX_COMPRESSION_ROUNDS = 3;
-    const MAX_DURATION_SECONDS = 300;
     const ADMIN_UID = "AwDFf16FsOg7u95ifzz8kvmJQIf2";
     const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
     const LONG_PRESS_DURATION_MS = 10000;
     const SCROLL_CANCEL_THRESHOLD_PX = 4;
+    const MAX_COMPRESSION_ROUNDS = 3;
+    const MAX_DURATION_SECONDS = 300;
+    const COMPACT_BAR_TEXT = 'Continue usando o ShareBliss normalmente';
 
     function resetFileInputSafely(inputId) {
       const el = document.getElementById(inputId);
@@ -3677,272 +3630,6 @@
       };
     }
 
-    function validMediaFile(file) {
-      if (!file) return false;
-      if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) return false;
-      return true;
-    }
-
-    function showFileError(file) {
-      if (!file) return;
-      showSherBlussModal({
-        title: 'Arquivo inválido',
-        htmlBody: 'Escolha apenas foto ou vídeo.'
-      });
-    }
-
-    function showH264IncompatibleModal() {
-      showSherBlussModal({
-        title: 'Formato H.264 incompatível',
-        htmlBody: 'Esse vídeo no formato/codec <strong>H.264</strong> é incompatível com a plataforma no momento. Tente enviar outro vídeo compatível de até <strong>10 MB</strong>.'
-      });
-    }
-
-    function isLikelyH264File(file) {
-      if (!file) return false;
-      const mime = (file.type || '').toLowerCase();
-      const name = (file.name || '').toLowerCase();
-      if (mime.includes('h264') || mime.includes('avc')) return true;
-      if (name.endsWith('.264') || name.endsWith('.h264')) return true;
-      return false;
-    }
-
-    function getVideoDuration(file) {
-      return new Promise(res => {
-        const v = document.createElement('video');
-        v.preload = 'metadata';
-        const srcUrl = URL.createObjectURL(file);
-        const cleanup = () => {
-          try { URL.revokeObjectURL(srcUrl); } catch (e) {}
-        };
-        v.onloadedmetadata = () => {
-          const dur = v.duration || 0;
-          cleanup();
-          res(dur);
-        };
-        v.onerror = () => {
-          cleanup();
-          res(-1);
-        };
-        v.src = srcUrl;
-      });
-    }
-
-    function waitForVideoFrameReady(videoEl) {
-      return new Promise(resolve => {
-        let done = false;
-        const finish = () => {
-          if (done) return;
-          done = true;
-          resolve();
-        };
-
-        if (typeof videoEl.requestVideoFrameCallback === 'function') {
-          try {
-            videoEl.requestVideoFrameCallback(() => finish());
-          } catch (e) {}
-        }
-
-        const onReady = () => finish();
-        videoEl.addEventListener('loadeddata', onReady, { once: true });
-        videoEl.addEventListener('canplay', onReady, { once: true });
-
-        if (videoEl.readyState >= 2) {
-          requestAnimationFrame(finish);
-        }
-
-        setTimeout(finish, 1500);
-      });
-    }
-
-    function pickSupportedVideoMimeType() {
-      if (typeof MediaRecorder === 'undefined') return '';
-      const candidates = [
-        'video/webm;codecs=vp9,opus',
-        'video/webm;codecs=vp9',
-        'video/webm;codecs=vp8,opus',
-        'video/webm;codecs=vp8',
-        'video/webm',
-        'video/mp4'
-      ];
-      if (typeof MediaRecorder.isTypeSupported !== 'function') {
-        return 'video/webm;codecs=vp9';
-      }
-      for (const mime of candidates) {
-        try {
-          if (MediaRecorder.isTypeSupported(mime)) return mime;
-        } catch (e) {}
-      }
-      return '';
-    }
-
-    function compressVideoOnce(file, scale, bitrate) {
-      return new Promise(res => {
-        if (typeof MediaRecorder === 'undefined') {
-          res({ file, compressed: false, h264Failed: isLikelyH264File(file) });
-          return;
-        }
-
-        const v = document.createElement('video');
-        v.muted = true;
-        v.defaultMuted = true;
-        v.volume = 0;
-        v.playsInline = true;
-        v.setAttribute('playsinline', '');
-        v.setAttribute('webkit-playsinline', '');
-        v.crossOrigin = 'anonymous';
-        v.preload = 'auto';
-        const srcUrl = URL.createObjectURL(file);
-        let settled = false;
-        let rafId = null;
-        let rvfcId = null;
-
-        const finish = (outFile, compressed, h264Failed = false) => {
-          if (settled) return;
-          settled = true;
-          if (rafId !== null) cancelAnimationFrame(rafId);
-          if (rvfcId !== null && typeof v.cancelVideoFrameCallback === 'function') {
-            try { v.cancelVideoFrameCallback(rvfcId); } catch (e) {}
-          }
-          try { v.pause(); } catch (e) {}
-          try { URL.revokeObjectURL(srcUrl); } catch (e) {}
-          res({ file: outFile, compressed, h264Failed });
-        };
-
-        const safetyTimer = setTimeout(() => finish(file, false, isLikelyH264File(file)), 45000);
-
-        v.onloadedmetadata = async () => {
-          const vw = v.videoWidth || 640;
-          const vh = v.videoHeight || 480;
-          const c = document.createElement('canvas');
-          c.width = Math.max(2, Math.round((vw * scale) / 2) * 2);
-          c.height = Math.max(2, Math.round((vh * scale) / 2) * 2);
-          const ctx = c.getContext('2d', { alpha: false });
-
-          if (!ctx || typeof c.captureStream !== 'function') {
-            clearTimeout(safetyTimer);
-            finish(file, false, isLikelyH264File(file));
-            return;
-          }
-
-          ctx.fillStyle = '#000000';
-          ctx.fillRect(0, 0, c.width, c.height);
-
-          let stream;
-          try {
-            stream = c.captureStream(30);
-          } catch (e) {
-            clearTimeout(safetyTimer);
-            finish(file, false, isLikelyH264File(file));
-            return;
-          }
-
-          const chosenMime = pickSupportedVideoMimeType();
-          const outMime = chosenMime.startsWith('video/mp4') ? 'video/mp4' : 'video/webm';
-          const outExt = outMime === 'video/mp4' ? 'video.mp4' : 'video.webm';
-
-          let rec;
-          try {
-            const opts = { videoBitsPerSecond: bitrate };
-            if (chosenMime) opts.mimeType = chosenMime;
-            rec = new MediaRecorder(stream, opts);
-          } catch (e) {
-            try {
-              rec = new MediaRecorder(stream, { videoBitsPerSecond: bitrate });
-            } catch (e2) {
-              clearTimeout(safetyTimer);
-              finish(file, false, isLikelyH264File(file));
-              return;
-            }
-          }
-
-          const chunks = [];
-          let hasNonBlackFrame = false;
-
-          rec.ondataavailable = e => {
-            if (e.data && e.data.size > 0) chunks.push(e.data);
-          };
-
-          rec.onstop = () => {
-            clearTimeout(safetyTimer);
-            const blob = new Blob(chunks, { type: rec.mimeType || outMime });
-            if (blob.size > 0 && hasNonBlackFrame) {
-              finish(new File([blob], outExt, { type: blob.type || outMime }), true, false);
-            } else {
-              finish(file, false, isLikelyH264File(file));
-            }
-          };
-
-          let active = true;
-
-          const paintCurrentFrame = () => {
-            if (!active || v.ended) return;
-            try {
-              if (v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0) {
-                ctx.drawImage(v, 0, 0, c.width, c.height);
-                hasNonBlackFrame = true;
-              }
-            } catch (e) {}
-          };
-
-          const loopFrame = () => {
-            if (!active || v.ended) return;
-            paintCurrentFrame();
-            if (typeof v.requestVideoFrameCallback === 'function') {
-              try {
-                rvfcId = v.requestVideoFrameCallback(() => loopFrame());
-              } catch (e) {
-                rafId = requestAnimationFrame(loopFrame);
-              }
-            } else {
-              rafId = requestAnimationFrame(loopFrame);
-            }
-          };
-
-          v.onended = () => {
-            active = false;
-            paintCurrentFrame();
-            setTimeout(() => {
-              if (rec.state !== 'inactive') {
-                try { rec.stop(); } catch (e) { finish(file, false, isLikelyH264File(file)); }
-              }
-            }, 120);
-          };
-
-          try {
-            rec.start(250);
-          } catch (e) {
-            clearTimeout(safetyTimer);
-            finish(file, false, isLikelyH264File(file));
-            return;
-          }
-
-          await waitForVideoFrameReady(v);
-          paintCurrentFrame();
-
-          v.play()
-            .then(() => {
-              loopFrame();
-            })
-            .catch(() => {
-              active = false;
-              if (rec.state !== 'inactive') {
-                try { rec.stop(); } catch (e) { finish(file, false, isLikelyH264File(file)); }
-              } else {
-                clearTimeout(safetyTimer);
-                finish(file, false, isLikelyH264File(file));
-              }
-            });
-        };
-
-        v.onerror = () => {
-          clearTimeout(safetyTimer);
-          finish(file, false, isLikelyH264File(file));
-        };
-        v.src = srcUrl;
-      });
-    }
-
     function compressImageToTarget(file) {
       return new Promise(res => {
         const img = new Image();
@@ -3996,83 +3683,6 @@
       });
     }
 
-    function showLimitReachedBlockModal(lastSizeBytes) {
-      const mbStr = ((lastSizeBytes || 0) / (1024 * 1024)).toFixed(2);
-      showSherBlussModal({
-        title: 'Limite de MB atingido',
-        htmlBody: `Não foi possível enviar o seu vídeo porque atingiu o limite de 10 MB (${escapeHtml(mbStr)} MB).`
-      });
-    }
-
-    async function prepareMediaFile(file) {
-      if (!file) return null;
-      if (!validMediaFile(file)) {
-        showFileError(file);
-        return null;
-      }
-
-      if (file.type.startsWith('video/')) {
-        if (isLikelyH264File(file)) {
-          showH264IncompatibleModal();
-          return null;
-        }
-
-        const dur = await getVideoDuration(file);
-        if (dur < 0) {
-          showH264IncompatibleModal();
-          return null;
-        }
-        if (dur > 300) {
-          showSherBlussModal({
-            title: 'Vídeo muito longo',
-            htmlBody: 'Vídeo só até 5 minutos.'
-          });
-          return null;
-        }
-
-        if (file.size <= TOLERANCE_BYTES) {
-          return file;
-        }
-
-        const tries = [
-          { scale: 0.75, bitrate: 1000000 },
-          { scale: 0.55, bitrate: 600000 },
-          { scale: 0.4, bitrate: 300000 }
-        ];
-
-        let out = file;
-        let succeededUnderLimit = false;
-        let hitH264Issue = false;
-
-        for (const t of tries) {
-          const res = await compressVideoOnce(file, t.scale, t.bitrate);
-          out = res.file;
-          if (res.h264Failed) hitH264Issue = true;
-          if (res.compressed && out.size <= TOLERANCE_BYTES) {
-            succeededUnderLimit = true;
-            break;
-          }
-        }
-
-        if (!succeededUnderLimit) {
-          if (hitH264Issue) {
-            showH264IncompatibleModal();
-            return null;
-          }
-          showLimitReachedBlockModal(out ? out.size : file.size);
-          return null;
-        }
-
-        return out;
-      }
-
-      if (file.type.startsWith('image/') && file.size > MAX_FILE_BYTES) {
-        return await compressImageToTarget(file);
-      }
-
-      return file;
-    }
-
     function normalizePlaybackUrl(url) {
       return url || '';
     }
@@ -4093,59 +3703,6 @@
       const posterAttr = posterSrc ? ` poster="${escapeAttr(posterSrc)}"` : '';
       const stageClass = isFeedMedia ? 'sb-video-stage is-feed-media' : 'sb-video-stage';
       return `<div class="${stageClass}"><video src="${escapeAttr(playSrc)}"${posterAttr} ${extraAttrs} controls preload="metadata" playsinline webkit-playsinline></video><button type="button" class="sb-transparent-center-play" aria-label="Reproduzir vídeo" onclick="triggerTransparentCenterPlay(this, event)"></button></div>`;
-    }
-
-    async function uploadMediaToCloudinary(file) {
-      let ready = null;
-      try {
-        ready = await prepareMediaFile(file);
-      } catch (e) {
-        console.error(e);
-        if (isLikelyH264File(file)) {
-          showH264IncompatibleModal();
-          return null;
-        }
-        showSherBlussModal({
-          title: 'Erro ao preparar mídia',
-          htmlBody: `Não foi possível processar o arquivo: ${escapeHtml(e.message || 'tente novamente')}.`
-        });
-        return null;
-      }
-      if (!ready) return null;
-
-      const isVideo = ready.type.startsWith('video/');
-      const rt = isVideo ? 'video' : 'image';
-      const fd = new FormData();
-      fd.append('file', ready);
-      fd.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
-
-      try {
-        const r = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/${rt}/upload`, {
-          method: 'POST',
-          body: fd
-        });
-        const d = await r.json();
-
-        if (d.secure_url) {
-          return {
-            url: d.secure_url,
-            type: rt
-          };
-        }
-
-        throw new Error(d.error?.message || 'Falha no upload');
-      } catch (e) {
-        console.error(e);
-        if (isVideo && (isLikelyH264File(ready) || isLikelyH264File(file))) {
-          showH264IncompatibleModal();
-          return null;
-        }
-        showSherBlussModal({
-          title: 'Erro no upload',
-          htmlBody: `Não foi possível enviar a mídia: ${escapeHtml(e.message || 'tente novamente')}.`
-        });
-        return null;
-      }
     }
 
     let appState = JSON.parse(localStorage.getItem(LOCAL_KEY)) || {
@@ -4485,7 +4042,7 @@
         if (winner) {
           if (winner.media) img.src = winner.media;
           label.textContent = maskHandle(winner.authorHandle, winner.author);
-          biasEl.textContent = `${winner.likes || 0} ${getFlowerForLikes(winner.likes || 0)} • ${winner.biasName || 'Foto'}`;
+          biasEl.textContent = `${winner.likes || 0} 🌸 • ${winner.biasName || 'Foto'}`;
         } else {
           label.textContent = `${rank}º Pódio`;
           biasEl.textContent = 'Aguardando';
@@ -5350,6 +4907,7 @@
         sendChatMessage();
       }
     });
+    document.getElementById('chatMediaInput').addEventListener('change', e => handleChatMediaSelected(e));
 
     function chatIdFor(a, b) {
       return [a, b].sort().join('_');
@@ -6218,46 +5776,6 @@
       });
     };
 
-    window.handleUniversalMediaSelected = function(event) {
-      const file = event.target.files && event.target.files[0];
-      resetFileInputSafely('universalMediaInput');
-      if (!file) return;
-
-      if (!validMediaFile(file)) {
-        showFileError(file);
-        return;
-      }
-
-      document.getElementById('floatingComposerWrapper').classList.add('expanded');
-      stageMediaFile('main', file, false);
-    };
-
-    window.handleChallengeMediaSelected = function(event) {
-      const file = event.target.files && event.target.files[0];
-      resetFileInputSafely('challengeCameraInput');
-      resetFileInputSafely('challengeGalleryInput');
-      if (!file) return;
-
-      if (!validateChallengeSelectionAgainstRequest()) {
-        return;
-      }
-
-      if (!appState.bias.id || !appState.bias.name) {
-        showSherBlussModal({
-          title: 'Selecione seu Bias',
-          htmlBody: 'Escolha seu Bias da sua lista acima ou cadastre um novo antes de enviar.'
-        });
-        return;
-      }
-
-      if (!validMediaFile(file)) {
-        showFileError(file);
-        return;
-      }
-
-      stageMediaFile('challenge', file, true);
-    };
-
     async function submitPostDirectlyWithMedia(mediaUrl, mediaType, isChallenge = false, customText = '') {
       if (isChallenge && !validateChallengeSelectionAgainstRequest()) return;
 
@@ -6301,6 +5819,7 @@
         resetFileInputSafely('challengeCameraInput');
         resetFileInputSafely('challengeGalleryInput');
         resetFileInputSafely('universalMediaInput');
+        if (typeof resetUploadAndComposerState === 'function') resetUploadAndComposerState();
         document.getElementById('floatingComposerWrapper').classList.remove('expanded');
         saveLocal();
         renderAll();
@@ -6457,7 +5976,7 @@
       if (winner && winner.media) {
         const masked = maskHandle(winner.authorHandle, winner.author);
         const bias = winner.biasName ? ` • ${winner.biasName}` : '';
-        openLightbox(winner.media, 'image', `${rank}º Lugar • ${winner.likes || 0} ${getFlowerForLikes(winner.likes || 0)} • ${masked}`);
+        openLightbox(winner.media, winner.mediaType || 'image', `${rank}º Lugar da Semana • ${masked}${bias} (${winner.likes || 0} 🌸)`);
       } else {
         showSherBlussModal({
           title: `${rank}º Pódio Semanal`,
@@ -6469,24 +5988,46 @@
     window.submitPost = async function() {
       requireAuthForAction(async () => {
         const input = document.getElementById('mainComposerInput');
-        const text = input.value.trim();
-
+        const text = input ? input.value.trim() : '';
         const isChallengeView = document.getElementById('view-desafio').classList.contains('active');
-        const activeSlotKey = isChallengeView && stagedMediaSlots.challenge.file ? 'challenge' : 'main';
-        const staged = stagedMediaSlots[activeSlotKey];
+        const activeSlotKey = isChallengeView && pendingUploadState.challenge.file ? 'challenge' : 'main';
+        const slot = pendingUploadState[activeSlotKey];
+        const activeFile = slot ? (slot.workingFile || slot.file) : null;
 
-        if (!text && !staged.file) {
-          document.getElementById('floatingComposerWrapper').classList.remove('expanded');
+        if (slot && (slot.isCompressing || slot.isTrimming)) {
+          showSherBlussModal({
+            title: 'Processamento em andamento',
+            htmlBody: 'Aguarde a compressão ou o corte do vídeo terminar antes de enviar.'
+          });
           return;
         }
 
+        if (slot && slot.awaitingUserChoice) {
+          showSherBlussModal({
+            title: 'Escolha como deseja prosseguir',
+            htmlBody: 'Seu vídeo ultrapassa o limite de 25 MB. Escolha <strong>Comprimir</strong> ou <strong>Cortar trecho</strong> antes de enviar.'
+          });
+          return;
+        }
+
+        if (activeFile && activeFile.type.startsWith('video/') && !slot.readyToSend && activeFile.size > TOLERANCE_BYTES) {
+          showSpecificUploadError(
+            'Limite de 25 MB',
+            `O arquivo selecionado tem ${formatSizeMbLabel(activeFile.size)}, acima do limite de 25 MB. Comprima ou corte um trecho menor.`
+          );
+          return;
+        }
+
+        if (!text && !activeFile) {
+          document.getElementById('floatingComposerWrapper').classList.remove('expanded');
+          return;
+        }
         if (text && !assertCleanContent(text, 'a publicação')) return;
 
-        const isChallengePost = isChallengeView || !!staged.isChallenge;
+        const isChallengePost = isChallengeView || !!(slot && slot.isChallenge);
         if (isChallengePost && !validateChallengeSelectionAgainstRequest()) return;
 
         const isInside = document.getElementById('view-inside-fandom').classList.contains('active');
-
         if (isInside && activeFandomFilter) {
           const f = appState.fandoms.find(x => x.name === activeFandomFilter);
           if (!f || !hasFandomAccess(f)) {
@@ -6500,13 +6041,23 @@
 
         let mediaUrl = '';
         let mediaType = '';
-
-        if (staged.file) {
-          const up = await uploadMediaToCloudinary(staged.file);
-          if (!up) return;
-          mediaUrl = up.url;
-          mediaType = up.type;
-          clearStagedMedia(activeSlotKey);
+        if (activeFile) {
+          const sendBtn = document.getElementById('mainSendBtn');
+          if (sendBtn) {
+            sendBtn.disabled = true;
+            sendBtn.textContent = '...';
+          }
+          try {
+            const up = await uploadMediaToCloudinary(activeFile);
+            if (!up) return;
+            mediaUrl = up.url;
+            mediaType = up.type;
+          } finally {
+            if (sendBtn) {
+              sendBtn.disabled = false;
+              sendBtn.textContent = '➤';
+            }
+          }
         }
 
         await submitPostDirectlyWithMedia(mediaUrl, mediaType, isChallengePost, text);
@@ -7084,7 +6635,7 @@
       let mediaHtml = '';
       if (post.media) {
         if (post.mediaType === 'video') {
-          mediaHtml = renderVideoPostHtml(post.media);
+          mediaHtml = renderVideoTag(post.media, '', true);
         } else {
           mediaHtml = `<img src="${escapeAttr(post.media)}" class="post-media" onclick="openLightbox('${escapeAttr(post.media)}','image','${escapeAttr(post.author)}')">`;
         }
@@ -7138,9 +6689,9 @@
           </div>
 
           <div class="post-actions-clean" style="margin-top:8px;">
-            <button type="button" class="like-umbrella-btn ${isLiked ? 'liked' : ''}" data-like-btn="${escapeAttr(post.id)}" onclick="toggleLike('${escapeAttr(post.id)}')">
-              <span class="like-flower-icon">${getFlowerForLikes(post.likes || 0)}</span>
-              <span class="like-count-num">${post.likes || 0}</span>
+            <button type="button" class="like-umbrella-btn ${isLiked ? 'liked' : ''}" onclick="toggleLikeUmbrella('${escapeAttr(post.id)}')">
+              <span>🌸</span>
+              <span>${post.likes || 0}</span>
             </button>
           </div>
         </article>
@@ -7248,7 +6799,6 @@
         : '<div class="glass-panel empty-state-box">Você ainda não adicionou amigos. Visite o perfil de alguém e clique em "Quero assistir um dorama"!</div>';
 
       updateNotifBadge();
-      if (typeof observeFeedVideos === 'function') observeFeedVideos();
     }
 
     function updateNotifBadge() {
@@ -7315,186 +6865,6 @@
       });
     })();
 
-    applyUserTheme();
-    startMidnightCountdown();
-    renderAll();
-    initFirebaseSync();
-
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    }
-  
-    /* Módulo integrado de mídia, corte, compressão e curtidas */
-    function syncPlayIconForVideo(videoEl, isPlaying) {
-      if (!videoEl) return;
-      const stage = videoEl.closest('.sb-video-stage');
-      if (!stage) return;
-      const overlay = stage.querySelector('.sb-video-overlay');
-      const btn = stage.querySelector('.sb-video-play-btn');
-      if (isPlaying) {
-        stage.classList.remove('is-paused');
-        if (overlay) overlay.classList.add('is-playing');
-      } else {
-        stage.classList.add('is-paused');
-        if (overlay) overlay.classList.remove('is-playing');
-      }
-      if (btn) {
-        btn.textContent = isPlaying ? '❚❚' : '▶';
-        btn.title = isPlaying ? 'Pausar vídeo' : 'Reproduzir vídeo';
-      }
-    }
-
-    function pauseOtherVideos(exceptVideo = null) {
-      document.querySelectorAll('video').forEach(v => {
-        if (v !== exceptVideo && !v.dataset.sbKeepAlive) {
-          try {
-            if (!v.paused) v.pause();
-          } catch (e) {}
-          syncPlayIconForVideo(v, false);
-        }
-      });
-    }
-
-    function pauseAllVideos() {
-      pauseOtherVideos(null);
-    }
-
-    document.addEventListener('play', (e) => {
-      const target = e.target;
-      if (target && target.tagName === 'VIDEO') {
-        pauseOtherVideos(target);
-        syncPlayIconForVideo(target, true);
-      }
-    }, true);
-
-    document.addEventListener('pause', (e) => {
-      const target = e.target;
-      if (target && target.tagName === 'VIDEO') {
-        syncPlayIconForVideo(target, false);
-      }
-    }, true);
-
-    function paintPosterCanvasFromVideo(videoEl) {
-      if (!videoEl) return;
-      const stage = videoEl.closest('.sb-video-stage');
-      const canvas = stage ? stage.querySelector('.sb-video-poster-canvas') : null;
-      if (!canvas) return;
-      const vw = videoEl.videoWidth;
-      const vh = videoEl.videoHeight;
-      if (!vw || !vh) return;
-      try {
-        canvas.width = vw;
-        canvas.height = vh;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(videoEl, 0, 0, vw, vh);
-        canvas.classList.add('has-frame');
-        videoEl.dataset.sbFirstFrameReady = '1';
-      } catch (e) {}
-    }
-
-    function ensureFirstFrameVisible(videoEl) {
-      if (!videoEl) return;
-      if (!videoEl.getAttribute('preload')) {
-        videoEl.setAttribute('preload', 'auto');
-      }
-      const stage = videoEl.closest('.sb-video-stage');
-      if (stage && videoEl.paused) {
-        stage.classList.add('is-paused');
-      }
-
-      const captureFrame = () => {
-        if (videoEl.videoWidth && videoEl.videoHeight) {
-          paintPosterCanvasFromVideo(videoEl);
-        }
-      };
-
-      if (videoEl.readyState >= 2 && videoEl.videoWidth) {
-        captureFrame();
-        return;
-      }
-
-      videoEl.addEventListener('loadeddata', () => {
-        try {
-          if (videoEl.currentTime < 0.04) videoEl.currentTime = 0.05;
-        } catch (e) {}
-        captureFrame();
-      }, { once: true });
-
-      videoEl.addEventListener('seeked', () => {
-        captureFrame();
-      }, { once: true });
-    }
-
-    const feedViewportObserver = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        const v = entry.target;
-        if (!v || v.dataset.sbKeepAlive) return;
-        const stage = v.closest('.sb-video-stage');
-        const section = v.closest('.view-section');
-        const inActiveView = !section || section.classList.contains('active');
-
-        if (entry.isIntersecting && entry.intersectionRatio >= 0.55 && inActiveView) {
-          if (!v.dataset.sbUserPaused && v.paused) {
-            pauseOtherVideos(v);
-            v.play().then(() => {
-              syncPlayIconForVideo(v, true);
-            }).catch(() => {
-              ensureFirstFrameVisible(v);
-              syncPlayIconForVideo(v, false);
-            });
-          }
-        } else {
-          if (!v.paused) {
-            try { v.pause(); } catch (err) {}
-          }
-          ensureFirstFrameVisible(v);
-          syncPlayIconForVideo(v, false);
-          if (stage) delete stage._sbClickTimer;
-        }
-      });
-    }, { threshold: [0, 0.25, 0.55, 0.85] });
-
-    function observeFeedVideos() {
-      document.querySelectorAll('.sb-video-stage video').forEach(v => {
-        ensureFirstFrameVisible(v);
-        if (!v.dataset.sbObserved) {
-          v.dataset.sbObserved = '1';
-          feedViewportObserver.observe(v);
-        }
-      });
-    }
-
-    window.toggleFeedVideoFullscreen = function(videoEl) {
-      if (!videoEl) return;
-      try { if (!videoEl.paused) videoEl.pause(); } catch (e) {}
-      syncPlayIconForVideo(videoEl, false);
-      ensureFirstFrameVisible(videoEl);
-      const src = videoEl.currentSrc || videoEl.getAttribute('src') || '';
-      if (src && typeof window.openLightbox === 'function') {
-        window.openLightbox(src, 'video', 'Vídeo em tela cheia');
-      }
-    };
-
-    window.handleFeedVideoStageClick = function(stageEl, event) {
-      if (event) event.stopPropagation();
-      const video = stageEl ? stageEl.querySelector('video') : null;
-      if (!video) return;
-      const src = video.currentSrc || video.getAttribute('src') || '';
-      if (src && typeof window.openLightbox === 'function') {
-        try { if (!video.paused) video.pause(); } catch (e) {}
-        ensureFirstFrameVisible(video);
-        syncPlayIconForVideo(video, false);
-        window.openLightbox(src, 'video', 'Vídeo em tela cheia');
-      }
-    };
-    window.toggleTransparentVideo = function(btnEl, event) {
-      if (event) event.stopPropagation();
-      const stage = btnEl ? btnEl.closest('.sb-video-stage') : null;
-      if (stage) {
-        window.handleFeedVideoStageClick(stage, event);
-      }
-    };
-    const COMPACT_BAR_TEXT = 'Continue usando o ShareBliss normalmente';
     function buildTiktokUltraSettings(file, durationSec, roundIndex = 1) {
       const dur = Math.max(1, Number(durationSec) || 1);
       const origMB = (Number(file?.size) || 0) / (1024 * 1024);
@@ -7896,6 +7266,8 @@
       }
     }
 
+    window.syncTrimVisualsInDom = syncTrimVisualsInDom;
+
     window.startTimelineHandleDrag = function(slotKey, handleType, event) {
       event.preventDefault();
       event.stopPropagation();
@@ -8290,7 +7662,7 @@
       item.progress = 3;
       item.statusText = COMPACT_BAR_TEXT;
       renderPendingPreviewBars();
-      await runNextCompressionStep(slotKey);
+      await window.runNextCompressionStep(slotKey);
     };
 
     window.declineCompressionFromPrompt = function(slotKey) {
@@ -9023,200 +8395,6 @@
         return null;
       }
     }
-    window.sendChatMessage = async function(mediaUrl = '', mediaType = '') {
-      if (!activeChatUid || !appState.user.uid) return;
-      const input = document.getElementById('chatInput');
-      const txt = input.value.trim();
-      if (!txt && !mediaUrl) return;
-      if (txt && !assertCleanContent(txt, 'a mensagem')) return;
-
-      const cid = getChatId(appState.user.uid, activeChatUid);
-      try {
-        await setDoc(doc(db, "chats", cid), {
-          participants: [appState.user.uid, activeChatUid],
-          updatedAt: serverTimestamp()
-        }, { merge: true });
-
-        await addDoc(collection(db, "chats", cid, "messages"), {
-          text: txt,
-          senderUid: appState.user.uid,
-          senderName: appState.user.name,
-          participants: [appState.user.uid, activeChatUid],
-          media: mediaUrl,
-          mediaType: mediaType,
-          createdAt: serverTimestamp()
-        });
-        input.value = '';
-        showSentFeedbackToast('Mensagem enviada!');
-      } catch (e) {
-        showSherBlussModal({
-          title: 'Erro ao Enviar',
-          htmlBody: escapeHtml(e.message)
-        });
-      }
-    };
-
-    document.getElementById('chatMediaInput').addEventListener('change', async event => {
-      const f = event.target.files[0];
-      event.target.value = '';
-      if (!f) return;
-      const up = await uploadMediaToCloudinary(f);
-      if (up) {
-        await sendChatMessage(up.url, up.type);
-      }
-    });
-    window.toggleComposerPanel = function() {
-      const wrap = document.getElementById('floatingComposerWrapper');
-      wrap.classList.toggle('expanded');
-      if (wrap.classList.contains('expanded')) {
-        document.getElementById('mainComposerInput').focus();
-      }
-    };
-
-    window.openMediaActionSheet = function() {
-      requireAuthForAction(() => {
-        showSherBlussModal({
-          title: 'Adicionar Foto ou Vídeo',
-          htmlBody: `
-            <p style="font-size:12.5px;color:var(--text-muted);margin-bottom:14px;">Escolha uma opção para anexar à sua publicação:</p>
-            <div style="display:flex;flex-direction:column;gap:10px;">
-              <button type="button" class="btn-gold" onclick="pickMediaFromDevice('camera')">📸 Tirar Foto / Gravar Vídeo com Câmera</button>
-              <button type="button" class="btn-pill-gold" style="width:100%;padding:11px;" onclick="pickMediaFromDevice('gallery')">🖼️ Escolher da Galeria</button>
-            </div>
-          `,
-          buttons: [{ label: 'Cancelar', primary: false, onClick: closeSherBlussModal }]
-        });
-      });
-    };
-
-    window.pickMediaFromDevice = function(mode) {
-      closeSherBlussModal();
-      const input = document.getElementById('universalMediaInput');
-      if (mode === 'camera') {
-        input.setAttribute('capture', 'environment');
-      } else {
-        input.removeAttribute('capture');
-      }
-      input.click();
-    };
-
-    function renderVideoPostHtml(mediaUrl) {
-      return `
-        <div class="sb-video-stage is-paused" onclick="window.handleFeedVideoStageClick(this, event)">
-          <video src="${escapeAttr(mediaUrl)}#t=0.05" class="post-media" loop playsinline preload="auto" onloadeddata="paintPosterCanvasFromVideo(this)" onseeked="paintPosterCanvasFromVideo(this)"></video>
-          <canvas class="sb-video-poster-canvas"></canvas>
-          <div class="sb-video-overlay">
-            <button type="button" class="sb-video-play-btn" title="Reproduzir vídeo" onclick="window.toggleTransparentVideo(this, event)">▶</button>
-          </div>
-        </div>
-      `;
-    }
-    window.submitPost = async function() {
-      const mainSendBtn = document.getElementById('mainSendBtn');
-      const mainSlot = pendingUploadState.main;
-
-      if (mainSlot.isCompressing) {
-        showSherBlussModal({
-          title: 'Compressão em andamento',
-          htmlBody: 'Aguarde a compressão do vídeo terminar antes de enviar.'
-        });
-        return;
-      }
-
-      if (mainSlot.awaitingUserChoice) {
-        showSherBlussModal({
-          title: 'Escolha como deseja prosseguir',
-          htmlBody: 'Seu vídeo ultrapassa o limite de 25 MB. Escolha <strong>Comprimir</strong> ou <strong>Cortar trecho</strong> antes de enviar.'
-        });
-        return;
-      }
-
-      const activeFile = mainSlot.workingFile || mainSlot.file;
-      if (activeFile && !mainSlot.readyToSend && activeFile.size > TOLERANCE_BYTES) {
-        showSpecificUploadError(
-          'Limite de 25 MB',
-          `O arquivo selecionado tem ${formatSizeMbLabel(activeFile.size)}, acima do limite de 25 MB. Comprima ou corte um trecho menor.`
-        );
-        return;
-      }
-
-      requireAuthForAction(async () => {
-        if (mainSendBtn && mainSendBtn.disabled) return;
-
-        const textInput = document.getElementById('mainComposerInput');
-        const txt = textInput.value.trim();
-
-        if (!txt && !activeFile) {
-          showSherBlussModal({
-            title: 'Atenção',
-            htmlBody: 'Escreva uma mensagem ou adicione uma foto/vídeo antes de enviar.'
-          });
-          return;
-        }
-
-        if (txt && !assertCleanContent(txt, 'a publicação')) return;
-
-        if (mainSendBtn) {
-          mainSendBtn.disabled = true;
-          mainSendBtn.textContent = '...';
-        }
-
-        try {
-          let mediaUrl = '';
-          let mediaType = '';
-
-          if (activeFile) {
-            const up = await uploadMediaToCloudinary(activeFile);
-            if (!up) {
-              if (mainSendBtn) {
-                mainSendBtn.disabled = false;
-                mainSendBtn.textContent = '➤';
-              }
-              return;
-            }
-            mediaUrl = up.url;
-            mediaType = up.type;
-          }
-
-          const fandomObj = activeFandomFilter ? appState.fandoms.find(f => f.name === activeFandomFilter) : null;
-          const isPrivateRoom = !!fandomObj;
-          const postData = {
-            text: txt,
-            media: mediaUrl,
-            mediaType: mediaType,
-            author: appState.user.name,
-            authorHandle: appState.user.handle,
-            authorAvatar: appState.user.avatar || './aconchego.png',
-            authorUid: appState.user.uid,
-            fandom: activeFandomFilter || 'Geral',
-            fandomDocId: fandomObj ? fandomObj.id : '',
-            isPrivateFandom: isPrivateRoom,
-            memberUids: isPrivateRoom ? withAdminMember(fandomObj.members) : [],
-            isChallenge: false,
-            likes: 0,
-            likedBy: [],
-            comments: [],
-            clientCreatedAt: Date.now(),
-            createdAt: serverTimestamp()
-          };
-
-          await addDoc(collection(db, "posts"), postData);
-          resetUploadAndComposerState();
-          showSentFeedbackToast('Enviado!');
-        } catch (err) {
-          console.error(err);
-          showSherBlussModal({
-            title: 'Erro ao Publicar',
-            htmlBody: escapeHtml(err.message)
-          });
-        } finally {
-          if (mainSendBtn) {
-            mainSendBtn.disabled = false;
-            mainSendBtn.textContent = '➤';
-          }
-        }
-      });
-    };
     async function handleIncomingMediaSelection(file, slotKey) {
       if (!file) return;
       if (!validMediaFile(file)) {
@@ -9322,165 +8500,16 @@
     document.getElementById('challengeCameraInput').addEventListener('change', handleChallengeMediaSelected);
     document.getElementById('challengeGalleryInput').addEventListener('change', handleChallengeMediaSelected);
 
-    window.submitChallengeEntry = async function() {
-      const chSlot = pendingUploadState.challenge;
-      if (chSlot.isCompressing) {
-        showSherBlussModal({
-          title: 'Compressão em andamento',
-          htmlBody: 'Aguarde a compressão do vídeo terminar antes de participar do desafio.'
-        });
-        return;
-      }
 
-      if (chSlot.awaitingUserChoice) {
-        showSherBlussModal({
-          title: 'Escolha como deseja prosseguir',
-          htmlBody: 'Seu vídeo ultrapassa o limite de 25 MB. Escolha <strong>Comprimir</strong> ou <strong>Cortar trecho</strong> antes de enviar.'
-        });
-        return;
-      }
 
-      const activeFile = chSlot.workingFile || chSlot.file;
-      if (!activeFile) {
-        showSherBlussModal({
-          title: 'Mídia obrigatória',
-          htmlBody: 'Escolha uma foto ou vídeo pela Câmera ou Galeria para participar do desafio.'
-        });
-        return;
-      }
+    applyUserTheme();
+    startMidnightCountdown();
+    renderAll();
+    initFirebaseSync();
 
-      if (!chSlot.readyToSend && activeFile.size > TOLERANCE_BYTES) {
-        showSpecificUploadError(
-          'Limite de 25 MB',
-          `O arquivo selecionado tem ${formatSizeMbLabel(activeFile.size)}, acima do limite de 25 MB. Comprima ou corte um trecho menor.`
-        );
-        return;
-      }
-
-      if (!validateChallengeSelectionAgainstRequest()) return;
-
-      const up = await uploadMediaToCloudinary(activeFile);
-      if (!up) return;
-
-      const rankNum = getActiveChallengeRankNumber() || appState.bias.id;
-      const typedVal = document.getElementById('challengeSelectedBiasInput').value.trim();
-      const matchedRecord = biasesDatabase.find(b => Number(b.id) === Number(rankNum));
-      const chosenName = matchedRecord ? matchedRecord.name : (typedVal || appState.bias.name);
-      const chosenPhoto = matchedRecord?.frontalUrl || appState.bias.frontalUrl || up.url;
-
-      const entryText = `Participou do Desafio com o Bias: ${chosenName} (Posição #${rankNum}) 🌸`;
-      await addDoc(collection(db, "posts"), {
-        text: entryText,
-        media: up.url,
-        mediaType: up.type,
-        biasName: chosenName,
-        biasPhotoUrl: chosenPhoto,
-        biasRankNumber: rankNum,
-        author: appState.user.name,
-        authorHandle: appState.user.handle,
-        authorAvatar: appState.user.avatar || './aconchego.png',
-        authorUid: appState.user.uid,
-        fandom: 'Geral',
-        isPrivateFandom: false,
-        isChallenge: true,
-        likes: 0,
-        likedBy: [],
-        comments: [],
-        clientCreatedAt: Date.now(),
-        createdAt: serverTimestamp()
-      });
-
-      clearPendingSlot('challenge');
-      showSentFeedbackToast('Participação enviada!');
-    };
-.post-actions-clean {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 4px;
-}
-
-.like-umbrella-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: #141b34;
-  border: 1px solid var(--gold-border);
-  color: var(--text-main);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 4px 10px;
-  border-radius: 99px;
-  transition: transform 0.12s ease, border-color 0.15s ease;
-}
-
-.like-umbrella-btn:active {
-  transform: scale(0.92);
-}
-
-.like-umbrella-btn.liked {
-  border-color: var(--gold-accent);
-}
-
-.like-umbrella-btn.liked span:first-child {
-  color: var(--gold-accent);
-}
-function getFlowerForLikes(likesCount) {
-  const n = Number(likesCount) || 0;
-  if (n >= 96) return '💐';
-  if (n >= 48) return '🪷';
-  if (n >= 24) return '🌹';
-  if (n >= 12) return '🌺';
-  if (n >= 6) return '🌼';
-  if (n >= 3) return '🌸';
-  return '🌷';
-}
-function updatePostLikeElementsInDom(postId, likesCount, isLiked) {
-  const count = Math.max(0, Number(likesCount) || 0);
-  const flower = getFlowerForLikes(count);
-  document.querySelectorAll(`[data-like-btn="${CSS.escape(postId)}"]`).forEach(btnEl => {
-    if (isLiked) btnEl.classList.add('liked');
-    else btnEl.classList.remove('liked');
-    const flowerEl = btnEl.querySelector('.like-flower-icon');
-    const countEl = btnEl.querySelector('.like-count-num');
-    if (flowerEl && flowerEl.textContent !== flower) flowerEl.textContent = flower;
-    if (countEl && countEl.textContent !== String(count)) countEl.textContent = String(count);
-  });
-}
-window.toggleLike = async function(postId) {
-  requireAuthForAction(async () => {
-    if (!appState.user.uid) return;
-    const p = postsFromFirebase.find(x => x.id === postId);
-    if (!p) return;
-    const hadLiked = (p.likedBy || []).includes(appState.user.uid);
-    const optimisticCount = Math.max(0, (p.likes || 0) + (hadLiked ? -1 : 1));
-    updatePostLikeElementsInDom(postId, optimisticCount, !hadLiked);
-
-    try {
-      const ref = doc(db, "posts", postId);
-      await runTransaction(db, async tx => {
-        const snap = await tx.get(ref);
-        if (!snap.exists()) return;
-        const d = snap.data();
-        const lb = d.likedBy || [];
-        const idx = lb.indexOf(appState.user.uid);
-        let nextLikes = d.likes || 0;
-        if (idx === -1) {
-          lb.push(appState.user.uid);
-          nextLikes++;
-        } else {
-          lb.splice(idx, 1);
-          nextLikes = Math.max(0, nextLikes - 1);
-        }
-        tx.update(ref, { likes: nextLikes, likedBy: lb });
-      });
-    } catch (e) {
-      console.error(e);
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
-  });
-};
-
-</script>
+  </script>
 </body>
 </html>
