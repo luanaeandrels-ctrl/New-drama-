@@ -1724,6 +1724,9 @@
 
     .sb-pending-bar.active {
       display: flex;
+      align-self: stretch;
+      width: 100%;
+      box-sizing: border-box;
     }
 
     .sb-pending-top-row {
@@ -2733,10 +2736,11 @@
 
     <button type="button" class="composer-toggle-fab" onclick="toggleComposerPanel()" title="Abrir painel de envio">➤</button>
 
+    <div id="mainPendingPreviewBar" class="sb-pending-bar"></div>
+
     <div class="gemini-composer">
       <button type="button" class="composer-plus-btn" onclick="openMediaActionSheet()" title="Câmera e Galeria">+</button>
       <input type="file" id="universalMediaInput" accept="image/*,video/*" style="display:none;">
-      <div id="mainPendingPreviewBar" class="sb-pending-bar"></div>
       <input type="text" id="mainComposerInput" class="composer-input" placeholder="Escreva no Sher Bluss...">
       <button type="button" id="mainSendBtn" class="composer-send-btn" onclick="submitPost()">➤</button>
     </div>
@@ -7401,6 +7405,8 @@ document.getElementById('globalSearchInput').addEventListener('input', () => exe
       }, { once: true });
     }
 
+    // Observa apenas para pausar vídeos fora da área visível.
+    // Nunca inicia a reprodução automaticamente: play/pause fica sob controle da pessoa.
     const feedViewportObserver = new IntersectionObserver((entries) => {
       entries.forEach(entry => {
         const v = entry.target;
@@ -7408,21 +7414,10 @@ document.getElementById('globalSearchInput').addEventListener('input', () => exe
         const stage = v.closest('.sb-video-stage');
         const section = v.closest('.view-section');
         const inActiveView = !section || section.classList.contains('active');
+        const isVisible = entry.isIntersecting && entry.intersectionRatio >= 0.25 && inActiveView;
 
-        if (entry.isIntersecting && entry.intersectionRatio >= 0.55 && inActiveView) {
-          if (!v.dataset.sbUserPaused && v.paused) {
-            pauseOtherVideos(v);
-            v.play().then(() => {
-              syncPlayIconForVideo(v, true);
-            }).catch(() => {
-              ensureFirstFrameVisible(v);
-              syncPlayIconForVideo(v, false);
-            });
-          }
-        } else {
-          if (!v.paused) {
-            try { v.pause(); } catch (err) {}
-          }
+        if (!isVisible && !v.paused) {
+          try { v.pause(); } catch (err) {}
           ensureFirstFrameVisible(v);
           syncPlayIconForVideo(v, false);
           if (stage) delete stage._sbClickTimer;
@@ -7455,12 +7450,21 @@ document.getElementById('globalSearchInput').addEventListener('input', () => exe
       if (event) event.stopPropagation();
       const video = stageEl ? stageEl.querySelector('video') : null;
       if (!video) return;
-      const src = video.currentSrc || video.getAttribute('src') || '';
-      if (src && typeof window.openLightbox === 'function') {
-        try { if (!video.paused) video.pause(); } catch (e) {}
-        ensureFirstFrameVisible(video);
+
+      if (video.paused || video.ended) {
+        pauseOtherVideos(video);
+        if (video.ended) {
+          try { video.currentTime = 0; } catch (e) {}
+        }
+        video.play().then(() => {
+          syncPlayIconForVideo(video, true);
+        }).catch(() => {
+          ensureFirstFrameVisible(video);
+          syncPlayIconForVideo(video, false);
+        });
+      } else {
+        video.pause();
         syncPlayIconForVideo(video, false);
-        window.openLightbox(src, 'video', 'Vídeo em tela cheia');
       }
     };
     window.toggleTransparentVideo = function(btnEl, event) {
@@ -9049,7 +9053,7 @@ document.getElementById('globalSearchInput').addEventListener('input', () => exe
     function renderVideoPostHtml(mediaUrl) {
       return `
         <div class="sb-video-stage is-paused" onclick="window.handleFeedVideoStageClick(this, event)">
-          <video src="${escapeAttr(mediaUrl)}#t=0.05" class="post-media" loop playsinline preload="auto" onloadeddata="paintPosterCanvasFromVideo(this)" onseeked="paintPosterCanvasFromVideo(this)"></video>
+          <video src="${escapeAttr(mediaUrl)}#t=0.05" class="post-media" playsinline preload="auto" onloadeddata="paintPosterCanvasFromVideo(this)" onseeked="paintPosterCanvasFromVideo(this)"></video>
           <canvas class="sb-video-poster-canvas"></canvas>
           <div class="sb-video-overlay">
             <button type="button" class="sb-video-play-btn" title="Reproduzir vídeo" onclick="window.toggleTransparentVideo(this, event)">▶</button>
