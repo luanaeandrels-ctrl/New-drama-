@@ -1631,8 +1631,7 @@
       padding: 16px;
     }
   
-
-/* === Integração Parte 1: vídeo, recorte e compressão === */
+/* Integrações do código complementar */
 .post-media {
       width: 100%;
       max-height: 560px;
@@ -1724,9 +1723,6 @@
 
     .sb-pending-bar.active {
       display: flex;
-      align-self: stretch;
-      width: 100%;
-      box-sizing: border-box;
     }
 
     .sb-pending-top-row {
@@ -2221,6 +2217,56 @@
       outline: none;
       padding: 6px 4px;
     }
+
+        authorAvatar: appState.user.avatar || './aconchego.png',
+        authorUid: appState.user.uid,
+        fandom: 'Geral',
+        isPrivateFandom: false,
+        isChallenge: true,
+        likes: 0,
+        likedBy: [],
+        comments: [],
+        clientCreatedAt: Date.now(),
+        createdAt: serverTimestamp()
+      });
+
+      clearPendingSlot('challenge');
+      showSentFeedbackToast('Participação enviada!');
+    };
+.post-actions-clean {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 4px;
+}
+
+.like-umbrella-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #141b34;
+  border: 1px solid var(--gold-border);
+  color: var(--text-main);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 10px;
+  border-radius: 99px;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+.like-umbrella-btn:active {
+  transform: scale(0.92);
+}
+
+.like-umbrella-btn.liked {
+  border-color: var(--gold-accent);
+}
+
+.like-umbrella-btn.liked span:first-child {
+  color: var(--gold-accent);
+}
+
 </style>
 </head>
 
@@ -2561,7 +2607,6 @@
 
         <input type="file" id="challengeCameraInput" accept="image/*,video/*" capture="environment" style="display:none;">
         <input type="file" id="challengeGalleryInput" accept="image/*,video/*" style="display:none;">
-        <div id="challengePendingPreviewBar" class="sb-pending-bar"></div>
       </div>
 
       <div class="feed-list" id="challengeFeedList"></div>
@@ -2733,10 +2778,10 @@
 
   <div class="floating-composer-wrapper" id="floatingComposerWrapper">
     <div id="mainMiniAttachmentBox" class="sb-mini-attachment-strip"></div>
+    <div id="mainPendingPreviewBar" class="sb-pending-bar"></div>
+    <div id="challengePendingPreviewBar" class="sb-pending-bar"></div>
 
     <button type="button" class="composer-toggle-fab" onclick="toggleComposerPanel()" title="Abrir painel de envio">➤</button>
-
-    <div id="mainPendingPreviewBar" class="sb-pending-bar"></div>
 
     <div class="gemini-composer">
       <button type="button" class="composer-plus-btn" onclick="openMediaActionSheet()" title="Câmera e Galeria">+</button>
@@ -2810,8 +2855,10 @@
     const CLOUDINARY_CLOUD_NAME = 'l6tlvzln';
     const CLOUDINARY_UPLOAD_PRESET = 'umbrella';
     const LOCAL_KEY = 'sherbluss_state_v3';
-    const MAX_FILE_BYTES = 10 * 1024 * 1024;
-    const TOLERANCE_BYTES = 10 * 1024 * 1024;
+    const MAX_FILE_BYTES = 25 * 1024 * 1024;
+    const TOLERANCE_BYTES = 25 * 1024 * 1024;
+    const MAX_COMPRESSION_ROUNDS = 3;
+    const MAX_DURATION_SECONDS = 300;
     const ADMIN_UID = "AwDFf16FsOg7u95ifzz8kvmJQIf2";
     const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
     const LONG_PRESS_DURATION_MS = 10000;
@@ -4425,36 +4472,6 @@
       });
     }
 
-    // Progressão visual das curtidas: a flor muda conforme o total de likes.
-    function getFlowerForLikes(likesCount) {
-      const n = Math.max(0, Number(likesCount) || 0);
-      if (n >= 96) return '💐';
-      if (n >= 48) return '🪷';
-      if (n >= 24) return '🌹';
-      if (n >= 12) return '🌺';
-      if (n >= 6) return '🌼';
-      if (n >= 3) return '🌸';
-      return '🌷';
-    }
-
-    function updatePostLikeElementsInDom(postId, likesCount, isLiked) {
-      const count = Math.max(0, Number(likesCount) || 0);
-      const flower = getFlowerForLikes(count);
-      const card = document.getElementById(`post_card_${postId}`);
-      const buttons = card
-        ? card.querySelectorAll('.like-umbrella-btn')
-        : document.querySelectorAll('.like-umbrella-btn');
-      buttons.forEach(btn => {
-        if (btn.closest(`#post_card_${postId}`) || !card) {
-          btn.classList.toggle('liked', !!isLiked);
-          const flowerEl = btn.querySelector('.like-flower-icon');
-          const countEl = btn.querySelector('.like-count-num');
-          if (flowerEl) flowerEl.textContent = flower;
-          if (countEl) countEl.textContent = String(count);
-        }
-      });
-    }
-
     function renderWeeklyPodiumCarousel() {
       const topThree = getWeeklyTopThreePhotos();
 
@@ -5317,7 +5334,7 @@
     document.getElementById('biasFrontalFile').addEventListener('change', e => previewBiasSquarePhoto(e));
     document.getElementById('challengeSelectedBiasInput').addEventListener('input', e => filterChallengeBiasList(e.target.value));
     document.getElementById('challengeSelectedBiasInput').addEventListener('focus', e => filterChallengeBiasList(e.target.value));
-document.getElementById('globalSearchInput').addEventListener('input', () => executeGlobalSearch());
+    document.getElementById('globalSearchInput').addEventListener('input', () => executeGlobalSearch());
     document.getElementById('globalSearchInput').addEventListener('keyup', e => {
       if (e.key === 'Enter') executeGlobalSearch();
     });
@@ -5333,7 +5350,6 @@ document.getElementById('globalSearchInput').addEventListener('input', () => exe
         sendChatMessage();
       }
     });
-    document.getElementById('chatMediaInput').addEventListener('change', e => handleChatMediaSelected(e));
 
     function chatIdFor(a, b) {
       return [a, b].sort().join('_');
@@ -6441,7 +6457,7 @@ document.getElementById('globalSearchInput').addEventListener('input', () => exe
       if (winner && winner.media) {
         const masked = maskHandle(winner.authorHandle, winner.author);
         const bias = winner.biasName ? ` • ${winner.biasName}` : '';
-        openLightbox(winner.media, winner.mediaType || 'image', `${rank}º Lugar da Semana • ${masked}${bias} (${winner.likes || 0} 🌸)`);
+        openLightbox(winner.media, 'image', `${rank}º Lugar • ${winner.likes || 0} ${getFlowerForLikes(winner.likes || 0)} • ${masked}`);
       } else {
         showSherBlussModal({
           title: `${rank}º Pódio Semanal`,
@@ -6556,15 +6572,21 @@ document.getElementById('globalSearchInput').addEventListener('input', () => exe
         const prevLikes = post.likes || 0;
         const prevDailyVotes = { ...appState.dailyVotes };
 
+        const btnEl = document.querySelector(`#post_card_${postId} .like-umbrella-btn`);
+        const spanCount = btnEl ? btnEl.querySelector('span:last-child') : null;
+
         if (already) {
+          if (btnEl) btnEl.classList.remove('liked');
+          if (spanCount) spanCount.textContent = Math.max(0, prevLikes - 1);
           post.likedBy = prevLikedBy.filter(u => u !== appState.user.uid);
           post.likes = Math.max(0, prevLikes - 1);
         } else {
+          if (btnEl) btnEl.classList.add('liked');
+          if (spanCount) spanCount.textContent = prevLikes + 1;
           post.likedBy = [...prevLikedBy, appState.user.uid];
           post.likes = prevLikes + 1;
         }
 
-        updatePostLikeElementsInDom(postId, post.likes, !already);
         renderWeeklyPodiumCarousel();
 
         try {
@@ -6598,7 +6620,6 @@ document.getElementById('globalSearchInput').addEventListener('input', () => exe
           post.likes = prevLikes;
           appState.dailyVotes = prevDailyVotes;
           saveLocal();
-          updatePostLikeElementsInDom(postId, prevLikes, prevLikedBy.includes(appState.user.uid));
           renderAll();
           console.error(e);
         }
@@ -7063,7 +7084,7 @@ document.getElementById('globalSearchInput').addEventListener('input', () => exe
       let mediaHtml = '';
       if (post.media) {
         if (post.mediaType === 'video') {
-          mediaHtml = renderVideoTag(post.media, '', true);
+          mediaHtml = renderVideoPostHtml(post.media);
         } else {
           mediaHtml = `<img src="${escapeAttr(post.media)}" class="post-media" onclick="openLightbox('${escapeAttr(post.media)}','image','${escapeAttr(post.author)}')">`;
         }
@@ -7117,7 +7138,7 @@ document.getElementById('globalSearchInput').addEventListener('input', () => exe
           </div>
 
           <div class="post-actions-clean" style="margin-top:8px;">
-            <button type="button" class="like-umbrella-btn ${isLiked ? 'liked' : ''}" onclick="toggleLikeUmbrella('${escapeAttr(post.id)}')">
+            <button type="button" class="like-umbrella-btn ${isLiked ? 'liked' : ''}" data-like-btn="${escapeAttr(post.id)}" onclick="toggleLike('${escapeAttr(post.id)}')">
               <span class="like-flower-icon">${getFlowerForLikes(post.likes || 0)}</span>
               <span class="like-count-num">${post.likes || 0}</span>
             </button>
@@ -7227,7 +7248,7 @@ document.getElementById('globalSearchInput').addEventListener('input', () => exe
         : '<div class="glass-panel empty-state-box">Você ainda não adicionou amigos. Visite o perfil de alguém e clique em "Quero assistir um dorama"!</div>';
 
       updateNotifBadge();
-      if (window.observeFeedVideos) window.observeFeedVideos();
+      if (typeof observeFeedVideos === 'function') observeFeedVideos();
     }
 
     function updateNotifBadge() {
@@ -7303,8 +7324,7 @@ document.getElementById('globalSearchInput').addEventListener('input', () => exe
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
   
-/* === Integração Parte 1: fluxo de mídia, recorte e compressão === */
-(function () {
+    /* Módulo integrado de mídia, corte, compressão e curtidas */
     function syncPlayIconForVideo(videoEl, isPlaying) {
       if (!videoEl) return;
       const stage = videoEl.closest('.sb-video-stage');
@@ -7405,8 +7425,6 @@ document.getElementById('globalSearchInput').addEventListener('input', () => exe
       }, { once: true });
     }
 
-    // Observa apenas para pausar vídeos fora da área visível.
-    // Nunca inicia a reprodução automaticamente: play/pause fica sob controle da pessoa.
     const feedViewportObserver = new IntersectionObserver((entries) => {
       entries.forEach(entry => {
         const v = entry.target;
@@ -7414,10 +7432,21 @@ document.getElementById('globalSearchInput').addEventListener('input', () => exe
         const stage = v.closest('.sb-video-stage');
         const section = v.closest('.view-section');
         const inActiveView = !section || section.classList.contains('active');
-        const isVisible = entry.isIntersecting && entry.intersectionRatio >= 0.25 && inActiveView;
 
-        if (!isVisible && !v.paused) {
-          try { v.pause(); } catch (err) {}
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.55 && inActiveView) {
+          if (!v.dataset.sbUserPaused && v.paused) {
+            pauseOtherVideos(v);
+            v.play().then(() => {
+              syncPlayIconForVideo(v, true);
+            }).catch(() => {
+              ensureFirstFrameVisible(v);
+              syncPlayIconForVideo(v, false);
+            });
+          }
+        } else {
+          if (!v.paused) {
+            try { v.pause(); } catch (err) {}
+          }
           ensureFirstFrameVisible(v);
           syncPlayIconForVideo(v, false);
           if (stage) delete stage._sbClickTimer;
@@ -7450,21 +7479,12 @@ document.getElementById('globalSearchInput').addEventListener('input', () => exe
       if (event) event.stopPropagation();
       const video = stageEl ? stageEl.querySelector('video') : null;
       if (!video) return;
-
-      if (video.paused || video.ended) {
-        pauseOtherVideos(video);
-        if (video.ended) {
-          try { video.currentTime = 0; } catch (e) {}
-        }
-        video.play().then(() => {
-          syncPlayIconForVideo(video, true);
-        }).catch(() => {
-          ensureFirstFrameVisible(video);
-          syncPlayIconForVideo(video, false);
-        });
-      } else {
-        video.pause();
+      const src = video.currentSrc || video.getAttribute('src') || '';
+      if (src && typeof window.openLightbox === 'function') {
+        try { if (!video.paused) video.pause(); } catch (e) {}
+        ensureFirstFrameVisible(video);
         syncPlayIconForVideo(video, false);
+        window.openLightbox(src, 'video', 'Vídeo em tela cheia');
       }
     };
     window.toggleTransparentVideo = function(btnEl, event) {
@@ -7474,17 +7494,6 @@ document.getElementById('globalSearchInput').addEventListener('input', () => exe
         window.handleFeedVideoStageClick(stage, event);
       }
     };
-    const CLOUDINARY_CLOUD_NAME = 'l6tlvzln';
-    const CLOUDINARY_UPLOAD_PRESET = 'umbrella';
-    const LOCAL_KEY = 'sherbluss_state_v3';
-    const MAX_FILE_BYTES = 25 * 1024 * 1024;
-    const TOLERANCE_BYTES = 25 * 1024 * 1024;
-    const MAX_COMPRESSION_ROUNDS = 3;
-    const ADMIN_UID = "AwDFf16FsOg7u95ifzz8kvmJQIf2";
-    const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
-    const LONG_PRESS_DURATION_MS = 10000;
-    const SCROLL_CANCEL_THRESHOLD_PX = 4;
-    const MAX_DURATION_SECONDS = 300;
     const COMPACT_BAR_TEXT = 'Continue usando o ShareBliss normalmente';
     function buildTiktokUltraSettings(file, durationSec, roundIndex = 1) {
       const dur = Math.max(1, Number(durationSec) || 1);
@@ -9014,7 +9023,48 @@ document.getElementById('globalSearchInput').addEventListener('input', () => exe
         return null;
       }
     }
+    window.sendChatMessage = async function(mediaUrl = '', mediaType = '') {
+      if (!activeChatUid || !appState.user.uid) return;
+      const input = document.getElementById('chatInput');
+      const txt = input.value.trim();
+      if (!txt && !mediaUrl) return;
+      if (txt && !assertCleanContent(txt, 'a mensagem')) return;
 
+      const cid = getChatId(appState.user.uid, activeChatUid);
+      try {
+        await setDoc(doc(db, "chats", cid), {
+          participants: [appState.user.uid, activeChatUid],
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+
+        await addDoc(collection(db, "chats", cid, "messages"), {
+          text: txt,
+          senderUid: appState.user.uid,
+          senderName: appState.user.name,
+          participants: [appState.user.uid, activeChatUid],
+          media: mediaUrl,
+          mediaType: mediaType,
+          createdAt: serverTimestamp()
+        });
+        input.value = '';
+        showSentFeedbackToast('Mensagem enviada!');
+      } catch (e) {
+        showSherBlussModal({
+          title: 'Erro ao Enviar',
+          htmlBody: escapeHtml(e.message)
+        });
+      }
+    };
+
+    document.getElementById('chatMediaInput').addEventListener('change', async event => {
+      const f = event.target.files[0];
+      event.target.value = '';
+      if (!f) return;
+      const up = await uploadMediaToCloudinary(f);
+      if (up) {
+        await sendChatMessage(up.url, up.type);
+      }
+    });
     window.toggleComposerPanel = function() {
       const wrap = document.getElementById('floatingComposerWrapper');
       wrap.classList.toggle('expanded');
@@ -9053,7 +9103,7 @@ document.getElementById('globalSearchInput').addEventListener('input', () => exe
     function renderVideoPostHtml(mediaUrl) {
       return `
         <div class="sb-video-stage is-paused" onclick="window.handleFeedVideoStageClick(this, event)">
-          <video src="${escapeAttr(mediaUrl)}#t=0.05" class="post-media" playsinline preload="auto" onloadeddata="paintPosterCanvasFromVideo(this)" onseeked="paintPosterCanvasFromVideo(this)"></video>
+          <video src="${escapeAttr(mediaUrl)}#t=0.05" class="post-media" loop playsinline preload="auto" onloadeddata="paintPosterCanvasFromVideo(this)" onseeked="paintPosterCanvasFromVideo(this)"></video>
           <canvas class="sb-video-poster-canvas"></canvas>
           <div class="sb-video-overlay">
             <button type="button" class="sb-video-play-btn" title="Reproduzir vídeo" onclick="window.toggleTransparentVideo(this, event)">▶</button>
@@ -9343,19 +9393,93 @@ document.getElementById('globalSearchInput').addEventListener('input', () => exe
       clearPendingSlot('challenge');
       showSentFeedbackToast('Participação enviada!');
     };
-  // No desafio, o botão de envio do compositor envia a participação do desafio.
-  const submitRegularPost = window.submitPost;
-  window.submitPost = async function () {
-    const challengeView = document.getElementById('view-desafio');
-    if (challengeView && challengeView.classList.contains('active')) {
-      return window.submitChallengeEntry();
-    }
-    return submitRegularPost();
-  };
+.post-actions-clean {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 4px;
+}
 
-  // Disponibiliza a observação dos vídeos recém-renderizados para a aplicação-base.
-  window.observeFeedVideos = observeFeedVideos;
-})();
+.like-umbrella-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #141b34;
+  border: 1px solid var(--gold-border);
+  color: var(--text-main);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 10px;
+  border-radius: 99px;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+.like-umbrella-btn:active {
+  transform: scale(0.92);
+}
+
+.like-umbrella-btn.liked {
+  border-color: var(--gold-accent);
+}
+
+.like-umbrella-btn.liked span:first-child {
+  color: var(--gold-accent);
+}
+function getFlowerForLikes(likesCount) {
+  const n = Number(likesCount) || 0;
+  if (n >= 96) return '💐';
+  if (n >= 48) return '🪷';
+  if (n >= 24) return '🌹';
+  if (n >= 12) return '🌺';
+  if (n >= 6) return '🌼';
+  if (n >= 3) return '🌸';
+  return '🌷';
+}
+function updatePostLikeElementsInDom(postId, likesCount, isLiked) {
+  const count = Math.max(0, Number(likesCount) || 0);
+  const flower = getFlowerForLikes(count);
+  document.querySelectorAll(`[data-like-btn="${CSS.escape(postId)}"]`).forEach(btnEl => {
+    if (isLiked) btnEl.classList.add('liked');
+    else btnEl.classList.remove('liked');
+    const flowerEl = btnEl.querySelector('.like-flower-icon');
+    const countEl = btnEl.querySelector('.like-count-num');
+    if (flowerEl && flowerEl.textContent !== flower) flowerEl.textContent = flower;
+    if (countEl && countEl.textContent !== String(count)) countEl.textContent = String(count);
+  });
+}
+window.toggleLike = async function(postId) {
+  requireAuthForAction(async () => {
+    if (!appState.user.uid) return;
+    const p = postsFromFirebase.find(x => x.id === postId);
+    if (!p) return;
+    const hadLiked = (p.likedBy || []).includes(appState.user.uid);
+    const optimisticCount = Math.max(0, (p.likes || 0) + (hadLiked ? -1 : 1));
+    updatePostLikeElementsInDom(postId, optimisticCount, !hadLiked);
+
+    try {
+      const ref = doc(db, "posts", postId);
+      await runTransaction(db, async tx => {
+        const snap = await tx.get(ref);
+        if (!snap.exists()) return;
+        const d = snap.data();
+        const lb = d.likedBy || [];
+        const idx = lb.indexOf(appState.user.uid);
+        let nextLikes = d.likes || 0;
+        if (idx === -1) {
+          lb.push(appState.user.uid);
+          nextLikes++;
+        } else {
+          lb.splice(idx, 1);
+          nextLikes = Math.max(0, nextLikes - 1);
+        }
+        tx.update(ref, { likes: nextLikes, likedBy: lb });
+      });
+    } catch (e) {
+      console.error(e);
+    }
+  });
+};
 
 </script>
 </body>
