@@ -2509,14 +2509,14 @@
       </div>
 
       <div class="glass-panel" style="padding:16px;margin-bottom:14px;">
-        <h4 style="font-size:14px;color:var(--gold-accent);margin-bottom:6px;">Minha Lista Privada (Nº 1 a 1000)</h4>
+        <h4 style="font-size:14px;color:var(--gold-accent);margin-bottom:6px;">Minhas Listas Privadas (masculina e feminina)</h4>
         <p style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;">
-          Segure o nome por 10 segundos sem arrastar para alterar a foto de rosto ou excluir (a posição fica bloqueada por 30 dias após salvar ou excluir).
+          Cada lista tem posições próprias de 1 a 1000. Pode haver um participante masculino e um feminino na mesma posição, mas nunca dois do mesmo grupo. Segure o nome por 10 segundos sem arrastar para alterar a foto ou excluir (a posição fica bloqueada por 30 dias após salvar ou excluir).
         </p>
 
         <div class="form-group" style="margin-bottom:10px;">
-          <label class="form-label">Nome do Bias</label>
-          <input type="text" id="biasNameInput" class="glass-input" placeholder="Ex: seu bias favorito..." autocomplete="off">
+          <label class="form-label">Nome do Oppa ou da Unnie</label>
+          <input type="text" id="biasNameInput" class="glass-input" placeholder="Digite o nome do Oppa ou da Unnie..." autocomplete="off">
           <div class="bias-country-dropdown" id="biasCountryDropdown"></div>
         </div>
 
@@ -2526,11 +2526,12 @@
             <select id="biasRoleInput" class="glass-select">
               <option value="Ator">Ator</option>
               <option value="Atriz">Atriz</option>
-              <option value="K-popper">K-popper</option>
+              <option value="Idol masculino">Idol masculino</option>
+              <option value="Idol feminino">Idol feminino</option>
             </select>
           </div>
           <div>
-            <label class="form-label">Posição na Minha Lista (1 - 1000)</label>
+            <label class="form-label">Posição na Lista (1 - 1000)</label>
             <input type="number" id="biasIdInput" class="glass-input" min="1" max="1000" placeholder="Ex: 6">
           </div>
         </div>
@@ -3470,6 +3471,20 @@
         .trim();
     }
 
+    function normalizeBiasRole(role) {
+      // Cadastros antigos feitos como K-popper eram idols; por padrão,
+      // os registros existentes do projeto pertencem à lista masculina.
+      if (role === 'K-popper') return 'Idol masculino';
+      return role || 'Ator';
+    }
+
+    function getBiasListGender(role) {
+      const normalizedRole = normalizeBiasRole(role);
+      if (normalizedRole === 'Ator' || normalizedRole === 'Idol masculino') return 'masculina';
+      if (normalizedRole === 'Atriz' || normalizedRole === 'Idol feminino') return 'feminina';
+      return 'masculina';
+    }
+
     function getBiasTimestampMs(biasItem) {
       if (!biasItem) return 0;
       if (typeof biasItem.lastUpdatedMs === 'number' && biasItem.lastUpdatedMs > 0) return biasItem.lastUpdatedMs;
@@ -3521,6 +3536,9 @@
             <button type="button" class="btn-gold" onclick="triggerBiasPhotoOnlyChange('${escapeAttr(item.docId)}')">
               🖼️ Alterar foto de rosto (mantém posição #${escapeHtml(item.id)})
             </button>
+            <button type="button" class="btn-pill-gold" style="width:100%;padding:10px;" onclick="openBiasRoleEditor('${escapeAttr(item.docId)}')">
+              ✏️ Alterar função (mantém participante e posição)
+            </button>
             <button type="button" class="btn-pill-gold" style="width:100%;padding:10px;" onclick="deleteBiasFromLongPress('${escapeAttr(item.docId)}')">
               Excluir participante
             </button>
@@ -3528,6 +3546,64 @@
         `,
         buttons: [{ label: 'Fechar', primary: false, onClick: closeSherBlussModal }]
       });
+    };
+
+
+    window.openBiasRoleEditor = function(docId) {
+      const item = findBiasRecordByDocId(docId);
+      if (!item) return;
+      const currentRole = normalizeBiasRole(item.role);
+      showSherBlussModal({
+        title: `Alterar função • ${escapeHtml(item.name)}`,
+        htmlBody: `
+          <p style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;">
+            Escolha a função correta. O nome, a foto e a posição #${escapeHtml(item.id)} serão mantidos. Esta correção não reinicia a trava de 30 dias.
+          </p>
+          <label class="form-label" for="holdBiasRoleSelect">Nova função</label>
+          <select id="holdBiasRoleSelect" class="glass-select" style="width:100%;">
+            <option value="Ator" ${currentRole === 'Ator' ? 'selected' : ''}>Ator</option>
+            <option value="Atriz" ${currentRole === 'Atriz' ? 'selected' : ''}>Atriz</option>
+            <option value="Idol masculino" ${currentRole === 'Idol masculino' ? 'selected' : ''}>Idol masculino</option>
+            <option value="Idol feminino" ${currentRole === 'Idol feminino' ? 'selected' : ''}>Idol feminino</option>
+          </select>
+          <button type="button" class="btn-gold" style="width:100%;margin-top:12px;" onclick="saveBiasRoleFromLongPress('${escapeAttr(item.docId)}')">Salvar função</button>
+        `,
+        buttons: [{ label: 'Cancelar', primary: false, onClick: closeSherBlussModal }]
+      });
+    };
+
+    window.saveBiasRoleFromLongPress = async function(docId) {
+      const item = findBiasRecordByDocId(docId);
+      const select = document.getElementById('holdBiasRoleSelect');
+      if (!item || !select) return;
+      const newRole = select.value;
+      const oldGender = getBiasListGender(item.role);
+      const newGender = getBiasListGender(newRole);
+      const conflict = biasesDatabase.find(b => b.docId !== docId && b.registeredByUid === item.registeredByUid && getBiasListGender(b.role) === newGender && Number(b.id) === Number(item.id));
+      if (conflict) {
+        showSherBlussModal({
+          title: 'Posição já ocupada',
+          htmlBody: `A posição <strong>#${escapeHtml(item.id)}</strong> da lista ${newGender} já pertence a <strong>${escapeHtml(conflict.name)}</strong>. Escolha outra função ou libere essa posição primeiro.`
+        });
+        return;
+      }
+      try {
+        await updateDoc(doc(db, 'biases_db', docId), { role: newRole });
+        item.role = newRole;
+        if (appState.bias && (appState.bias.docId === docId || (normalizeParticipantKey(appState.bias.name) === normalizeParticipantKey(item.name) && getBiasListGender(appState.bias.role) === oldGender && Number(appState.bias.id) === Number(item.id)))) {
+          appState.bias.role = newRole;
+          appState.bias.gender = newGender;
+        }
+        saveLocal();
+        renderAll();
+        closeSherBlussModal();
+        showSherBlussModal({
+          title: 'Função atualizada! 🌸',
+          htmlBody: `<strong>${escapeHtml(item.name)}</strong> agora está como <strong>${escapeHtml(newRole)}</strong> na lista ${newGender}, mantendo a posição <strong>#${escapeHtml(item.id)}</strong>.`
+        });
+      } catch (e) {
+        showSherBlussModal({ title: 'Erro ao Atualizar Função', htmlBody: escapeHtml(e.message) });
+      }
     };
 
     window.triggerBiasPhotoOnlyChange = function(docId) {
@@ -3556,7 +3632,7 @@
         });
         item.frontalUrl = up.url;
 
-        if (appState.bias && normalizeParticipantKey(appState.bias.name) === normalizeParticipantKey(item.name)) {
+        if (appState.bias && (appState.bias.docId === item.docId || (!appState.bias.docId && normalizeParticipantKey(appState.bias.name) === normalizeParticipantKey(item.name) && getBiasListGender(appState.bias.role) === getBiasListGender(item.role)))) {
           appState.bias.frontalUrl = up.url;
           saveLocal();
         }
@@ -3603,7 +3679,7 @@
         await deleteDoc(doc(db, "biases_db", docId));
         biasesDatabase = biasesDatabase.filter(x => x.docId !== docId);
 
-        if (appState.bias && normalizeParticipantKey(appState.bias.name) === key) {
+        if (appState.bias && (appState.bias.docId === docId || (!appState.bias.docId && normalizeParticipantKey(appState.bias.name) === key && getBiasListGender(appState.bias.role) === getBiasListGender(item.role)))) {
           appState.bias = { name: '', role: 'Ator', id: null, frontalUrl: '', lastUpdated: 0 };
           document.getElementById('challengeSelectedBiasInput').value = '';
         }
@@ -5924,7 +6000,7 @@
       }
     };
 
-    window.handleBiasItemPressEnd = function(docId, name, role, id, frontalUrl, lastUpdatedMs, isChallengeDropdown = false) {
+    window.handleBiasItemPressEnd = function(docId, name, role, id, frontalUrl, lastUpdatedMs, isChallengeDropdown = false, selectedDocId = null) {
       clearTimeout(longPressTimer);
       longPressTimer = null;
 
@@ -5940,9 +6016,9 @@
       }
 
       if (isChallengeDropdown) {
-        window.pickBiasForChallengePost(name, role, id, frontalUrl, lastUpdatedMs);
+        window.pickBiasForChallengePost(name, role, id, frontalUrl, lastUpdatedMs, selectedDocId || docId);
       } else {
-        window.selectBiasFromDatabase(name, role, id, frontalUrl, lastUpdatedMs);
+        window.selectBiasFromDatabase(name, role, id, frontalUrl, lastUpdatedMs, selectedDocId || docId);
       }
     };
 
@@ -5969,13 +6045,13 @@
             class="bias-dropdown-item"
             onpointerdown="handleBiasItemPressStart(event,'${escapeAttr(b.docId)}','${escapeAttr(b.name)}','${escapeAttr(b.role)}',${b.id},'${escapeAttr(b.frontalUrl || './logo.png')}',${getBiasTimestampMs(b)})"
             onpointermove="handleBiasItemPressMove(event)"
-            onpointerup="handleBiasItemPressEnd('${escapeAttr(b.docId)}','${escapeAttr(b.name)}','${escapeAttr(b.role)}',${b.id},'${escapeAttr(b.frontalUrl || './logo.png')}',${getBiasTimestampMs(b)},false)"
+            onpointerup="handleBiasItemPressEnd('${escapeAttr(b.docId)}','${escapeAttr(b.name)}','${escapeAttr(b.role)}',${b.id},'${escapeAttr(b.frontalUrl || './logo.png')}',${getBiasTimestampMs(b)},false,'${escapeAttr(b.docId)}')"
             onpointercancel="clearTimeout(longPressTimer);longPressTimer=null;pressMovedDuringScroll=true;"
           >
             <img src="${escapeAttr(b.frontalUrl || './logo.png')}" class="bias-dropdown-thumb" onerror="this.src='./logo.png'">
             <div>
               <strong style="color:var(--gold-accent);display:block;">${escapeHtml(b.name)}</strong>
-              <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(b.role)} • Minha lista #${b.id}</span>
+              <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(normalizeBiasRole(b.role))} • Lista ${getBiasListGender(b.role) === 'masculina' ? 'masculina' : getBiasListGender(b.role) === 'feminina' ? 'feminina' : 'anterior'} • posição #${b.id}</span>
             </div>
           </div>
         `)
@@ -6092,14 +6168,14 @@
       renderChallengeEditor();
     };
 
-    window.selectBiasFromDatabase = function(name, role, id, frontalUrl, lastUpdatedMs = 0) {
+    window.selectBiasFromDatabase = function(name, role, id, frontalUrl, lastUpdatedMs = 0, docId = null) {
       document.getElementById('biasNameInput').value = name;
       document.getElementById('biasRoleInput').value = role;
       document.getElementById('biasIdInput').value = id;
       document.getElementById('challengeSelectedBiasInput').value = `${name} (#${id})`;
       tempBiasPhotoPreviewUrl = frontalUrl;
       document.getElementById('biasSquarePreview').innerHTML = `<img src="${escapeAttr(frontalUrl)}" alt="Foto de rosto" onerror="this.src='./logo.png'">`;
-      appState.bias = { name, role, id, frontalUrl, lastUpdated: lastUpdatedMs || Date.now() };
+      appState.bias = { name, role: normalizeBiasRole(role), id, frontalUrl, docId, gender: getBiasListGender(role), lastUpdated: lastUpdatedMs || Date.now() };
       saveLocal();
       document.getElementById('biasCountryDropdown').classList.remove('open');
     };
@@ -6114,15 +6190,18 @@
         appState.bias = { name: '', role: 'Ator', id: null, frontalUrl: '', lastUpdated: 0 };
         saveLocal();
       } else if (parsedNum) {
-        const matchedByPos = myList.find(b => Number(b.id) === parsedNum);
-        if (matchedByPos) {
+        const matchedByPos = myList.filter(b => Number(b.id) === parsedNum);
+        if (matchedByPos.length === 1) {
+          const item = matchedByPos[0];
           appState.bias = {
-            name: matchedByPos.name,
-            role: matchedByPos.role,
-            id: matchedByPos.id,
-            frontalUrl: matchedByPos.frontalUrl || './logo.png',
-            lastUpdated: getBiasTimestampMs(matchedByPos) || Date.now()
+            name: item.name, role: item.role, id: item.id,
+            frontalUrl: item.frontalUrl || './logo.png', docId: item.docId,
+            gender: getBiasListGender(item.role),
+            lastUpdated: getBiasTimestampMs(item) || Date.now()
           };
+          saveLocal();
+        } else if (matchedByPos.length > 1) {
+          appState.bias = { name: '', role: 'Ator', id: null, frontalUrl: '', docId: null, lastUpdated: 0 };
           saveLocal();
         }
       }
@@ -6132,7 +6211,7 @@
         const nameMatch = b.name.toLowerCase().includes(q);
         const numMatch = parsedNum ? Number(b.id) === parsedNum : String(b.id).includes(q);
         return nameMatch || numMatch;
-      });
+      }).sort((a, b) => getBiasListGender(a.role).localeCompare(getBiasListGender(b.role)) || Number(a.id) - Number(b.id));
 
       if (!matches.length) {
         dropdown.classList.remove('open');
@@ -6145,13 +6224,13 @@
             class="bias-dropdown-item"
             onpointerdown="handleBiasItemPressStart(event,'${escapeAttr(b.docId)}','${escapeAttr(b.name)}','${escapeAttr(b.role)}',${b.id},'${escapeAttr(b.frontalUrl || './logo.png')}',${getBiasTimestampMs(b)})"
             onpointermove="handleBiasItemPressMove(event)"
-            onpointerup="handleBiasItemPressEnd('${escapeAttr(b.docId)}','${escapeAttr(b.name)}','${escapeAttr(b.role)}',${b.id},'${escapeAttr(b.frontalUrl || './logo.png')}',${getBiasTimestampMs(b)},true)"
+            onpointerup="handleBiasItemPressEnd('${escapeAttr(b.docId)}','${escapeAttr(b.name)}','${escapeAttr(b.role)}',${b.id},'${escapeAttr(b.frontalUrl || './logo.png')}',${getBiasTimestampMs(b)},true,'${escapeAttr(b.docId)}')"
             onpointercancel="clearTimeout(longPressTimer);longPressTimer=null;pressMovedDuringScroll=true;"
           >
             <img src="${escapeAttr(b.frontalUrl || './logo.png')}" class="bias-dropdown-thumb" onerror="this.src='./logo.png'">
             <div>
               <strong style="color:var(--gold-accent);display:block;">${escapeHtml(b.name)}</strong>
-              <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(b.role)} • Minha lista #${b.id}</span>
+              <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(normalizeBiasRole(b.role))} • Lista ${getBiasListGender(b.role) === 'masculina' ? 'masculina' : getBiasListGender(b.role) === 'feminina' ? 'feminina' : 'anterior'} • posição #${b.id}</span>
             </div>
           </div>
         `)
@@ -6159,9 +6238,9 @@
       dropdown.classList.add('open');
     };
 
-    window.pickBiasForChallengePost = function(name, role, id, frontalUrl, lastUpdatedMs = 0) {
+    window.pickBiasForChallengePost = function(name, role, id, frontalUrl, lastUpdatedMs = 0, docId = null) {
       document.getElementById('challengeSelectedBiasInput').value = `${name} (#${id})`;
-      appState.bias = { name, role, id, frontalUrl, lastUpdated: lastUpdatedMs || Date.now() };
+      appState.bias = { name, role: normalizeBiasRole(role), id, frontalUrl, docId, gender: getBiasListGender(role), lastUpdated: lastUpdatedMs || Date.now() };
       saveLocal();
       document.getElementById('challengeBiasDropdown').classList.remove('open');
     };
@@ -6198,19 +6277,28 @@
         }
 
         const normalizedTargetName = normalizeParticipantKey(name);
+        const targetGender = getBiasListGender(role);
         const myExistingList = biasesDatabase.filter(b => b.registeredByUid === appState.user.uid);
-        const existingByName = myExistingList.find(b => normalizeParticipantKey(b.name) === normalizedTargetName);
-        const existingByPos = myExistingList.find(b => Number(b.id) === idNum);
+        const sameGenderList = myExistingList.filter(b => getBiasListGender(b.role) === targetGender);
+        const existingByName = sameGenderList.find(b => normalizeParticipantKey(b.name) === normalizedTargetName);
+        const existingByPos = sameGenderList.find(b => Number(b.id) === idNum);
 
         if (existingByName && (!existingByPos || existingByPos.docId !== existingByName.docId)) {
           showSherBlussModal({
             title: 'Participante já existe na sua lista',
-            htmlBody: `<strong>${escapeHtml(existingByName.name)}</strong> já está salvo na sua lista na posição <strong>#${escapeHtml(existingByName.id)}</strong>. Não é possível salvar o mesmo participante em posições diferentes.`
+            htmlBody: `<strong>${escapeHtml(existingByName.name)}</strong> já está salvo na lista ${targetGender} na posição <strong>#${escapeHtml(existingByName.id)}</strong>. Não é possível salvar o mesmo participante em posições diferentes dentro da mesma lista.`
           });
           return;
         }
 
         const targetRecord = existingByPos || existingByName;
+        if (existingByPos && (!existingByName || existingByPos.docId !== existingByName.docId)) {
+          showSherBlussModal({
+            title: 'Posição já ocupada',
+            htmlBody: `A posição <strong>#${idNum}</strong> da lista <strong>${targetGender}</strong> já está ocupada por <strong>${escapeHtml(existingByPos.name)}</strong> (${escapeHtml(existingByPos.role)}). Só é permitido um participante ${targetGender === 'masculina' ? 'masculino' : 'feminino'} por posição. A outra lista pode usar o mesmo número.`
+          });
+          return;
+        }
         if (targetRecord) {
           const lock = getRemainingThirtyDayLock(targetRecord);
           if (lock) {
@@ -6226,7 +6314,7 @@
         const frontalUrl = tempBiasPhotoPreviewUrl || targetRecord?.frontalUrl || './logo.png';
 
         try {
-          const slugId = targetRecord?.docId || `bias_${appState.user.uid}_${idNum}_${normalizedTargetName.replace(/[^a-z0-9]/g, '') || 'item'}`;
+          const slugId = targetRecord?.docId || `bias_${appState.user.uid}_${targetGender}_${idNum}_${normalizedTargetName.replace(/[^a-z0-9]/g, '') || 'item'}`;
           await setDoc(doc(db, "biases_db", slugId), {
             name,
             role,
@@ -6237,14 +6325,14 @@
             updatedAt: serverTimestamp()
           }, { merge: true });
 
-          appState.bias = { name, role, id: idNum, frontalUrl, lastUpdated: nowMs };
+          appState.bias = { name, role, id: idNum, frontalUrl, docId: slugId, gender: targetGender, lastUpdated: nowMs };
           document.getElementById('challengeSelectedBiasInput').value = `${name} (#${idNum})`;
           saveLocal();
           renderAll();
 
           showSherBlussModal({
             title: 'Salvo na Sua Lista! 🌸',
-            htmlBody: `<strong>${escapeHtml(name)}</strong> (#${idNum}) foi salvo na sua lista privada. Próxima alteração em 30 dias.`
+            htmlBody: `<strong>${escapeHtml(name)}</strong> foi salvo na posição <strong>#${idNum}</strong> da lista <strong>${targetGender}</strong>. Próxima alteração em 30 dias.`
           });
         } catch (e) {
           showSherBlussModal({
