@@ -391,15 +391,15 @@
     }
 
     .podium-circle-1 {
-      border: 2.5px solid var(--gold-accent);
+      border: 3px solid #D4AF37; /* ouro fixo */
     }
 
     .podium-circle-2 {
-      border: 2.5px solid #cbd5e1;
+      border: 3px solid #C0C0C0; /* prata fixa */
     }
 
     .podium-circle-3 {
-      border: 2.5px solid #d97706;
+      border: 3px solid #CD7F32; /* bronze fixo */
     }
 
     .podium-circle-clean img {
@@ -933,6 +933,7 @@
 
     /* Área de toque invisível sobre a imagem: play/pause sem esconder os controles nativos. */
     .sb-transparent-center-play {
+      display: none !important;
       position: absolute;
       inset: 0 0 48px 0;
       width: 100%;
@@ -2270,7 +2271,7 @@
     <nav class="main-carousel-wrapper" id="carouselWrapper">
       <div class="carousel-item-clean podium-item-box" onclick="openPodiumFullscreen(1)">
         <div class="podium-circle-clean podium-circle-1">
-          <img id="podiumImg1" src="./logo.png" alt="">
+          <img id="podiumImg1" src="./primeiro%20lugar.png" alt="" onerror="this.src='./logo.png'">
         </div>
         <span class="podium-label-clean notranslate" id="podiumLabel1">1º Pódio</span>
         <span class="podium-bias-sub notranslate" id="podiumBias1">Aguardando</span>
@@ -2278,7 +2279,7 @@
 
       <div class="carousel-item-clean podium-item-box" onclick="openPodiumFullscreen(2)">
         <div class="podium-circle-clean podium-circle-2">
-          <img id="podiumImg2" src="./fandom.png" alt="" onerror="this.src='./logo.png'">
+          <img id="podiumImg2" src="./segundo%20lugar.png" alt="" onerror="this.src='./logo.png'">
         </div>
         <span class="podium-label-clean notranslate" id="podiumLabel2">2º Pódio</span>
         <span class="podium-bias-sub notranslate" id="podiumBias2">Aguardando</span>
@@ -2286,7 +2287,7 @@
 
       <div class="carousel-item-clean podium-item-box" onclick="openPodiumFullscreen(3)">
         <div class="podium-circle-clean podium-circle-3">
-          <img id="podiumImg3" src="./amigos.png" alt="" onerror="this.src='./logo.png'">
+          <img id="podiumImg3" src="./terceiro%20lugar.png" alt="" onerror="this.src='./logo.png'">
         </div>
         <span class="podium-label-clean notranslate" id="podiumLabel3">3º Pódio</span>
         <span class="podium-bias-sub notranslate" id="podiumBias3">Aguardando</span>
@@ -2615,6 +2616,14 @@
       <div class="feed-list" id="friendsListContainer"></div>
     </section>
 
+    <section class="view-section" id="view-moderadoras">
+      <div class="glass-panel section-header-bar">
+        <span class="section-title">🌸 Moderadoras de desafios</span>
+        <button class="btn-pill-gold" onclick="switchView('meu-perfil')">Voltar ao perfil</button>
+      </div>
+      <div id="challengeModeratorDedicatedContent" style="width:100%;max-width:100%;"></div>
+    </section>
+
     <section class="view-section" id="view-jogos">
       <div class="glass-panel section-header-bar">
         <span class="section-title">Jogos</span>
@@ -2873,6 +2882,17 @@
     // Reprodução automática estilo feed: só o vídeo mais visível toca, inicialmente sem áudio.
     // O toque na imagem permite pausar ou iniciar manualmente; os controles nativos continuam acessíveis.
     let sbFeedVideoObserver = null;
+    let sbFeedAudioUnlocked = false;
+    document.addEventListener('pointerdown', () => {
+      sbFeedAudioUnlocked = true;
+      const current = document.querySelector('.sb-video-stage.is-feed-media video:not([data-sb-no-audio])');
+      if (current && !current.paused) current.muted = false;
+    }, { once: true, passive: true });
+    document.addEventListener('touchstart', () => {
+      sbFeedAudioUnlocked = true;
+      const current = document.querySelector('.sb-video-stage.is-feed-media video:not([data-sb-no-audio])');
+      if (current && !current.paused) current.muted = false;
+    }, { once: true, passive: true });
     function registerSherBlussFeedVideos(root = document) {
       if (!sbFeedVideoObserver || !root?.querySelectorAll) return;
       root.querySelectorAll('.sb-video-stage.is-feed-media video').forEach(vid => {
@@ -2892,7 +2912,7 @@
           if (!vid || !vid.isConnected) return;
           if (entry.isIntersecting && entry.intersectionRatio >= 0.65) {
             pauseAllVideos(vid);
-            vid.muted = true;
+            vid.muted = !sbFeedAudioUnlocked;
             const playPromise = vid.play();
             if (playPromise && typeof playPromise.catch === 'function') playPromise.catch(() => {});
           } else if (entry.intersectionRatio < 0.35 && !vid.paused) {
@@ -3639,33 +3659,44 @@
     }
 
     function getWeeklyCycleWindowMs() {
+      // Semana do desafio: domingo 00:00 até sábado 23:59:59.999,
+      // usando o fuso local do dispositivo (Brasília nos testes da plataforma).
       const now = new Date();
-      const day = now.getDay();
-      const daysUntilSunday = day === 0 ? 0 : 7 - day;
-      const endOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysUntilSunday, 23, 59, 59, 999);
-      const startOfWeek = new Date(endOfWeek.getTime() - (7 * 24 * 60 * 60 * 1000) + 1);
+      const startOfWeek = new Date(
+        now.getFullYear(), now.getMonth(), now.getDate() - now.getDay(),
+        0, 0, 0, 0
+      );
+      const endOfWeek = new Date(startOfWeek.getTime() + (7 * 24 * 60 * 60 * 1000) - 1);
       return { startMs: startOfWeek.getTime(), endMs: endOfWeek.getTime() };
+    }
+
+    function getPostCreatedAtMs(post) {
+      const value = post?.createdAt;
+      if (value && typeof value.toMillis === 'function') return value.toMillis();
+      if (value instanceof Date) return value.getTime();
+      if (typeof value === 'number' && Number.isFinite(value)) return value;
+      return null;
     }
 
     function getWeeklyTopThreePhotos() {
       const { startMs, endMs } = getWeeklyCycleWindowMs();
-      const candidates = postsFromFirebase.filter(p => {
+      // O pódio aceita exclusivamente fotos publicadas no desafio nesta semana.
+      // Sem fotos elegíveis, os lugares ficam vazios: nunca recorremos ao feed geral.
+      const sourceList = postsFromFirebase.filter(p => {
+        if (!(p.isChallengePost === true || p.isChallenge === true)) return false;
         if (!p.media || p.mediaType === 'video') return false;
         if (isUserBlocked(p.authorHandle, p.authorUid)) return false;
-        const tsMs = p.createdAt?.toMillis ? p.createdAt.toMillis() : Date.now();
+        const tsMs = getPostCreatedAtMs(p);
+        if (tsMs === null) return false;
         return tsMs >= startMs && tsMs <= endMs;
       });
 
-      const sourceList = candidates.length > 0
-        ? candidates
-        : postsFromFirebase.filter(p => p.media && p.mediaType !== 'video' && !isUserBlocked(p.authorHandle, p.authorUid));
-
       return [...sourceList].sort((a, b) => {
-        const diffLikes = (b.likes || 0) - (a.likes || 0);
+        // O pódio usa somente os votos registrados enquanto a foto estava
+        // na aba Desafios. Curtidas normais do feed nunca entram nesta conta.
+        const diffLikes = (Number(b.challengeLikes) || 0) - (Number(a.challengeLikes) || 0);
         if (diffLikes !== 0) return diffLikes;
-        const ta = a.createdAt?.toMillis?.() || 0;
-        const tb = b.createdAt?.toMillis?.() || 0;
-        return tb - ta;
+        return (getPostCreatedAtMs(b) || 0) - (getPostCreatedAtMs(a) || 0);
       }).slice(0, 3);
     }
 
@@ -3783,7 +3814,7 @@
       const posterSrc = getVideoPosterUrl(rawUrl);
       const posterAttr = posterSrc ? ` poster="${escapeAttr(posterSrc)}"` : '';
       const stageClass = isFeedMedia ? 'sb-video-stage is-feed-media' : 'sb-video-stage';
-      return `<div class="${stageClass}"><video src="${escapeAttr(playSrc)}"${posterAttr} ${extraAttrs} controls preload="metadata" playsinline webkit-playsinline></video><button type="button" class="sb-transparent-center-play" aria-label="Tocar ou pausar vídeo" title="Toque para tocar ou pausar" onclick="triggerTransparentCenterPlay(this, event)"></button></div>`;
+      return `<div class="${stageClass}"><video src="${escapeAttr(playSrc)}"${posterAttr} ${extraAttrs} controls preload="metadata" playsinline webkit-playsinline></video></div>`;
     }
 
     let appState = JSON.parse(localStorage.getItem(LOCAL_KEY)) || {
@@ -3973,12 +4004,15 @@
         const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
 
         postsFromFirebase = [...map.values()].map(p => {
-          if (p.isChallenge && p.createdAt && p.createdAt.toMillis) {
-            if (nowMs - p.createdAt.toMillis() > TWENTY_FOUR_HOURS) {
-              return { ...p, isChallenge: false, fandom: 'Geral', isPrivateFandom: false };
+          // Mantém a origem da publicação para o pódio, mesmo quando o selo
+          // de desafio ativo expira após 24 horas no feed.
+          const normalizedPost = { ...p, isChallengePost: p.isChallengePost === true || p.isChallenge === true };
+          if (normalizedPost.isChallenge && normalizedPost.createdAt && normalizedPost.createdAt.toMillis) {
+            if (nowMs - normalizedPost.createdAt.toMillis() > TWENTY_FOUR_HOURS) {
+              return { ...normalizedPost, isChallenge: false, fandom: 'Geral', isPrivateFandom: false };
             }
           }
-          return p;
+          return normalizedPost;
         }).sort((a, b) => {
           const ta = a.createdAt?.toMillis?.() || 0;
           const tb = b.createdAt?.toMillis?.() || 0;
@@ -4097,8 +4131,8 @@
             if (data.blockedHandles) appState.user.blockedHandles = data.blockedHandles;
             if (data.blockedBiasKeys) appState.user.blockedBiasKeys = data.blockedBiasKeys;
             if (data.blockedUids) appState.user.blockedUids = data.blockedUids;
-            if (data.accentColor) appState.user.accentColor = data.accentColor;
-            if (data.customBgUrl) appState.user.customBgUrl = data.customBgUrl;
+            if (data.accentColor !== undefined && data.accentColor !== null) appState.user.accentColor = data.accentColor;
+            if (data.customBgUrl !== undefined && data.customBgUrl !== null) appState.user.customBgUrl = data.customBgUrl;
             saveLocal();
             applyUserTheme();
           }
@@ -4127,6 +4161,17 @@
       });
     }
 
+    function getSherBlussFlower(likes) {
+      const count = Math.max(0, Number(likes) || 0);
+      if (count >= 96) return '💐';
+      if (count >= 48) return '🪷';
+      if (count >= 24) return '🌹';
+      if (count >= 12) return '🌺';
+      if (count >= 6) return '🌼';
+      if (count >= 3) return '🌸';
+      return '🌷';
+    }
+
     function renderWeeklyPodiumCarousel() {
       const topThree = getWeeklyTopThreePhotos();
 
@@ -4140,8 +4185,11 @@
         if (winner) {
           if (winner.media) img.src = winner.media;
           label.textContent = maskHandle(winner.authorHandle, winner.author);
-          biasEl.textContent = `${winner.likes || 0} 🌸 • ${winner.biasName || 'Foto'}`;
+          const challengeScore = Number(winner.challengeLikes) || 0;
+          biasEl.textContent = `${challengeScore} ${getSherBlussFlower(challengeScore)} • ${winner.biasName || 'Foto'}`;
         } else {
+          const defaultPodiumImages = ['./primeiro%20lugar.png', './segundo%20lugar.png', './terceiro%20lugar.png'];
+          img.src = defaultPodiumImages[i];
           label.textContent = `${rank}º Pódio`;
           biasEl.textContent = 'Aguardando';
         }
@@ -4267,8 +4315,8 @@
           if (data.friends) appState.user.friends = data.friends;
           if (data.pendingFriendRequests) appState.user.pendingFriendRequests = data.pendingFriendRequests;
           if (data.sentFriendRequests) appState.user.sentFriendRequests = data.sentFriendRequests;
-          if (data.accentColor) appState.user.accentColor = data.accentColor;
-          if (data.customBgUrl) appState.user.customBgUrl = data.customBgUrl;
+          if (data.accentColor !== undefined && data.accentColor !== null) appState.user.accentColor = data.accentColor;
+          if (data.customBgUrl !== undefined && data.customBgUrl !== null) appState.user.customBgUrl = data.customBgUrl;
         }
 
         saveLocal();
@@ -4493,11 +4541,28 @@
 
       const reader = new FileReader();
       reader.onload = async function(e) {
-        appState.user.customBgUrl = e.target.result;
-        document.documentElement.style.setProperty('--custom-bg-url', `url('${e.target.result}')`);
-        document.getElementById('profileBgLabel').textContent = '✅ Fundo Personalizado Ativo';
-        saveLocal();
-        await saveUserDataToFirestore();
+        const sourceImage = new Image();
+        sourceImage.onload = async function() {
+          // Reduz apenas a imagem de plano de fundo para caber com folga no
+          // documento de perfil do Firestore; não altera uploads de posts/vídeos.
+          const maxSide = 1200;
+          const scale = Math.min(1, maxSide / Math.max(sourceImage.width, sourceImage.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(sourceImage.width * scale));
+          canvas.height = Math.max(1, Math.round(sourceImage.height * scale));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(sourceImage, 0, 0, canvas.width, canvas.height);
+          const compactBackground = canvas.toDataURL('image/jpeg', 0.76);
+          appState.user.customBgUrl = compactBackground;
+          document.documentElement.style.setProperty('--custom-bg-url', `url('${compactBackground}')`);
+          document.getElementById('profileBgLabel').textContent = '✅ Fundo Personalizado Ativo';
+          saveLocal();
+          await saveUserDataToFirestore();
+        };
+        sourceImage.onerror = function() {
+          showSherBlussModal({ title: 'Imagem inválida', htmlBody: 'Não foi possível carregar essa imagem de plano de fundo.' });
+        };
+        sourceImage.src = e.target.result;
       };
       reader.readAsDataURL(file);
     };
@@ -4885,19 +4950,37 @@
         const handle = escapeHtml(r.handle || '');
         const uid = escapeHtml(r.uid || r.id);
         const state = r.status || 'pending';
-        return `<div class="glass-panel challenge-request-item" data-request-id="${escapeAttr(r.id)}" style="padding:12px;margin-bottom:9px;touch-action:pan-y;" oncontextmenu="event.preventDefault();toggleChallengeRequestSelection('${escapeAttr(r.id)}')" ontouchstart="startChallengeRequestLongPress('${escapeAttr(r.id)}')" ontouchend="cancelChallengeRequestLongPress()" ontouchmove="cancelChallengeRequestLongPress()" onmousedown="startChallengeRequestLongPress('${escapeAttr(r.id)}')" onmouseup="cancelChallengeRequestLongPress()" onmouseleave="cancelChallengeRequestLongPress()">
-          <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><strong>${name}</strong><span style="font-size:10px;color:var(--gold-accent);font-weight:700;">${statusLabel[state] || 'Registrada'}</span></div>
-          <div style="font-size:11px;color:var(--text-muted);margin:4px 0 8px;">${handle}</div>
-          <div style="font-size:10px;word-break:break-all;margin-bottom:8px;"><strong>UID:</strong> ${uid} <button class="btn-pill-gold" style="padding:4px 8px;margin-left:5px;" onclick="event.stopPropagation();copyChallengeModeratorUid('${escapeAttr(uid)}')">Copiar UID</button></div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="btn-pill-gold" style="padding:6px 9px;" onclick="event.stopPropagation();openChallengeApplicantProfile('${escapeAttr(uid)}','${escapeAttr(name)}','${escapeAttr(handle)}')">Ver perfil</button>
-            ${state === 'pending' ? `<button class="btn-gold" style="padding:6px 9px;" onclick="event.stopPropagation();setChallengeRequestStatus('${escapeAttr(r.id)}','approved')">Aprovada</button><button class="btn-pill-gold" style="padding:6px 9px;" onclick="event.stopPropagation();setChallengeRequestStatus('${escapeAttr(r.id)}','rejected')">Reprovada</button>` : ''}
-            <button class="btn-pill-gold" style="padding:6px 9px;" onclick="event.stopPropagation();deleteChallengeModeratorRequest('${escapeAttr(r.id)}')">⋮ Excluir</button>
-          </div><div class="challenge-request-select-mark" style="display:none;font-size:10px;color:var(--gold-accent);margin-top:7px;">Selecionada para exclusão</div>
+        return `<div class="glass-panel challenge-request-item" data-request-id="${escapeAttr(r.id)}" style="padding:16px;margin-bottom:12px;touch-action:pan-y;" oncontextmenu="event.preventDefault();toggleChallengeRequestSelection('${escapeAttr(r.id)}')" ontouchstart="startChallengeRequestLongPress('${escapeAttr(r.id)}')" ontouchend="cancelChallengeRequestLongPress()" ontouchmove="cancelChallengeRequestLongPress()" onmousedown="startChallengeRequestLongPress('${escapeAttr(r.id)}')" onmouseup="cancelChallengeRequestLongPress()" onmouseleave="cancelChallengeRequestLongPress()">
+          <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;"><strong>${name}</strong><span style="font-size:11px;color:var(--gold-accent);font-weight:700;">${statusLabel[state] || 'Registrada'}</span></div>
+          <div style="font-size:12px;color:var(--text-muted);margin:5px 0 10px;">${handle}</div>
+          <div style="font-size:11px;word-break:break-all;margin-bottom:10px;"><strong>UID:</strong> ${uid} <button class="btn-pill-gold" style="padding:5px 9px;margin-left:5px;" onclick="event.stopPropagation();copyChallengeModeratorUid('${escapeAttr(uid)}')">Copiar UID</button></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn-pill-gold" style="padding:8px 12px;" onclick="event.stopPropagation();openChallengeApplicantProfile('${escapeAttr(uid)}','${escapeAttr(name)}','${escapeAttr(handle)}')">Ver perfil</button>
+            ${state === 'pending' ? `<button class="btn-gold" style="padding:8px 12px;" onclick="event.stopPropagation();setChallengeRequestStatus('${escapeAttr(r.id)}','approved')">Aprovada</button><button class="btn-pill-gold" style="padding:8px 12px;" onclick="event.stopPropagation();setChallengeRequestStatus('${escapeAttr(r.id)}','rejected')">Reprovada</button>` : ''}
+            <button class="btn-pill-gold" style="padding:8px 12px;" onclick="event.stopPropagation();deleteChallengeModeratorRequest('${escapeAttr(r.id)}')">⋮ Excluir</button>
+          </div><div class="challenge-request-select-mark" style="display:none;font-size:11px;color:var(--gold-accent);margin-top:9px;">Selecionada para exclusão</div>
         </div>`;
       }).join('') : '<div class="glass-panel empty-state-box">Nenhuma solicitação recebida.</div>';
-      const editors = challengeModeratorEditorsCache.map(e => `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--gold-border);"><span style="font-size:10px;word-break:break-all;">${escapeHtml(e.id)}</span><button class="btn-pill-gold" style="padding:5px 8px;" onclick="removeChallengeEditor('${escapeAttr(e.id)}')">Remover acesso</button></div>`).join('') || '<p style="font-size:11px;color:var(--text-muted);">Nenhuma moderadora cadastrada.</p>';
-      showSherBlussModal({ title: '🌸 Moderadoras de desafios', htmlBody: `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;"><button class="btn-pill-gold" onclick="selectAllChallengeRequests()">Selecionar todas</button><button class="btn-pill-gold" onclick="deleteSelectedChallengeRequests()">Excluir selecionadas</button></div><h4 style="color:var(--gold-accent);margin:8px 0;">Solicitações</h4><div style="max-height:42vh;overflow:auto;">${list}</div><h4 style="color:var(--gold-accent);margin:14px 0 6px;">Moderadoras cadastradas</h4><div>${editors}</div>`, buttons: [{label:'Fechar',primary:false,onClick:closeSherBlussModal}] });
+      const editors = challengeModeratorEditorsCache.map(e => `<div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--gold-border);"><span style="font-size:11px;word-break:break-all;">${escapeHtml(e.id)}</span><button class="btn-pill-gold" style="padding:7px 10px;" onclick="removeChallengeEditor('${escapeAttr(e.id)}')">Remover acesso</button></div>`).join('') || '<p style="font-size:12px;color:var(--text-muted);">Nenhuma moderadora cadastrada.</p>';
+      const target = document.getElementById('challengeModeratorDedicatedContent');
+      if (!target) return;
+      target.innerHTML = `
+        <div class="glass-panel" style="padding:16px;margin-bottom:14px;">
+          <p style="font-size:12px;color:var(--text-muted);line-height:1.5;margin:0;">Gerencie as solicitações e os acessos nesta tela. Abrir perfis, copiar UID ou consultar a lista não apaga solicitações.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+            <button class="btn-pill-gold" onclick="selectAllChallengeRequests()">Selecionar todas</button>
+            <button class="btn-pill-gold" onclick="deleteSelectedChallengeRequests()">Excluir selecionadas</button>
+          </div>
+        </div>
+        <div class="glass-panel" style="padding:16px;margin-bottom:14px;">
+          <h4 style="color:var(--gold-accent);margin:0 0 12px;font-size:15px;">Solicitações (${requests.length})</h4>
+          ${list}
+        </div>
+        <div class="glass-panel" style="padding:16px;">
+          <h4 style="color:var(--gold-accent);margin:0 0 8px;font-size:15px;">Moderadoras cadastradas (${challengeModeratorEditorsCache.length})</h4>
+          ${editors}
+        </div>`;
+      window.switchView('moderadoras');
     };
 
     window.copyChallengeModeratorUid = function(uid) { if (uid && navigator.clipboard) navigator.clipboard.writeText(uid).then(() => showSherBlussModal({title:'UID copiado',htmlBody:'O UID foi copiado.'})).catch(() => showSherBlussModal({title:'UID',htmlBody:escapeHtml(uid)})); };
@@ -6205,6 +6288,8 @@
           mediaType: mediaType || '',
           likes: 0,
           likedBy: [],
+          challengeLikes: 0,
+          challengeLikedBy: [],
           fandom: targetFandom,
           fandomId: targetFandom,
           fandomDocId: fandomObj?.id || '',
@@ -6379,7 +6464,7 @@
       if (winner && winner.media) {
         const masked = maskHandle(winner.authorHandle, winner.author);
         const bias = winner.biasName ? ` • ${winner.biasName}` : '';
-        openLightbox(winner.media, winner.mediaType || 'image', `${rank}º Lugar da Semana • ${masked}${bias} (${winner.likes || 0} 🌸)`);
+        openLightbox(winner.media, winner.mediaType || 'image', `${rank}º Lugar da Semana • ${masked}${bias} (${Number(winner.challengeLikes) || 0} 🌸)`);
       } else {
         showSherBlussModal({
           title: `${rank}º Pódio Semanal`,
@@ -6513,8 +6598,12 @@
           appState.dailyVotes = { date: today, used: 0 };
         }
 
-        const already = (post.likedBy || []).includes(appState.user.uid);
-        if (post.isChallenge && !already && appState.dailyVotes.used >= 3) {
+        // Enquanto a publicação está ativa na aba Desafios, usa uma lista e
+        // uma contagem exclusivas. Após 24h, passa a usar curtidas normais.
+        const challengeMode = post.isChallenge === true;
+        const activeLikedBy = challengeMode ? (post.challengeLikedBy || []) : (post.likedBy || []);
+        const already = activeLikedBy.includes(appState.user.uid);
+        if (challengeMode && !already && appState.dailyVotes.used >= 3) {
           showSherBlussModal({
             title: 'Limite Atingido',
             htmlBody: 'Você já usou seus 3 votos de hoje.'
@@ -6523,55 +6612,85 @@
         }
 
         const prevLikedBy = [...(post.likedBy || [])];
-        const prevLikes = post.likes || 0;
+        const prevLikes = Number(post.likes) || 0;
+        const prevChallengeLikedBy = [...(post.challengeLikedBy || [])];
+        const prevChallengeLikes = Number(post.challengeLikes) || 0;
         const prevDailyVotes = { ...appState.dailyVotes };
-
+        const prevChallengeMode = challengeMode;
+        const visibleLikesBefore = challengeMode ? prevChallengeLikes : prevLikes;
         const btnEl = document.querySelector(`#post_card_${postId} .like-umbrella-btn`);
         const spanCount = btnEl ? btnEl.querySelector('span:last-child') : null;
+        const spanFlower = btnEl ? btnEl.querySelector('span:first-child') : null;
 
-        if (already) {
-          if (btnEl) btnEl.classList.remove('liked');
-          if (spanCount) spanCount.textContent = Math.max(0, prevLikes - 1);
-          post.likedBy = prevLikedBy.filter(u => u !== appState.user.uid);
-          post.likes = Math.max(0, prevLikes - 1);
+        const optimisticLikedBy = already
+          ? activeLikedBy.filter(u => u !== appState.user.uid)
+          : [...activeLikedBy, appState.user.uid];
+        const optimisticLikes = Math.max(0, visibleLikesBefore + (already ? -1 : 1));
+        if (challengeMode) {
+          post.challengeLikedBy = optimisticLikedBy;
+          post.challengeLikes = optimisticLikes;
         } else {
-          if (btnEl) btnEl.classList.add('liked');
-          if (spanCount) spanCount.textContent = prevLikes + 1;
-          post.likedBy = [...prevLikedBy, appState.user.uid];
-          post.likes = prevLikes + 1;
+          post.likedBy = optimisticLikedBy;
+          post.likes = optimisticLikes;
         }
-
+        if (btnEl) btnEl.classList.toggle('liked', !already);
+        if (spanCount) spanCount.textContent = optimisticLikes;
+        if (spanFlower) spanFlower.textContent = getSherBlussFlower(optimisticLikes);
         renderWeeklyPodiumCarousel();
 
         try {
           let didToggleOnServer = false;
+          let serverUsedChallengeMode = false;
           await runTransaction(db, async t => {
             const ref = doc(db, "posts", postId);
             const snap = await t.get(ref);
             if (!snap.exists()) return;
 
             const data = snap.data();
-            const likedBy = data.likedBy || [];
-            const isLiked = likedBy.includes(appState.user.uid);
-            const newLikedBy = isLiked ? likedBy.filter(u => u !== appState.user.uid) : [...likedBy, appState.user.uid];
-            didToggleOnServer = !isLiked;
+            const createdMs = data.createdAt && typeof data.createdAt.toMillis === 'function'
+              ? data.createdAt.toMillis()
+              : null;
+            const stillInChallenge = data.isChallenge === true && createdMs !== null &&
+              (Date.now() - createdMs) < (24 * 60 * 60 * 1000);
+            serverUsedChallengeMode = stillInChallenge;
 
-            t.update(ref, {
-              likedBy: newLikedBy,
-              likes: newLikedBy.length
-            });
+            if (stillInChallenge) {
+              const challengeLikedBy = data.challengeLikedBy || [];
+              const isLiked = challengeLikedBy.includes(appState.user.uid);
+              const nextLikedBy = isLiked
+                ? challengeLikedBy.filter(u => u !== appState.user.uid)
+                : [...challengeLikedBy, appState.user.uid];
+              didToggleOnServer = !isLiked;
+              t.update(ref, {
+                challengeLikedBy: nextLikedBy,
+                challengeLikes: nextLikedBy.length
+              });
+            } else {
+              const likedBy = data.likedBy || [];
+              const isLiked = likedBy.includes(appState.user.uid);
+              const nextLikedBy = isLiked
+                ? likedBy.filter(u => u !== appState.user.uid)
+                : [...likedBy, appState.user.uid];
+              didToggleOnServer = !isLiked;
+              t.update(ref, {
+                likedBy: nextLikedBy,
+                likes: nextLikedBy.length
+              });
+            }
           });
 
-          if (post.isChallenge) {
+          if (serverUsedChallengeMode) {
             if (didToggleOnServer) appState.dailyVotes.used += 1;
             else appState.dailyVotes.used = Math.max(0, appState.dailyVotes.used - 1);
-            saveLocal();
-            const counterEl = document.getElementById('dailyVotesCounter');
-            if (counterEl) counterEl.textContent = `${Math.max(0, 3 - appState.dailyVotes.used)}/3`;
           }
+          saveLocal();
+          const counterEl = document.getElementById('dailyVotesCounter');
+          if (counterEl) counterEl.textContent = `${Math.max(0, 3 - appState.dailyVotes.used)}/3`;
         } catch (e) {
           post.likedBy = prevLikedBy;
           post.likes = prevLikes;
+          post.challengeLikedBy = prevChallengeLikedBy;
+          post.challengeLikes = prevChallengeLikes;
           appState.dailyVotes = prevDailyVotes;
           saveLocal();
           renderAll();
@@ -7028,7 +7147,9 @@
       if (isUserBlocked(post.authorHandle, post.authorUid)) return '';
 
       const comments = (post.comments || []).map(normalizeComment).filter(Boolean);
-      const isLiked = appState.user.uid && (post.likedBy || []).includes(appState.user.uid);
+      const visibleLikeCount = post.isChallenge ? (Number(post.challengeLikes) || 0) : (Number(post.likes) || 0);
+      const visibleLikedBy = post.isChallenge ? (post.challengeLikedBy || []) : (post.likedBy || []);
+      const isLiked = appState.user.uid && visibleLikedBy.includes(appState.user.uid);
       const isAdmin = post.authorUid === ADMIN_UID;
 
       let badgeHtml = '';
@@ -7099,8 +7220,8 @@
 
           <div class="post-actions-clean" style="margin-top:8px;">
             <button type="button" class="like-umbrella-btn ${isLiked ? 'liked' : ''}" onclick="toggleLikeUmbrella('${escapeAttr(post.id)}')">
-              <span>🌸</span>
-              <span>${post.likes || 0}</span>
+              <span>${getSherBlussFlower(visibleLikeCount)}</span>
+              <span>${visibleLikeCount}</span>
             </button>
           </div>
         </article>
@@ -7145,7 +7266,7 @@
       }
 
       const feedContainer = document.getElementById('mainFeedList');
-      const feedPosts = postsFromFirebase.filter(p => !p.isPrivateFandom && (!p.fandom || p.fandom === 'Geral'));
+      const feedPosts = postsFromFirebase.filter(p => !p.isChallenge && !p.isPrivateFandom && (!p.fandom || p.fandom === 'Geral'));
       feedContainer.innerHTML = feedPosts.length
         ? feedPosts.map(p => renderPostCardHTML(p)).join('')
         : '<div class="glass-panel empty-state-box">Nenhuma publicação no feed geral ainda.</div>';
