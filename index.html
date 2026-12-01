@@ -2324,7 +2324,7 @@
     <nav class="main-carousel-wrapper" id="carouselWrapper">
       <div class="carousel-item-clean podium-item-box" onclick="openPodiumFullscreen(1)">
         <div class="podium-circle-clean podium-circle-1">
-          <img id="podiumImg1" src="./primeiro%20lugar.png" alt="" onerror="this.src='./logo.png'">
+          <img id="podiumImg1" src="./primeiro%20lugar.png" alt="" onerror="window.trySherBlussImageFormats(this, './primeiro lugar', './logo.png')">
         </div>
         <span class="podium-label-clean notranslate" id="podiumLabel1">1º Pódio</span>
         <span class="podium-bias-sub notranslate" id="podiumBias1">Aguardando</span>
@@ -2332,7 +2332,7 @@
 
       <div class="carousel-item-clean podium-item-box" onclick="openPodiumFullscreen(2)">
         <div class="podium-circle-clean podium-circle-2">
-          <img id="podiumImg2" src="./segundo%20lugar.png" alt="" onerror="this.src='./logo.png'">
+          <img id="podiumImg2" src="./segundo%20lugar.png" alt="" onerror="window.trySherBlussImageFormats(this, './segundo lugar', './logo.png')">
         </div>
         <span class="podium-label-clean notranslate" id="podiumLabel2">2º Pódio</span>
         <span class="podium-bias-sub notranslate" id="podiumBias2">Aguardando</span>
@@ -2340,7 +2340,7 @@
 
       <div class="carousel-item-clean podium-item-box" onclick="openPodiumFullscreen(3)">
         <div class="podium-circle-clean podium-circle-3">
-          <img id="podiumImg3" src="./terceiro%20lugar.png" alt="" onerror="this.src='./logo.png'">
+          <img id="podiumImg3" src="./terceiro%20lugar.png" alt="" onerror="window.trySherBlussImageFormats(this, './terceiro lugar', './logo.png')">
         </div>
         <span class="podium-label-clean notranslate" id="podiumLabel3">3º Pódio</span>
         <span class="podium-bias-sub notranslate" id="podiumBias3">Aguardando</span>
@@ -2694,7 +2694,7 @@
       <div class="day-slot-block" id="slot-segunda">
         <div class="day-slot-mount" id="mount-segunda" onclick="expandDayGameToFullTab('segunda')">
           <button type="button" class="sb-bias-launch" aria-label="Abrir jogo 1" onclick="event.stopPropagation(); openSequestroBias();">
-            <img src="./jogos/jogo-1/capa.png" alt="Capa do jogo 1" onerror="this.closest('button').style.display='none'">
+            <img src="./jogos/jogo-1/capa.png" alt="Capa do jogo 1" onerror="window.trySherBlussImageFormats(this, './jogos/jogo-1/capa', null, () => this.closest('button').style.display='none')">
           </button>
         </div>
       </div>
@@ -3023,7 +3023,29 @@
       }
     }, true);
 
-    // Catálogo fixo de 100 pastas. Cada jogo usa ./jogos/jogo-N/capa.png.
+    // Tenta os formatos de imagem em sequência, sem exigir renomear os arquivos.
+    window.trySherBlussImageFormats = function(img, basePath, fallbackPath, onFail) {
+      if (!img || !basePath) return;
+      const extensions = ['.jpg', '.jpeg', '.png', '.webp'];
+      let attempt = 0;
+      const cleanBase = String(basePath).replace(/\.(jpg|jpeg|png|webp)$/i, '');
+      img.onerror = function() {
+        attempt += 1;
+        if (attempt < extensions.length) {
+          img.src = cleanBase + extensions[attempt];
+          return;
+        }
+        img.onerror = null;
+        if (fallbackPath) {
+          img.src = fallbackPath;
+        } else if (typeof onFail === 'function') {
+          onFail();
+        }
+      };
+      img.src = cleanBase + extensions[0];
+    };
+
+    // Catálogo fixo de 100 pastas. A capa aceita JPG, JPEG, PNG ou WEBP.
     // O número interno não aparece na interface; a arte da capa é o botão.
     window.SHERBLUSS_GAME_CATALOG = Array.from({ length: 100 }, (_, index) => {
       const number = index + 1;
@@ -3031,7 +3053,7 @@
         number,
         id: 'jogo-' + number,
         folder: './jogos/jogo-' + number + '/',
-        cover: './jogos/jogo-' + number + '/capa.png'
+        cover: './jogos/jogo-' + number + '/capa'
       };
     });
 
@@ -3047,9 +3069,8 @@
       button.setAttribute('aria-label', 'Abrir jogo');
       button.addEventListener('click', openCallback);
       const img = document.createElement('img');
-      img.src = game.cover;
       img.alt = 'Capa do jogo';
-      img.onerror = function() { button.style.display = 'none'; };
+      window.trySherBlussImageFormats(img, game.cover, null, function() { button.style.display = 'none'; });
       button.appendChild(img);
       mount.replaceChildren(button);
       return true;
@@ -3193,7 +3214,7 @@
     // Caminhos públicos dos arquivos enviados para o repositório do SherBluss.
     window.SEQUESTRO_BIAS_ASSETS = {
       root: './jogos/jogo-1/',
-      cover: './jogos/jogo-1/capa.png',
+      cover: './jogos/jogo-1/capa',
       folders: {
         asianActors: 'atores-asiaticos/',
         asianActresses: 'atrizes-asiaticas/',
@@ -4485,8 +4506,8 @@
           const challengeScore = Number(winner.challengeLikes) || 0;
           biasEl.textContent = `${challengeScore} ${getSherBlussFlower(challengeScore)} • ${winner.biasName || 'Foto'}`;
         } else {
-          const defaultPodiumImages = ['./primeiro%20lugar.png', './segundo%20lugar.png', './terceiro%20lugar.png'];
-          img.src = defaultPodiumImages[i];
+          const defaultPodiumImages = ['./primeiro lugar', './segundo lugar', './terceiro lugar'];
+          window.trySherBlussImageFormats(img, defaultPodiumImages[i], './logo.png');
           label.textContent = `${rank}º Pódio`;
           biasEl.textContent = 'Aguardando';
         }
