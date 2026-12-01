@@ -3887,13 +3887,45 @@
           </section>`;
       } else {
         panel.innerHTML = `
-          <section class="sb-bias-subpanel">
-            <h3>Modo Live</h3>
-            
-            <div class="sb-bias-actions"><button type="button" class="btn-pill-gold" onclick="showSequestroBiasNotice('O painel Live será conectado ao Firebase.')">Abrir Live</button></div>
+          <section class="sb-bias-subpanel" id="sbLiveAdminPanel">
+            <h3>Modo Live — Administração privada</h3>
+            <p>Este painel é exclusivo da administração. A transmissão usa uma página pública separada, sem controles nem papéis secretos.</p>
+            <div class="sb-bias-actions" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+              <label>Participantes <input id="sbLiveCount" type="number" min="4" max="20" value="4" style="width:76px"></label>
+              <button type="button" class="btn-pill-gold" onclick="sbLiveCreate()">Criar painel da Live</button>
+            </div>
+            <label for="sbLiveChatPaste" style="display:block;margin-top:14px">Cole aqui os participantes / conteúdo copiado do chat</label>
+            <textarea id="sbLiveChatPaste" rows="7" style="width:100%;box-sizing:border-box" placeholder="Cole aqui os nomes ou linhas do chat, um participante por linha"></textarea>
+            <div id="sbLiveAdminStatus" role="status" style="margin-top:10px"></div>
+            <div id="sbLiveLinks" style="margin-top:10px"></div>
           </section>`;
       }
     };
+
+    // Live administration. The public board is a separate URL and receives only display-safe data.
+    window.sbLiveCreate = async function(){
+      const status=document.getElementById('sbLiveAdminStatus');
+      const count=Number(document.getElementById('sbLiveCount')?.value||4);
+      const pasted=document.getElementById('sbLiveChatPaste')?.value||'';
+      if(!Number.isInteger(count)||count<4||count>20){status.textContent='Escolha entre 4 e 20 participantes.';return;}
+      try{
+        status.textContent='Criando painel...';
+        const result=await sbCallGameWorker('/api/sequestro-bias/live/create',{participantCount:count,chatText:pasted});
+        const publicUrl=location.origin+location.pathname+'?sb-live='+encodeURIComponent(result.roomId);
+        document.getElementById('sbLiveLinks').innerHTML=`<p><strong>Painel público da transmissão</strong></p><a href="${publicUrl}" target="_blank" rel="noopener">Abrir quadro público (TikTok)</a><p><button type="button" onclick="navigator.clipboard.writeText(${JSON.stringify(publicUrl)})">Copiar link público</button></p><p>Código da Live: <strong>${sbSafeText(result.roomId)}</strong></p>`;
+        status.textContent='Painel criado. Abra o link público em outra janela ou fonte do TikTok.';
+      }catch(e){status.textContent=e.message||'Não foi possível criar o painel.';}
+    };
+
+    async function sbRenderLivePublicBoard(){
+      const roomId=new URLSearchParams(location.search).get('sb-live');
+      if(!roomId)return false;
+      document.body.innerHTML=`<main id="sbLivePublicRoot" style="margin:0;min-height:100vh;background:#101018;color:#fff;display:grid;place-items:center;font-family:system-ui,sans-serif"><section style="width:min(100vw,100vh);aspect-ratio:1/1;box-sizing:border-box;padding:2%;display:grid;grid-template-rows:auto 1fr;gap:2%;background:#171725"><header style="text-align:center;font-weight:800;font-size:clamp(16px,3vw,30px)">SEQUESTRO DE BIAS — LIVE</header><div id="sbLivePublicCards" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1%;align-content:center"></div></section></main>`;
+      const render=async()=>{try{const data=await sbFetchPublicLive(roomId);const box=document.getElementById('sbLivePublicCards');if(!box)return;box.innerHTML=(data.cards||[]).map((c,i)=>`<div style="aspect-ratio:9/16;overflow:hidden;border-radius:8px;background:#28283a;display:grid;place-items:center"><img src="${sbSafeText(c.back||('./jogos/jogo-1/verso'+((i%4)+1)+'.png'))}" alt="Carta" style="width:100%;height:100%;object-fit:cover"></div>`).join('');}catch(e){const b=document.getElementById('sbLivePublicCards');if(b)b.textContent='Aguardando atualização da partida...';}};
+      await render();window.setInterval(render,3000);return true;
+    }
+    async function sbFetchPublicLive(roomId){const r=await fetch(SB_GAME_WORKER_URL.replace(/\/$/,'')+'/api/sequestro-bias/live/'+encodeURIComponent(roomId)+'/public');if(!r.ok)throw new Error('Painel indisponível');return r.json();}
+
 
     window.showSequestroBiasLobby = function(intent) {
       const panel = document.getElementById('sequestroBiasLobbyPanel');
@@ -3921,6 +3953,7 @@
     // SEQUESTRO DE BIAS — salas sincronizadas pelo Firestore.
     // O manifesto fica em jogos/jogo-1/manifest.json, irmão das pastas de fotos.
     const SB_LOCAL_PLAYER_KEY = 'sherbluss_sequestro_bias_player_v1';
+    if (new URLSearchParams(location.search).has('sb-live')) { sbRenderLivePublicBoard(); }
     const SB_ROOMS_COLLECTION = 'sequestro_bias_rooms';
 
     // URL do Cloudflare Worker que será preenchida após a publicação.
