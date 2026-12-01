@@ -1557,6 +1557,15 @@
       z-index: 3;
     }
 
+    .sherbluss-games-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 230px));
+      gap: 14px;
+      align-items: start;
+    }
+    .sherbluss-games-grid .day-slot-block { margin-bottom: 0; }
+    .sherbluss-game-module-code { display: none !important; }
+
     .day-slot-block {
       margin-bottom: 18px;
     }
@@ -2312,7 +2321,7 @@
       </span>
     </button>
 
-    <div class="top-bar-title-center notranslate" id="topBarCenterTitle" translate="no" onclick="switchView('feed')" title="Voltar ao Feed">Sher Bluss</div>
+    <div class="top-bar-title-center notranslate" id="topBarCenterTitle" translate="no" onclick="switchView('feed')" title="Voltar ao Feed">SherBluss</div>
 
     <div class="search-balao-fininho" id="searchBalaoContainer">
       <input type="text" id="globalSearchInput" class="search-input-fin" placeholder="@seu_arroba">
@@ -2324,7 +2333,7 @@
     <nav class="main-carousel-wrapper" id="carouselWrapper">
       <div class="carousel-item-clean podium-item-box" onclick="openPodiumFullscreen(1)">
         <div class="podium-circle-clean podium-circle-1">
-          <img id="podiumImg1" src="./primeiro%20lugar.png" alt="" onerror="window.trySherBlussImageFormats(this, './primeiro lugar', './logo.png')">
+          <img id="podiumImg1" alt="">
         </div>
         <span class="podium-label-clean notranslate" id="podiumLabel1">1º Pódio</span>
         <span class="podium-bias-sub notranslate" id="podiumBias1">Aguardando</span>
@@ -2332,7 +2341,7 @@
 
       <div class="carousel-item-clean podium-item-box" onclick="openPodiumFullscreen(2)">
         <div class="podium-circle-clean podium-circle-2">
-          <img id="podiumImg2" src="./segundo%20lugar.png" alt="" onerror="window.trySherBlussImageFormats(this, './segundo lugar', './logo.png')">
+          <img id="podiumImg2" alt="">
         </div>
         <span class="podium-label-clean notranslate" id="podiumLabel2">2º Pódio</span>
         <span class="podium-bias-sub notranslate" id="podiumBias2">Aguardando</span>
@@ -2340,7 +2349,7 @@
 
       <div class="carousel-item-clean podium-item-box" onclick="openPodiumFullscreen(3)">
         <div class="podium-circle-clean podium-circle-3">
-          <img id="podiumImg3" src="./terceiro%20lugar.png" alt="" onerror="window.trySherBlussImageFormats(this, './terceiro lugar', './logo.png')">
+          <img id="podiumImg3" alt="">
         </div>
         <span class="podium-label-clean notranslate" id="podiumLabel3">3º Pódio</span>
         <span class="podium-bias-sub notranslate" id="podiumBias3">Aguardando</span>
@@ -2678,98 +2687,675 @@
       <div id="challengeModeratorDedicatedContent" style="width:100%;max-width:100%;"></div>
     </section>
 
+  <script>
+    // Registro central: cada jogo futuro se registra somente dentro do próprio espaço.
+    window.SHERBLUSS_GAME_MODULES = window.SHERBLUSS_GAME_MODULES || {};
+    window.registerSherBlussGameModule = function(config) {
+      if (!config || !Number.isInteger(Number(config.number))) return false;
+      const number = Number(config.number);
+      if (number < 2 || number > 100 || typeof config.render !== 'function') return false;
+      const id = 'jogo-' + number;
+      window.SHERBLUSS_GAME_MODULES[id] = config;
+      const grid = document.getElementById('sherblussGamesGrid');
+      if (!grid) return false;
+      let card = document.getElementById('sherbluss-game-card-' + number);
+      if (!card) {
+        card = document.createElement('div');
+        card.className = 'day-slot-block';
+        card.id = 'sherbluss-game-card-' + number;
+        grid.appendChild(card);
+      }
+      card.replaceChildren();
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'sb-bias-launch';
+      button.setAttribute('aria-label', 'Abrir ' + (config.title || ('Jogo ' + number)));
+      button.addEventListener('click', function() { window.openSherBlussGameModule(number); });
+      if (config.cover) {
+        const img = document.createElement('img');
+        img.alt = 'Capa de ' + (config.title || ('Jogo ' + number));
+        img.src = config.cover;
+        img.onerror = function() { this.style.display = 'none'; };
+        button.appendChild(img);
+      } else {
+        button.textContent = config.title || ('Jogo ' + number);
+        button.style.cssText = 'min-height:120px;color:var(--text-main);font-weight:700;line-height:1.3;padding:18px;';
+      }
+      card.appendChild(button);
+      return true;
+    };
+    window.openSherBlussGameModule = function(number) {
+      const config = window.SHERBLUSS_GAME_MODULES['jogo-' + Number(number)];
+      const overlay = document.getElementById('fullGameStageOverlay');
+      const body = document.getElementById('fullGameMountBody');
+      const title = document.getElementById('fullGameStageTitle');
+      if (!config || !overlay || !body || !title) return false;
+      if (typeof window.pauseAllVideos === 'function') window.pauseAllVideos();
+      body.replaceChildren();
+      title.textContent = config.title || ('Jogo ' + number);
+      window.__sherBlussActiveModule = Number(number);
+      document.body.classList.add('full-game-mode');
+      try { config.render(body); }
+      catch (error) { console.error('Erro ao abrir módulo de jogo:', error); body.textContent = 'Não foi possível abrir este jogo.'; }
+      return true;
+    };
+  </script>
+
     <section class="view-section" id="view-jogos">
       <div class="glass-panel section-header-bar">
         <span class="section-title">Jogos</span>
         <button class="btn-pill-gold" onclick="switchView('feed')">Feed</button>
       </div>
 
-      <!--
-      ========================================================================
-      ========================================================================
-      cole aqui o de segunda
-      ========================================================================
-      ========================================================================
-      -->
-      <div class="day-slot-block" id="slot-segunda">
-        <div class="day-slot-mount" id="mount-segunda" onclick="expandDayGameToFullTab('segunda')">
-          <button type="button" class="sb-bias-launch" aria-label="Abrir jogo 1" onclick="event.stopPropagation(); openSequestroBias();">
-            <img src="./jogos/jogo-1/capa.png" alt="Capa do jogo 1" onerror="window.trySherBlussImageFormats(this, './jogos/jogo-1/capa', null, () => this.closest('button').style.display='none')">
-          </button>
+      <div class="sherbluss-games-grid" id="sherblussGamesGrid">
+        <div class="day-slot-block" id="slot-segunda">
+          <div class="day-slot-mount" id="mount-segunda" onclick="expandDayGameToFullTab('segunda')">
+            <button type="button" class="sb-bias-launch" aria-label="Abrir jogo 1" onclick="event.stopPropagation(); openSequestroBias();">
+              <img id="sequestroBiasCover" alt="Capa do jogo 1">
+            </button>
+          </div>
         </div>
-      </div>
+        <!-- INÍCIO DO JOGO 2 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-2" hidden>
 
-      <!--
-      ========================================================================
-      ========================================================================
-      cole aqui o de terça
-      ========================================================================
-      ========================================================================
-      -->
-      <div class="day-slot-block" id="slot-terca">
-        <div class="day-slot-mount" id="mount-terca" onclick="expandDayGameToFullTab('terca')"></div>
-      </div>
 
-      <!--
-      ========================================================================
-      ========================================================================
-      cole aqui o de quarta
-      ========================================================================
-      ========================================================================
-      -->
-      <div class="day-slot-block" id="slot-quarta">
-        <div class="day-slot-mount" id="mount-quarta" onclick="expandDayGameToFullTab('quarta')"></div>
-      </div>
+        </div>
+        <!-- FIM DO JOGO 2 -->
+        <!-- INÍCIO DO JOGO 3 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-3" hidden>
 
-      <!--
-      ========================================================================
-      ========================================================================
-      cole aqui o de quinta
-      ========================================================================
-      ========================================================================
-      -->
-      <div class="day-slot-block" id="slot-quinta">
-        <div class="day-slot-mount" id="mount-quinta" onclick="expandDayGameToFullTab('quinta')"></div>
-      </div>
 
-      <!--
-      ========================================================================
-      ========================================================================
-      cole aqui o de sexta
-      ========================================================================
-      ========================================================================
-      -->
-      <div class="day-slot-block" id="slot-sexta">
-        <div class="day-slot-mount" id="mount-sexta" onclick="expandDayGameToFullTab('sexta')"></div>
-      </div>
+        </div>
+        <!-- FIM DO JOGO 3 -->
+        <!-- INÍCIO DO JOGO 4 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-4" hidden>
 
-      <!--
-      ========================================================================
-      ========================================================================
-      cole aqui o de sábado
-      ========================================================================
-      ========================================================================
-      -->
-      <div class="day-slot-block" id="slot-sabado">
-        <div class="day-slot-mount" id="mount-sabado" onclick="expandDayGameToFullTab('sabado')"></div>
-      </div>
 
-      <!--
-      ========================================================================
-      ========================================================================
-      cole aqui o de domingo
-      ========================================================================
-      ========================================================================
-      -->
-      <div class="day-slot-block" id="slot-domingo">
-        <div class="day-slot-mount" id="mount-domingo" onclick="expandDayGameToFullTab('domingo')"></div>
+        </div>
+        <!-- FIM DO JOGO 4 -->
+        <!-- INÍCIO DO JOGO 5 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-5" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 5 -->
+        <!-- INÍCIO DO JOGO 6 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-6" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 6 -->
+        <!-- INÍCIO DO JOGO 7 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-7" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 7 -->
+        <!-- INÍCIO DO JOGO 8 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-8" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 8 -->
+        <!-- INÍCIO DO JOGO 9 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-9" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 9 -->
+        <!-- INÍCIO DO JOGO 10 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-10" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 10 -->
+        <!-- INÍCIO DO JOGO 11 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-11" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 11 -->
+        <!-- INÍCIO DO JOGO 12 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-12" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 12 -->
+        <!-- INÍCIO DO JOGO 13 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-13" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 13 -->
+        <!-- INÍCIO DO JOGO 14 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-14" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 14 -->
+        <!-- INÍCIO DO JOGO 15 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-15" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 15 -->
+        <!-- INÍCIO DO JOGO 16 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-16" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 16 -->
+        <!-- INÍCIO DO JOGO 17 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-17" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 17 -->
+        <!-- INÍCIO DO JOGO 18 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-18" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 18 -->
+        <!-- INÍCIO DO JOGO 19 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-19" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 19 -->
+        <!-- INÍCIO DO JOGO 20 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-20" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 20 -->
+        <!-- INÍCIO DO JOGO 21 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-21" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 21 -->
+        <!-- INÍCIO DO JOGO 22 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-22" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 22 -->
+        <!-- INÍCIO DO JOGO 23 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-23" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 23 -->
+        <!-- INÍCIO DO JOGO 24 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-24" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 24 -->
+        <!-- INÍCIO DO JOGO 25 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-25" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 25 -->
+        <!-- INÍCIO DO JOGO 26 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-26" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 26 -->
+        <!-- INÍCIO DO JOGO 27 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-27" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 27 -->
+        <!-- INÍCIO DO JOGO 28 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-28" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 28 -->
+        <!-- INÍCIO DO JOGO 29 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-29" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 29 -->
+        <!-- INÍCIO DO JOGO 30 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-30" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 30 -->
+        <!-- INÍCIO DO JOGO 31 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-31" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 31 -->
+        <!-- INÍCIO DO JOGO 32 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-32" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 32 -->
+        <!-- INÍCIO DO JOGO 33 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-33" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 33 -->
+        <!-- INÍCIO DO JOGO 34 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-34" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 34 -->
+        <!-- INÍCIO DO JOGO 35 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-35" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 35 -->
+        <!-- INÍCIO DO JOGO 36 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-36" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 36 -->
+        <!-- INÍCIO DO JOGO 37 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-37" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 37 -->
+        <!-- INÍCIO DO JOGO 38 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-38" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 38 -->
+        <!-- INÍCIO DO JOGO 39 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-39" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 39 -->
+        <!-- INÍCIO DO JOGO 40 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-40" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 40 -->
+        <!-- INÍCIO DO JOGO 41 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-41" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 41 -->
+        <!-- INÍCIO DO JOGO 42 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-42" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 42 -->
+        <!-- INÍCIO DO JOGO 43 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-43" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 43 -->
+        <!-- INÍCIO DO JOGO 44 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-44" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 44 -->
+        <!-- INÍCIO DO JOGO 45 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-45" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 45 -->
+        <!-- INÍCIO DO JOGO 46 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-46" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 46 -->
+        <!-- INÍCIO DO JOGO 47 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-47" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 47 -->
+        <!-- INÍCIO DO JOGO 48 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-48" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 48 -->
+        <!-- INÍCIO DO JOGO 49 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-49" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 49 -->
+        <!-- INÍCIO DO JOGO 50 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-50" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 50 -->
+        <!-- INÍCIO DO JOGO 51 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-51" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 51 -->
+        <!-- INÍCIO DO JOGO 52 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-52" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 52 -->
+        <!-- INÍCIO DO JOGO 53 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-53" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 53 -->
+        <!-- INÍCIO DO JOGO 54 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-54" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 54 -->
+        <!-- INÍCIO DO JOGO 55 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-55" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 55 -->
+        <!-- INÍCIO DO JOGO 56 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-56" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 56 -->
+        <!-- INÍCIO DO JOGO 57 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-57" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 57 -->
+        <!-- INÍCIO DO JOGO 58 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-58" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 58 -->
+        <!-- INÍCIO DO JOGO 59 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-59" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 59 -->
+        <!-- INÍCIO DO JOGO 60 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-60" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 60 -->
+        <!-- INÍCIO DO JOGO 61 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-61" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 61 -->
+        <!-- INÍCIO DO JOGO 62 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-62" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 62 -->
+        <!-- INÍCIO DO JOGO 63 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-63" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 63 -->
+        <!-- INÍCIO DO JOGO 64 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-64" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 64 -->
+        <!-- INÍCIO DO JOGO 65 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-65" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 65 -->
+        <!-- INÍCIO DO JOGO 66 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-66" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 66 -->
+        <!-- INÍCIO DO JOGO 67 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-67" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 67 -->
+        <!-- INÍCIO DO JOGO 68 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-68" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 68 -->
+        <!-- INÍCIO DO JOGO 69 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-69" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 69 -->
+        <!-- INÍCIO DO JOGO 70 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-70" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 70 -->
+        <!-- INÍCIO DO JOGO 71 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-71" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 71 -->
+        <!-- INÍCIO DO JOGO 72 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-72" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 72 -->
+        <!-- INÍCIO DO JOGO 73 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-73" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 73 -->
+        <!-- INÍCIO DO JOGO 74 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-74" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 74 -->
+        <!-- INÍCIO DO JOGO 75 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-75" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 75 -->
+        <!-- INÍCIO DO JOGO 76 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-76" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 76 -->
+        <!-- INÍCIO DO JOGO 77 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-77" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 77 -->
+        <!-- INÍCIO DO JOGO 78 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-78" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 78 -->
+        <!-- INÍCIO DO JOGO 79 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-79" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 79 -->
+        <!-- INÍCIO DO JOGO 80 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-80" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 80 -->
+        <!-- INÍCIO DO JOGO 81 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-81" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 81 -->
+        <!-- INÍCIO DO JOGO 82 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-82" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 82 -->
+        <!-- INÍCIO DO JOGO 83 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-83" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 83 -->
+        <!-- INÍCIO DO JOGO 84 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-84" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 84 -->
+        <!-- INÍCIO DO JOGO 85 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-85" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 85 -->
+        <!-- INÍCIO DO JOGO 86 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-86" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 86 -->
+        <!-- INÍCIO DO JOGO 87 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-87" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 87 -->
+        <!-- INÍCIO DO JOGO 88 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-88" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 88 -->
+        <!-- INÍCIO DO JOGO 89 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-89" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 89 -->
+        <!-- INÍCIO DO JOGO 90 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-90" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 90 -->
+        <!-- INÍCIO DO JOGO 91 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-91" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 91 -->
+        <!-- INÍCIO DO JOGO 92 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-92" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 92 -->
+        <!-- INÍCIO DO JOGO 93 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-93" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 93 -->
+        <!-- INÍCIO DO JOGO 94 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-94" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 94 -->
+        <!-- INÍCIO DO JOGO 95 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-95" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 95 -->
+        <!-- INÍCIO DO JOGO 96 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-96" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 96 -->
+        <!-- INÍCIO DO JOGO 97 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-97" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 97 -->
+        <!-- INÍCIO DO JOGO 98 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-98" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 98 -->
+        <!-- INÍCIO DO JOGO 99 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-99" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 99 -->
+        <!-- INÍCIO DO JOGO 100 -->
+        <div class="sherbluss-game-module-code" id="sherbluss-game-module-100" hidden>
+
+
+        </div>
+        <!-- FIM DO JOGO 100 -->
       </div>
     </section>
   </div>
 
   <section id="fullGameStageOverlay">
     <div class="full-game-topbar">
-      <span class="section-title" id="fullGameStageTitle">Jogo</span>
+      <span class="section-title" id="fullGameStageTitle">SherBluss</span>
       <button type="button" class="btn-pill-gold" onclick="collapseFullGameStage()">Voltar</button>
     </div>
     <div id="fullGameMountBody"></div>
@@ -3023,37 +3609,27 @@
       }
     }, true);
 
-    // Tenta os formatos de imagem em sequência, sem exigir renomear os arquivos.
-    window.trySherBlussImageFormats = function(img, basePath, fallbackPath, onFail) {
+    // Tenta os formatos de imagem aceitos sem exigir conversão manual.
+    window.setSherBlussImage = function(img, basePath) {
       if (!img || !basePath) return;
-      const extensions = ['.jpg', '.jpeg', '.png', '.webp'];
+      const extensions = ['jpg', 'jpeg', 'png', 'webp'];
       let attempt = 0;
-      const cleanBase = String(basePath).replace(/\.(jpg|jpeg|png|webp)$/i, '');
       img.onerror = function() {
         attempt += 1;
-        if (attempt < extensions.length) {
-          img.src = cleanBase + extensions[attempt];
-          return;
-        }
-        img.onerror = null;
-        if (fallbackPath) {
-          img.src = fallbackPath;
-        } else if (typeof onFail === 'function') {
-          onFail();
-        }
+        if (attempt < extensions.length) img.src = basePath + '.' + extensions[attempt];
+        else img.style.display = 'none';
       };
-      img.src = cleanBase + extensions[0];
+      img.src = basePath + '.' + extensions[0];
     };
 
-    // Catálogo fixo de 100 pastas. A capa aceita JPG, JPEG, PNG ou WEBP.
-    // O número interno não aparece na interface; a arte da capa é o botão.
+    // Catálogo fixo de 100 pastas. As capas aceitam JPG, JPEG, PNG e WEBP.
     window.SHERBLUSS_GAME_CATALOG = Array.from({ length: 100 }, (_, index) => {
       const number = index + 1;
       return {
         number,
         id: 'jogo-' + number,
         folder: './jogos/jogo-' + number + '/',
-        cover: './jogos/jogo-' + number + '/capa'
+        coverBase: './jogos/jogo-' + number + '/capa'
       };
     });
 
@@ -3070,11 +3646,14 @@
       button.addEventListener('click', openCallback);
       const img = document.createElement('img');
       img.alt = 'Capa do jogo';
-      window.trySherBlussImageFormats(img, game.cover, null, function() { button.style.display = 'none'; });
+      window.setSherBlussImage(img, game.coverBase);
       button.appendChild(img);
       mount.replaceChildren(button);
       return true;
     };
+
+    const initialBiasCover = document.getElementById('sequestroBiasCover');
+    if (initialBiasCover) window.setSherBlussImage(initialBiasCover, './jogos/jogo-1/capa');
 
     const DAY_SLOT_TITLES = {
       segunda: 'Segunda-feira',
@@ -3185,7 +3764,8 @@
       if (!mountEl || !stageBody || !mountEl.firstChild) return;
 
       activeExpandedDayKey = dayKey;
-      stageTitle.textContent = DAY_SLOT_TITLES[dayKey] || 'Jogo';
+      window.__sherBlussActiveModule = null;
+      stageTitle.textContent = 'SherBluss';
       stageBody.innerHTML = '';
 
       while (mountEl.firstChild) {
@@ -3208,13 +3788,14 @@
         }
       }
       activeExpandedDayKey = null;
+      window.__sherBlussActiveModule = null;
       document.body.classList.remove('full-game-mode');
     };
 
     // Caminhos públicos dos arquivos enviados para o repositório do SherBluss.
     window.SEQUESTRO_BIAS_ASSETS = {
       root: './jogos/jogo-1/',
-      cover: './jogos/jogo-1/capa',
+      cover: './jogos/jogo-1/capa.png',
       folders: {
         asianActors: 'atores-asiaticos/',
         asianActresses: 'atrizes-asiaticas/',
@@ -3247,29 +3828,31 @@
           <div class="sb-bias-mode-grid">
             <button type="button" class="sb-bias-mode" onclick="showSequestroBiasPanel('multiplayer')">
               <strong>🎮 Multiplayer SherBluss</strong>
-              <span>Para participantes entrarem em uma sala e jogarem juntos.</span>
             </button>
-            <button type="button" class="sb-bias-mode" onclick="showSequestroBiasPanel('live')">
-              <strong>📺 Modo Live</strong>
-              <span>Partida controlada pela administração, com uma tela pública para transmissão.</span>
-            </button>
+            ${auth.currentUser && auth.currentUser.uid === ADMIN_UID ? `
+              <button type="button" class="sb-bias-mode" onclick="showSequestroBiasPanel('live')">
+                <strong>📺 Modo Live</strong>
+              </button>` : ''}
           </div>
           <div id="sequestroBiasModePanel"></div>
-          <div class="sb-bias-note">Primeira etapa: estrutura visual e organização dos arquivos. A validação oficial das cartas, papéis secretos, ações e salas será ligada ao Firebase depois do teste inicial, sem alterar agora as regras gerais do SherBluss.</div>
         </main>`;
     };
 
     window.showSequestroBiasPanel = function(mode) {
       const panel = document.getElementById('sequestroBiasModePanel');
       if (!panel) return;
+      if (mode === 'live' && (!auth.currentUser || auth.currentUser.uid !== ADMIN_UID)) {
+        panel.innerHTML = '';
+        return;
+      }
       if (mode === 'multiplayer') {
         panel.innerHTML = `
           <section class="sb-bias-subpanel">
             <h3>Multiplayer SherBluss</h3>
-            <p>Antes de criar uma sala, confira se já existe alguma esperando participantes. Assim, todo mundo pode completar as salas abertas em vez de espalhar os jogadores em várias salas novas.</p>
+            
             <div class="sb-bias-lobby-actions">
-              <button type="button" class="btn-pill-gold" onclick="showSequestroBiasLobby('entrar')">Entrar em uma sala aberta</button>
-              <button type="button" class="btn-pill-gold" onclick="showSequestroBiasLobby('criar')">Criar uma nova sala</button>
+              <button type="button" class="btn-pill-gold" onclick="showSequestroBiasLobby('entrar')">Entrar em uma sala</button>
+              <button type="button" class="btn-pill-gold" onclick="showSequestroBiasLobby('criar')">Criar uma sala</button>
             </div>
             <div id="sequestroBiasLobbyPanel"></div>
           </section>`;
@@ -3277,8 +3860,8 @@
         panel.innerHTML = `
           <section class="sb-bias-subpanel">
             <h3>Modo Live</h3>
-            <p>O modo Live terá controles privados da administração principal e uma tela pública separada. Os comandos e a conferência de identidade serão conectados ao Firebase antes de liberar o controle da partida.</p>
-            <div class="sb-bias-actions"><button type="button" class="btn-pill-gold" onclick="showSequestroBiasNotice('O painel Live será liberado depois da validação da conta administrativa no Firebase.')">Abrir preparação do Live</button></div>
+            
+            <div class="sb-bias-actions"><button type="button" class="btn-pill-gold" onclick="showSequestroBiasNotice('O painel Live será conectado ao Firebase.')">Abrir Live</button></div>
           </section>`;
       }
     };
@@ -3287,45 +3870,30 @@
       const panel = document.getElementById('sequestroBiasLobbyPanel');
       if (!panel) return;
       const categories = [
-        ['atores-asiaticos', 'Atores asiáticos'],
-        ['atrizes-asiaticas', 'Atrizes asiáticas'],
-        ['atores-ocidentais', 'Atores ocidentais'],
-        ['atrizes-ocidentais', 'Atrizes ocidentais']
+        ['atrizes-asiaticas', 'Atriz asiática'],
+        ['atores-asiaticos', 'Ator asiático'],
+        ['atrizes-ocidentais', 'Atriz ocidental'],
+        ['atores-ocidentais', 'Ator ocidental']
       ];
-      const isJoin = intent === 'entrar';
       panel.innerHTML = `
         <div class="sb-bias-lobby-box">
-          <h4>${isJoin ? 'Salas esperando participantes' : 'Criar uma nova sala'}</h4>
-          <p>${isJoin
-            ? 'Há salas que podem estar aguardando jogadores. Escolha a categoria para consultar as salas abertas:'
-            : 'Escolha a categoria de imagens da nova sala. Antes de criar, confira também as salas abertas para evitar duplicar uma categoria que já tenha uma partida esperando jogadores.'}</p>
+          <h4>${intent === 'criar' ? 'Criar uma sala' : 'Entrar em uma sala'}</h4>
           <div class="sb-bias-category-grid">
             ${categories.map(([key, label]) => `
               <button type="button" class="sb-bias-category" onclick="selectSequestroBiasCategory('${intent}','${key}','${label}')">
                 <strong>${label}</strong>
-                <span>${isJoin ? 'Ver salas abertas' : 'Criar sala nesta categoria'}</span>
               </button>`).join('')}
           </div>
-          <div id="sequestroBiasCategoryResult" class="sb-bias-category-result">
-            Selecione uma das quatro categorias para continuar.
-          </div>
+          <div id="sequestroBiasCategoryResult" class="sb-bias-category-result">Selecione uma categoria.</div>
         </div>`;
     };
 
     window.selectSequestroBiasCategory = function(intent, category, label) {
       const result = document.getElementById('sequestroBiasCategoryResult');
       if (!result) return;
-      if (intent === 'entrar') {
-        result.innerHTML = `
-          <strong>${label}</strong>
-          <p>As salas abertas desta categoria aparecerão aqui, com a quantidade de participantes e vagas disponíveis.</p>
-          <p class="sb-bias-waiting-note">A listagem real será carregada do Firebase quando conectarmos a estrutura das salas. Ainda não há consulta ativa, então não vou inventar salas ou contagens.</p>`;
-      } else {
-        result.innerHTML = `
-          <strong>Nova sala — ${label}</strong>
-          <p>A nova sala será criada com esta categoria de imagens. Antes de liberar a criação, o sistema também verificará se já existe uma sala aberta compatível.</p>
-          <p class="sb-bias-waiting-note">A criação e a verificação de salas serão ativadas na integração com o Firebase.</p>`;
-      }
+      result.innerHTML = `
+        <strong>${label}</strong>
+        <p>${intent === 'criar' ? 'A criação de salas desta categoria será conectada ao Firebase.' : 'As salas desta categoria serão carregadas do Firebase.'}</p>`;
       result.dataset.category = category;
       result.dataset.intent = intent;
     };
@@ -4507,7 +5075,7 @@
           biasEl.textContent = `${challengeScore} ${getSherBlussFlower(challengeScore)} • ${winner.biasName || 'Foto'}`;
         } else {
           const defaultPodiumImages = ['./primeiro lugar', './segundo lugar', './terceiro lugar'];
-          window.trySherBlussImageFormats(img, defaultPodiumImages[i], './logo.png');
+          window.setSherBlussImage(img, defaultPodiumImages[i]);
           label.textContent = `${rank}º Pódio`;
           biasEl.textContent = 'Aguardando';
         }
