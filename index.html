@@ -1576,6 +1576,59 @@
       flex-shrink: 0;
     }
 
+    /* Sequestro de BIAS — entrada e tela inicial */
+    .sb-bias-launch {
+      display: block;
+      width: min(100%, 230px);
+      padding: 0;
+      margin: 8px 0;
+      overflow: hidden;
+      border: 1px solid var(--gold-border);
+      border-radius: 15px;
+      background: #0e1222;
+      cursor: pointer;
+      line-height: 0;
+    }
+    .sb-bias-launch img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      object-fit: cover;
+      background: #0e1222;
+    }
+    .sb-bias-screen { max-width: 980px; margin: 0 auto; color: var(--text-main); }
+    .sb-bias-hero { padding: 20px; border: 1px solid var(--gold-border); border-radius: 18px;
+      background: radial-gradient(circle at top right, rgba(171,91,142,.22), transparent 42%), #10162d; }
+    .sb-bias-hero h2 { margin: 0 0 8px; color: #f4d28b; font-size: clamp(22px,4vw,32px); }
+    .sb-bias-hero p { color: #c9cde0; margin: 0; line-height: 1.5; }
+    .sb-bias-mode-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 16px; }
+    .sb-bias-mode { min-height: 112px; padding: 16px; border: 1px solid var(--gold-border); border-radius: 15px;
+      background: #121a34; color: var(--text-main); text-align: left; cursor: pointer; }
+    .sb-bias-mode strong { display:block; color:#f4d28b; font-size:16px; margin-bottom:7px; }
+    .sb-bias-mode span { color:#c4c9da; font-size:12px; line-height:1.45; }
+    .sb-bias-note { margin-top:14px; padding:12px 14px; border-radius:12px; background:#20263b;
+      border:1px solid rgba(210,177,112,.35); color:#d5d9e8; font-size:12px; line-height:1.5; }
+    .sb-bias-subpanel { margin-top:16px; padding:16px; border:1px solid rgba(210,177,112,.35); border-radius:15px; background:#0e142b; }
+    .sb-bias-subpanel h3 { margin:0 0 10px; color:#f4d28b; }
+    .sb-bias-subpanel p { color:#c9cde0; font-size:13px; line-height:1.5; }
+    .sb-bias-actions { display:flex; flex-wrap:wrap; gap:9px; margin-top:12px; }
+    .sb-bias-actions button { cursor:pointer; }
+    .sb-bias-lobby-actions { display:flex; flex-wrap:wrap; gap:10px; margin:14px 0; }
+    .sb-bias-lobby-box { margin-top:14px; padding:14px; border:1px solid rgba(210,177,112,.25); border-radius:13px; background:#111a33; }
+    .sb-bias-lobby-box h4 { margin:0 0 8px; color:#f4d28b; font-size:16px; }
+    .sb-bias-lobby-box > p { margin:0 0 12px; }
+    .sb-bias-category-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+    .sb-bias-category { min-height:70px; padding:11px; border:1px solid rgba(210,177,112,.4); border-radius:11px; background:#182342; color:var(--text-main); text-align:left; cursor:pointer; }
+    .sb-bias-category strong,.sb-bias-category span { display:block; }
+    .sb-bias-category strong { color:#f4d28b; font-size:13px; margin-bottom:5px; }
+    .sb-bias-category span { color:#c4c9da; font-size:11px; }
+    .sb-bias-category-result { margin-top:12px; padding:12px; border-radius:10px; background:#20263b; color:#e3e6f1; font-size:13px; line-height:1.45; }
+    .sb-bias-category-result > strong { color:#f4d28b; }
+    .sb-bias-category-result p { margin:7px 0 0; }
+    .sb-bias-waiting-note { color:#c4c9da; font-size:12px; }
+    @media(max-width:420px) { .sb-bias-category-grid { grid-template-columns:1fr; } .sb-bias-lobby-actions { flex-direction:column; } }
+    @media(max-width:560px) { .sb-bias-mode-grid { grid-template-columns:1fr; } }
+
     #fullGameStageOverlay {
       display: none;
       position: fixed;
@@ -2639,7 +2692,11 @@
       ========================================================================
       -->
       <div class="day-slot-block" id="slot-segunda">
-        <div class="day-slot-mount" id="mount-segunda" onclick="expandDayGameToFullTab('segunda')"></div>
+        <div class="day-slot-mount" id="mount-segunda" onclick="expandDayGameToFullTab('segunda')">
+          <button type="button" class="sb-bias-launch" aria-label="Abrir jogo 1" onclick="event.stopPropagation(); openSequestroBias();">
+            <img src="./jogos/jogo-1/capa.png" alt="Capa do jogo 1" onerror="this.closest('button').style.display='none'">
+          </button>
+        </div>
       </div>
 
       <!--
@@ -2966,6 +3023,38 @@
       }
     }, true);
 
+    // Catálogo fixo de 100 pastas. Cada jogo usa ./jogos/jogo-N/capa.png.
+    // O número interno não aparece na interface; a arte da capa é o botão.
+    window.SHERBLUSS_GAME_CATALOG = Array.from({ length: 100 }, (_, index) => {
+      const number = index + 1;
+      return {
+        number,
+        id: 'jogo-' + number,
+        folder: './jogos/jogo-' + number + '/',
+        cover: './jogos/jogo-' + number + '/capa.png'
+      };
+    });
+
+    // Monta uma capa clicável em qualquer espaço de jogo já existente.
+    // Exemplo futuro: mountSherBlussGameCover(2, 'mount-terca', abrirJogo2).
+    window.mountSherBlussGameCover = function(gameNumber, mountId, openCallback) {
+      const game = window.SHERBLUSS_GAME_CATALOG[Number(gameNumber) - 1];
+      const mount = document.getElementById(mountId);
+      if (!game || !mount || typeof openCallback !== 'function') return false;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'sb-bias-launch';
+      button.setAttribute('aria-label', 'Abrir jogo');
+      button.addEventListener('click', openCallback);
+      const img = document.createElement('img');
+      img.src = game.cover;
+      img.alt = 'Capa do jogo';
+      img.onerror = function() { button.style.display = 'none'; };
+      button.appendChild(img);
+      mount.replaceChildren(button);
+      return true;
+    };
+
     const DAY_SLOT_TITLES = {
       segunda: 'Segunda-feira',
       terca: 'Terça-feira',
@@ -3099,6 +3188,138 @@
       }
       activeExpandedDayKey = null;
       document.body.classList.remove('full-game-mode');
+    };
+
+    // Caminhos públicos dos arquivos enviados para o repositório do SherBluss.
+    window.SEQUESTRO_BIAS_ASSETS = {
+      root: './jogos/jogo-1/',
+      cover: './jogos/jogo-1/capa.png',
+      folders: {
+        asianActors: 'atores-asiaticos/',
+        asianActresses: 'atrizes-asiaticas/',
+        westernActors: 'atores-ocidentais/',
+        westernActresses: 'atrizes-ocidentais/'
+      },
+      background: 'fundo.png',
+      cardBacks: ['verso1.png', 'verso2.png', 'verso3.png', 'verso4.png'],
+      actionArt: {
+        thiefApproach: 'acao/1000272022.png',
+        policeProtection: 'acao/1000272019.png',
+        denunciation: 'acao/1000272018.png',
+        recoveredBias: 'acao/1000272020.png',
+        policeInvestigation: 'acao/1000272017.png',
+        correctDenunciation: 'acao/1000272015.png',
+        thiefEscape: 'acao/1000272021.png'
+      }
+    };
+
+    window.openSequestroBias = function() {
+      window.expandDayGameToFullTab('segunda');
+      const stage = document.getElementById('fullGameMountBody');
+      if (!stage) return;
+      stage.innerHTML = `
+        <main class="sb-bias-screen" id="sequestroBiasHome">
+          <section class="sb-bias-hero">
+            <h2>Sequestro de BIAS</h2>
+            <p>Escolha como deseja organizar a partida. O jogo mantém as cartas e os papéis secretos durante a rodada.</p>
+          </section>
+          <div class="sb-bias-mode-grid">
+            <button type="button" class="sb-bias-mode" onclick="showSequestroBiasPanel('multiplayer')">
+              <strong>🎮 Multiplayer SherBluss</strong>
+              <span>Para participantes entrarem em uma sala e jogarem juntos.</span>
+            </button>
+            <button type="button" class="sb-bias-mode" onclick="showSequestroBiasPanel('live')">
+              <strong>📺 Modo Live</strong>
+              <span>Partida controlada pela administração, com uma tela pública para transmissão.</span>
+            </button>
+          </div>
+          <div id="sequestroBiasModePanel"></div>
+          <div class="sb-bias-note">Primeira etapa: estrutura visual e organização dos arquivos. A validação oficial das cartas, papéis secretos, ações e salas será ligada ao Firebase depois do teste inicial, sem alterar agora as regras gerais do SherBluss.</div>
+        </main>`;
+    };
+
+    window.showSequestroBiasPanel = function(mode) {
+      const panel = document.getElementById('sequestroBiasModePanel');
+      if (!panel) return;
+      if (mode === 'multiplayer') {
+        panel.innerHTML = `
+          <section class="sb-bias-subpanel">
+            <h3>Multiplayer SherBluss</h3>
+            <p>Antes de criar uma sala, confira se já existe alguma esperando participantes. Assim, todo mundo pode completar as salas abertas em vez de espalhar os jogadores em várias salas novas.</p>
+            <div class="sb-bias-lobby-actions">
+              <button type="button" class="btn-pill-gold" onclick="showSequestroBiasLobby('entrar')">Entrar em uma sala aberta</button>
+              <button type="button" class="btn-pill-gold" onclick="showSequestroBiasLobby('criar')">Criar uma nova sala</button>
+            </div>
+            <div id="sequestroBiasLobbyPanel"></div>
+          </section>`;
+      } else {
+        panel.innerHTML = `
+          <section class="sb-bias-subpanel">
+            <h3>Modo Live</h3>
+            <p>O modo Live terá controles privados da administração principal e uma tela pública separada. Os comandos e a conferência de identidade serão conectados ao Firebase antes de liberar o controle da partida.</p>
+            <div class="sb-bias-actions"><button type="button" class="btn-pill-gold" onclick="showSequestroBiasNotice('O painel Live será liberado depois da validação da conta administrativa no Firebase.')">Abrir preparação do Live</button></div>
+          </section>`;
+      }
+    };
+
+    window.showSequestroBiasLobby = function(intent) {
+      const panel = document.getElementById('sequestroBiasLobbyPanel');
+      if (!panel) return;
+      const categories = [
+        ['atores-asiaticos', 'Atores asiáticos'],
+        ['atrizes-asiaticas', 'Atrizes asiáticas'],
+        ['atores-ocidentais', 'Atores ocidentais'],
+        ['atrizes-ocidentais', 'Atrizes ocidentais']
+      ];
+      const isJoin = intent === 'entrar';
+      panel.innerHTML = `
+        <div class="sb-bias-lobby-box">
+          <h4>${isJoin ? 'Salas esperando participantes' : 'Criar uma nova sala'}</h4>
+          <p>${isJoin
+            ? 'Há salas que podem estar aguardando jogadores. Escolha a categoria para consultar as salas abertas:'
+            : 'Escolha a categoria de imagens da nova sala. Antes de criar, confira também as salas abertas para evitar duplicar uma categoria que já tenha uma partida esperando jogadores.'}</p>
+          <div class="sb-bias-category-grid">
+            ${categories.map(([key, label]) => `
+              <button type="button" class="sb-bias-category" onclick="selectSequestroBiasCategory('${intent}','${key}','${label}')">
+                <strong>${label}</strong>
+                <span>${isJoin ? 'Ver salas abertas' : 'Criar sala nesta categoria'}</span>
+              </button>`).join('')}
+          </div>
+          <div id="sequestroBiasCategoryResult" class="sb-bias-category-result">
+            Selecione uma das quatro categorias para continuar.
+          </div>
+        </div>`;
+    };
+
+    window.selectSequestroBiasCategory = function(intent, category, label) {
+      const result = document.getElementById('sequestroBiasCategoryResult');
+      if (!result) return;
+      if (intent === 'entrar') {
+        result.innerHTML = `
+          <strong>${label}</strong>
+          <p>As salas abertas desta categoria aparecerão aqui, com a quantidade de participantes e vagas disponíveis.</p>
+          <p class="sb-bias-waiting-note">A listagem real será carregada do Firebase quando conectarmos a estrutura das salas. Ainda não há consulta ativa, então não vou inventar salas ou contagens.</p>`;
+      } else {
+        result.innerHTML = `
+          <strong>Nova sala — ${label}</strong>
+          <p>A nova sala será criada com esta categoria de imagens. Antes de liberar a criação, o sistema também verificará se já existe uma sala aberta compatível.</p>
+          <p class="sb-bias-waiting-note">A criação e a verificação de salas serão ativadas na integração com o Firebase.</p>`;
+      }
+      result.dataset.category = category;
+      result.dataset.intent = intent;
+    };
+
+    window.showSequestroBiasNotice = function(message) {
+      const panel = document.getElementById('sequestroBiasModePanel');
+      if (!panel) return;
+      let notice = panel.querySelector('.sb-bias-inline-notice');
+      if (!notice) {
+        notice = document.createElement('p');
+        notice.className = 'sb-bias-inline-notice';
+        notice.style.cssText = 'margin:12px 0 0;padding:10px;border-radius:10px;background:#20263b;color:#f2d9a5;font-size:12px;';
+        panel.appendChild(notice);
+      }
+      notice.textContent = message;
     };
 
     const BLOCKED_TERMS = [
