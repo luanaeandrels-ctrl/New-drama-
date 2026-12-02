@@ -4143,7 +4143,7 @@
           if (!Object.keys(window.__sbLiveArtistByUrl || {}).length) await sbLiveBuildArtistNameMap();
           pocket.innerHTML = pocketCards.length ? pocketCards.map(card => {
             const source = card.imageUrl || (card.back || './jogos/jogo-1/verso1.png');
-            const artist = window.__sbLiveArtistByUrl?.[card.imageUrl] || (card.imageUrl ? decodeURIComponent(card.imageUrl.split('/').pop()).replace(/\\.(?:jpe?g|png|webp)$/i,'').replace(/[_-]+/g,' ') : 'Nome não disponível');
+            const artist = window.__sbLiveArtistByUrl?.[card.imageUrl] || (card.imageUrl ? decodeURIComponent(card.imageUrl.split('/').pop()).replace(/\.(?:jpe?g|png|webp)$/i,'').replace(/[_-]+/g,' ') : 'Nome não disponível');
             const out = card.active ? '' : ' is-out';
             const safeArtist = sbSafeText(artist);
             return `<button type="button" class="sb-live-pocket-card${out}" title="Carta ${card.number} — ${safeArtist}" aria-label="Carta ${card.number}, clique para ver o artista" onclick="this.classList.toggle('show-name')"><img src="${sbSafeText(source)}" alt="Carta ${card.number}"><b>${String(card.number).padStart(2,'0')}</b><span class="sb-live-pocket-name">${safeArtist}</span></button>`;
@@ -4356,9 +4356,9 @@
     }
     const sbPhotoExtensionCache = new Map();
     async function sbResolvePhotoPath(folder, file) {
-      const clean = String(file || '').replace(/^\\/+|\\\\/g,'');
-      const stem = clean.replace(/\\.(?:jpe?g|png|webp)$/i,'');
-      const candidates = /\\.(?:jpe?g|png|webp)$/i.test(clean)
+      const clean = String(file || '').replace(/^\/+|\\/g,'');
+      const stem = clean.replace(/\.(?:jpe?g|png|webp)$/i,'');
+      const candidates = /\.(?:jpe?g|png|webp)$/i.test(clean)
         ? [clean, ...['jpg','jpeg','png','webp'].map(ext => stem + '.' + ext)]
         : ['jpg','jpeg','png','webp'].map(ext => stem + '.' + ext);
       for (const candidate of [...new Set(candidates)]) {
@@ -4390,12 +4390,12 @@
             const file = typeof entry === 'string' ? entry : (entry.file || entry.src || '');
             if (!file) return null;
             const folder = typeof entry === 'object' && entry.folder
-              ? baseFolder + String(entry.folder).replace(/^\\/+|\\\\/g,'')
+              ? baseFolder + String(entry.folder).replace(/^\/+|\\/g,'')
               : baseFolder;
-            const cleanFile = String(file).replace(/^\\/+|\\\\/g,'');
+            const cleanFile = String(file).replace(/^\/+|\\/g,'');
             const name = typeof entry === 'string'
-              ? cleanFile.split('/').pop().replace(/\\.[^.]+$/,'')
-              : (entry.name || cleanFile.split('/').pop().replace(/\\.[^.]+$/,''));
+              ? cleanFile.split('/').pop().replace(/\.[^.]+$/,'')
+              : (entry.name || cleanFile.split('/').pop().replace(/\.[^.]+$/,''));
             const src = await sbResolvePhotoPath(folder,cleanFile);
             return src ? {name,src,miniDrama:sbIsMiniDramaEntry(entry)} : null;
           }));
