@@ -76,6 +76,11 @@ const isAdmin = user => user.sub === ADMIN_UID;
 const id = () => crypto.randomUUID().replace(/-/g, '').slice(0, 10).toUpperCase();
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const safeName = s => String(s || '').trim().slice(0, 70);
+const safePublicHandle = value => {
+  const name=String(value||'').trim();
+  if(!name || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(name)) return '@participante';
+  return (name.startsWith('@')?name:'@'+name).slice(0,40);
+};
 function parseParticipants(chatText, count) {
   const lines = String(chatText || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   if (lines.length < count) throw new Error(`Cole os nomes dos ${count} participantes, um por linha.`);
@@ -107,13 +112,19 @@ function assignRoles(cards) {
 }
 function publicState(game) {
   const p = game.private;
+  const isMultiplayer = p.publicHandleMode === true || game.mode === 'multiplayer';
+  const publicName = value => isMultiplayer ? safePublicHandle(value) : safeName(value);
   return {
     roomId: game.roomId, status: game.status, round: p.round, phase: p.phase,
-    participantCount: p.participants.length,
-    participants: p.participants.map(x => ({ id: x.id, name: x.name, active: x.active })),
-    cards: p.cards.map(c => ({ number: c.number, ownerName: c.ownerName, back: c.back,
+    participantCount: p.participants.length, hostUid: p.hostUid || null,
+    participants: p.participants.map(x => ({ id: x.id, name: publicName(x.name), active: x.active,
+      submitted: Boolean(p.pendingActions && p.pendingActions[x.id]),
+      actedLastRound: (p.lastRoundParticipantIds || []).includes(x.id) })),
+    submittedCount: Object.keys(p.pendingActions || {}).length,
+    cards: p.cards.map(c => ({ number: c.number, ownerName: publicName(c.ownerName), back: c.back,
       imageUrl: c.revealed ? c.imageUrl : null, revealed: c.revealed, revealedRole: c.revealedRole,
-      active: c.active, marked: p.marked.includes(c.number) })),
+      active: c.active, marked: p.marked.includes(c.number),
+      ownerActedLastRound: (p.lastRoundParticipantIds || []).includes(c.ownerId) })),
     events: p.events.slice(-8), ranking: p.ranking || null
   };
 }
@@ -176,7 +187,7 @@ function reallocate(p) {
 async function loadGame(env, roomId, mode = 'live') {
   const row = await env.DB.prepare('SELECT room_id,status,private_state FROM games WHERE room_id=? AND mode=?').bind(roomId, mode).first();
   if (!row) return null;
-  return { roomId: row.room_id, status: row.status, private: JSON.parse(row.private_state || '{}') };
+  return { roomId: row.room_id, mode, status: row.status, private: JSON.parse(row.private_state || '{}') };
 }
 async function saveGame(env, game) {
   const pub = publicState(game);
@@ -253,7 +264,18 @@ async function startFirestoreRoom(request, env, roomId) {
   if (room.hostUid !== user.sub) return fail('Somente o criador da sala pode iniciar a partida.', 403);
   if (room.status !== 'waiting') return fail('Esta sala não está mais aguardando o início.');
   const playerDocs = await firestoreList(token, `sequestro_bias_rooms/${encodeURIComponent(roomId)}/players`);
-  const players = playerDocs.map(d => ({ uid: d.name.split('/').pop(), ...firestoreFields(d.fields || {}) }));
+  const players = await Promise.all(playerDocs.map(async d => {
+    const player = { uid: d.name.split('/').pop(), ...firestoreFields(d.fields || {}) };
+    let profileHandle = '';
+    try {
+      const profileDoc = await firestoreGet(token, `users/${encodeURIComponent(player.uid)}`);
+      profileHandle = String(firestoreFields(profileDoc.fields || {}).handle || '');
+    } catch (profileError) {
+      // O perfil pode ter regras de leitura restritas; nunca mostramos email como fallback.
+    }
+    player.publicHandle = safePublicHandle(profileHandle || player.handle);
+    return player;
+  }));
   if (players.length < Number(room.minPlayers || 4)) return fail(`São necessários pelo menos ${Number(room.minPlayers || 4)} participantes.`);
   if (players.length > Number(room.maxPlayers || 20)) return fail('A sala ultrapassou o limite de participantes.');
   if (players.some(p => p.ready !== true || !Array.isArray(p.selectedNumbers) || p.selectedNumbers.length !== 5)) return fail('Todos os participantes precisam confirmar seus cinco números.');
@@ -275,12 +297,12 @@ async function startFirestoreRoom(request, env, roomId) {
     const nums = player.selectedNumbers.map(Number);
     for (let i = 0; i < nums.length; i++) {
       const artist = shuffled[cursor++];
-      cards.push({ number: nums[i], ownerId: player.uid, ownerName: safeName(player.displayName) || 'Participante', imageUrl: assetUrl(category, artist), back: `${SITE_ROOT}/jogos/jogo-1/verso${((nums[i]-1)%4)+1}.png`, active: true, revealed: false, revealedRole: null });
+      cards.push({ number: nums[i], ownerId: player.uid, ownerName: player.publicHandle || '@participante', imageUrl: assetUrl(category, artist), back: `${SITE_ROOT}/jogos/jogo-1/verso${((nums[i]-1)%4)+1}.png`, active: true, revealed: false, revealedRole: null });
     }
   }
   cards.sort((a,b) => a.number-b.number);
   const roles = assignRoles(cards);
-  const priv = { participants: players.map(p => ({ id:p.uid, name:safeName(p.displayName)||'Participante', active:true })), cards, roles, round:0, phase:'normal', marked:[], events:['Partida multiplayer iniciada.'], ranking:null, lastActions:[] };
+  const priv = { participants: players.map(p => ({ id:p.uid, name:p.publicHandle||'@participante', active:true })), cards, roles, round:0, phase:'normal', marked:[], events:['Partida multiplayer iniciada.'], ranking:null, lastActions:[], pendingActions:{}, lastRoundParticipantIds:[], hostUid:user.sub, publicHandleMode:true };
   const game = { roomId, status:'active', private:priv };
   const pub = publicState(game);
   try {
@@ -294,10 +316,66 @@ async function startFirestoreRoom(request, env, roomId) {
 }
 async function submitRound(request, env, roomId) {
   const game = await adminGame(request, env, roomId);
-  if (game.status === 'finished') return fail('A partida já terminou.');
-  if (game.status === 'paused') return fail('A partida está pausada porque não há participantes elegíveis para realocar os papéis.');
   const b = await request.json().catch(() => ({}));
   const lines = Array.isArray(b.actions) ? b.actions : String(b.commands || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  return processRound(game, env, roomId, lines, ADMIN_UID);
+}
+async function submitMultiplayerActions(request, env, roomId) {
+  const user = await authenticate(request);
+  const game = await loadGame(env, roomId, 'multiplayer');
+  if (!game) return fail('Partida multiplayer não encontrada.', 404);
+  const p = game.private;
+  if (!p.participants.some(x => x.id === user.sub)) return fail('Você não participa desta partida.', 403);
+  if (game.status === 'finished') return fail('A partida já terminou.');
+  if (game.status === 'paused') return fail('A partida está pausada.');
+  const b = await request.json().catch(() => ({}));
+  const lines = Array.isArray(b.actions) ? b.actions : String(b.commands || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  if (!lines.length) return fail('Escreva suas ações antes de enviar.');
+  let actions;
+  try { actions = lines.map(x => typeof x === 'string' ? parseActionLine(x) : x); }
+  catch (error) { return fail(error.message || 'Formato de jogada inválido.'); }
+  const ownCards = p.cards.filter(c => c.active && c.ownerId === user.sub);
+  const ownNumbers = new Set(ownCards.map(c => Number(c.number)));
+  const types = actions.map(a => a.type).sort().join(',');
+  const sourceNumbers = actions.map(a => Number(a.source));
+  if (p.phase === 'normal') {
+    if (actions.length !== 3 || types !== 'attack,defense,denunciation') return fail('Envie exatamente três ações: um ataque, uma defesa e uma denúncia.');
+  } else {
+    if (new Set(sourceNumbers).size !== actions.length) return fail('Cada carta ativa só pode receber uma ação na fase final.');
+    if (actions.length !== ownCards.length || ownCards.some(c => !sourceNumbers.includes(Number(c.number)))) return fail('Na fase final, envie uma ação para cada uma das suas cartas ativas.');
+  }
+  for (const a of actions) {
+    const source = p.cards.find(c => c.number === Number(a.source));
+    const target = p.cards.find(c => c.number === Number(a.target));
+    if (!source || !ownNumbers.has(Number(a.source))) return fail('A carta de origem precisa ser uma das suas cartas ativas.');
+    if (!target || !target.active) return fail('Escolha uma carta-alvo que ainda esteja na partida.');
+    if (source.number === target.number) return fail('Uma carta não pode mirar nela mesma.');
+    if (!['attack','defense','denunciation'].includes(a.type)) return fail('Tipo de ação inválido.');
+  }
+  p.pendingActions = p.pendingActions || {};
+  p.pendingActions[user.sub] = actions;
+  await saveGame(env, game);
+  const activeParticipants = p.participants.filter(x => p.cards.some(c => c.active && c.ownerId === x.id));
+  const submittedCount = activeParticipants.filter(x => Array.isArray(p.pendingActions[x.id])).length;
+  return json({ok:true,submitted:true,submittedCount,participantCount:activeParticipants.length,allSubmitted:submittedCount===activeParticipants.length});
+}
+async function resolveMultiplayerRound(request, env, roomId) {
+  const user = await authenticate(request);
+  const game = await loadGame(env, roomId, 'multiplayer');
+  if (!game) return fail('Partida multiplayer não encontrada.', 404);
+  const p = game.private;
+  if (p.hostUid !== user.sub) return fail('Somente a anfitriã pode confirmar a resolução da rodada.', 403);
+  if (game.status === 'finished' || game.status === 'paused') return fail('Esta partida não pode avançar agora.');
+  const activeParticipants = p.participants.filter(x => p.cards.some(c => c.active && c.ownerId === x.id));
+  const pending = p.pendingActions || {};
+  if (activeParticipants.some(x => !Array.isArray(pending[x.id]))) return fail('Ainda faltam jogadas de participantes.');
+  const actions = activeParticipants.flatMap(x => pending[x.id]);
+  if (!actions.length) return fail('Não há jogadas para resolver.');
+  return processRound(game, env, roomId, actions, user.sub);
+}
+async function processRound(game, env, roomId, lines, actorUid) {
+  if (game.status === 'finished') return fail('A partida já terminou.');
+  if (game.status === 'paused') return fail('A partida está pausada porque não há participantes elegíveis para realocar os papéis.');
   if (!lines.length) return fail('Cole os comandos da rodada.');
   const p = game.private;
   const wasFinalPhase = p.phase === 'final';
@@ -327,6 +405,8 @@ async function submitRound(request, env, roomId) {
   p.round += 1;
   if (game.status === 'waiting') game.status = 'active';
   p.lastActions = actions;
+  p.lastRoundParticipantIds = [...new Set(actions.map(a => p.cards.find(c => c.number === Number(a.source))?.ownerId).filter(Boolean))];
+  p.pendingActions = {};
   const roles = p.roles;
   const thiefCard = p.cards.find(c => c.active && roles[c.number] === 'thief');
   const policeCard = p.cards.find(c => c.active && roles[c.number] === 'police');
@@ -382,7 +462,7 @@ async function submitRound(request, env, roomId) {
   if (game.status !== 'finished' && remaining === 4) { p.phase = 'final'; p.events.push('Fase final iniciada: restam quatro cartas.'); }
   await saveGame(env, game);
   await env.DB.prepare('INSERT INTO actions(room_id,actor_uid,round_no,action_json) VALUES(?,?,?,?)')
-    .bind(roomId, ADMIN_UID, p.round, JSON.stringify(actions)).run();
+    .bind(roomId, actorUid || ADMIN_UID, p.round, JSON.stringify(actions)).run();
   return json({ ok: true, round: p.round, phase: p.phase, status: game.status, remainingCards: remaining, public: publicState(game) });
 }
 export default {
@@ -392,6 +472,10 @@ export default {
     try {
       if (path === '/health' && request.method === 'GET') return json({ ok: true, service: 'sherbluss-games', version: '1.0.0' });
       if (path === '/api/sequestro-bias/live/create' && request.method === 'POST') return await createLive(request, env);
+      const roomActions = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/actions$/i);
+      if (roomActions && request.method === 'POST') return await submitMultiplayerActions(request, env, decodeURIComponent(roomActions[1]));
+      const roomResolve = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/resolve$/i);
+      if (roomResolve && request.method === 'POST') return await resolveMultiplayerRound(request, env, decodeURIComponent(roomResolve[1]));
       const roomStart = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/start$/i);
       if (roomStart && request.method === 'POST') return await startFirestoreRoom(request, env, decodeURIComponent(roomStart[1]));
       const roomLeave = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/leave$/i);
