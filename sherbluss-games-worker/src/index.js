@@ -1,645 +1,428 @@
-
 const ADMIN_UID = 'AwDFf16FsOg7u95ifzz8kvmJQIf2';
 const FIREBASE_PROJECT = 'new-drama-e729b';
 const CERT_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
-
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'Authorization, Content-Type',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Max-Age': '86400'
 };
-
-const enc = new TextEncoder();
-let certCache = { expires: 0, value: null };
-
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
-  status,
-  headers: {
-    ...CORS,
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store, no-cache, must-revalidate'
-  }
+  status, headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
 });
-
 const fail = (message, status = 400) => json({ ok: false, error: message }, status);
-const httpError = (message, status) => Object.assign(new Error(message), { status });
-const isAdmin = user => user.sub === ADMIN_UID;
-const makeId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 10).toUpperCase();
-const pick = list => list[Math.floor(Math.random() * list.length)];
-const safeName = value => String(value || '').trim().replace(/[<>]/g, '').slice(0, 70);
-
-function decodeB64Url(value) {
-  const b64 = value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4);
-  return Uint8Array.from(atob(b64), char => char.charCodeAt(0));
+const enc = new TextEncoder();
+function decodeB64Url(s) {
+  const b64 = s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4);
+  return Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 }
-
 function readDerTlv(bytes, offset) {
   const start = offset;
   const tag = bytes[offset++];
   let length = bytes[offset++];
   if (length & 0x80) {
     const count = length & 0x7f;
-    if (count === 0 || count > 4) throw new Error('Certificado Firebase inválido.');
     length = 0;
     for (let i = 0; i < count; i++) length = length * 256 + bytes[offset++];
   }
-  const content = offset;
-  const end = content + length;
-  if (end > bytes.length) throw new Error('Certificado Firebase inválido.');
-  return { tag, start, content, end, length };
+  return { tag, start, content: offset, end: offset + length, length };
 }
-
 function certificateSpki(der) {
   const cert = readDerTlv(der, 0);
   const tbs = readDerTlv(der, cert.content);
-  let position = tbs.content;
-  if (der[position] === 0xa0) position = readDerTlv(der, position).end;
-  for (let i = 0; i < 5; i++) position = readDerTlv(der, position).end;
-  const spki = readDerTlv(der, position);
+  let p = tbs.content;
+  if (der[p] === 0xa0) p = readDerTlv(der, p).end;
+  // serial, signature, issuer, validity, subject; the next TLV is SubjectPublicKeyInfo.
+  for (let i = 0; i < 5; i++) p = readDerTlv(der, p).end;
+  const spki = readDerTlv(der, p);
   return der.slice(spki.start, spki.end);
 }
-
+let certCache = { expires: 0, value: null };
 async function firebaseCerts() {
   if (certCache.value && certCache.expires > Date.now()) return certCache.value;
-  const response = await fetch(CERT_URL, { cf: { cacheTtl: 2400, cacheEverything: true } });
-  if (!response.ok) throw httpError('Não foi possível validar a sessão Firebase.', 503);
+  const response = await fetch(CERT_URL);
+  if (!response.ok) throw new Error('Não foi possível validar a sessão Firebase.');
   certCache.value = await response.json();
-  certCache.expires = Date.now() + 40 * 60 * 1000;
+  certCache.expires = Date.now() + 45 * 60 * 1000;
   return certCache.value;
 }
-
 async function authenticate(request) {
-  const authorization = request.headers.get('Authorization') || '';
-  const token = authorization.replace(/^Bearer\s+/i, '').trim();
-  if (!token) throw httpError('Entre na sua conta para continuar.', 401);
-
+  const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!token) throw Object.assign(new Error('Entre na sua conta para continuar.'), { status: 401 });
   const parts = token.split('.');
-  if (parts.length !== 3) throw httpError('Token Firebase inválido.', 401);
-
-  let header;
-  let claims;
+  if (parts.length !== 3) throw Object.assign(new Error('Token Firebase inválido.'), { status: 401 });
+  let header, claims;
   try {
     header = JSON.parse(new TextDecoder().decode(decodeB64Url(parts[0])));
     claims = JSON.parse(new TextDecoder().decode(decodeB64Url(parts[1])));
-  } catch {
-    throw httpError('Token Firebase inválido.', 401);
-  }
-
+  } catch { throw Object.assign(new Error('Token Firebase inválido.'), { status: 401 }); }
   const now = Math.floor(Date.now() / 1000);
-  if (
-    header.alg !== 'RS256' ||
-    typeof header.kid !== 'string' ||
-    !Number.isFinite(claims.exp) ||
-    !Number.isFinite(claims.iat) ||
-    !Number.isFinite(claims.auth_time) ||
-    typeof claims.sub !== 'string' ||
-    claims.sub.length < 1 ||
-    claims.sub.length > 128 ||
-    claims.aud !== FIREBASE_PROJECT ||
-    claims.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT}` ||
-    claims.exp <= now ||
-    claims.iat > now + 60 ||
-    claims.auth_time > now + 60
-  ) {
-    throw httpError('Sessão Firebase inválida ou expirada.', 401);
+  if (header.alg !== 'RS256' || !header.kid || !Number.isFinite(claims.exp) || !Number.isFinite(claims.iat) || !Number.isFinite(claims.auth_time) || typeof claims.sub !== 'string' || claims.sub.length > 128 || claims.aud !== FIREBASE_PROJECT ||
+      claims.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT}` || !claims.sub ||
+      claims.exp <= now || claims.iat > now || claims.auth_time > now) {
+    throw Object.assign(new Error('Sessão Firebase inválida ou expirada.'), { status: 401 });
   }
-
   const certs = await firebaseCerts();
   const pem = certs[header.kid];
-  if (!pem) {
-    certCache.expires = 0;
-    throw httpError('Chave de sessão não reconhecida. Entre novamente.', 401);
-  }
-
-  try {
-    const derBase64 = pem.replace(/-----BEGIN CERTIFICATE-----|-----END CERTIFICATE-----|\s/g, '');
-    const der = Uint8Array.from(atob(derBase64), char => char.charCodeAt(0));
-    const key = await crypto.subtle.importKey(
-      'spki',
-      certificateSpki(der),
-      { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
-      false,
-      ['verify']
-    );
-    const valid = await crypto.subtle.verify(
-      'RSASSA-PKCS1-v1_5',
-      key,
-      decodeB64Url(parts[2]),
-      enc.encode(`${parts[0]}.${parts[1]}`)
-    );
-    if (!valid) throw new Error('invalid signature');
-  } catch {
-    throw httpError('Assinatura da sessão inválida.', 401);
-  }
-
+  if (!pem) { certCache.expires = 0; throw Object.assign(new Error('Chave de sessão não reconhecida. Entre novamente.'), { status: 401 }); }
+  const derB64 = pem.replace(/-----BEGIN CERTIFICATE-----|-----END CERTIFICATE-----|\s/g, '');
+  const der = Uint8Array.from(atob(derB64), c => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('spki', certificateSpki(der), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  const valid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, decodeB64Url(parts[2]), enc.encode(parts[0] + '.' + parts[1]));
+  if (!valid) throw Object.assign(new Error('Assinatura da sessão inválida.'), { status: 401 });
   return claims;
 }
-
-async function requireAdmin(request) {
-  const user = await authenticate(request);
-  if (!isAdmin(user)) throw httpError('Somente a administração principal pode controlar esta Live.', 403);
-  return user;
-}
-
-async function readJson(request) {
-  const contentLength = Number(request.headers.get('Content-Length') || 0);
-  if (contentLength > 150_000) throw httpError('O conteúdo enviado é muito grande.', 413);
-  try {
-    return await request.json();
-  } catch {
-    throw httpError('O conteúdo enviado não é um JSON válido.', 400);
-  }
-}
-
+const isAdmin = user => user.sub === ADMIN_UID;
+const id = () => crypto.randomUUID().replace(/-/g, '').slice(0, 10).toUpperCase();
+const pick = list => list[Math.floor(Math.random() * list.length)];
+const safeName = s => String(s || '').trim().slice(0, 70);
 function parseParticipants(chatText, count) {
-  const lines = String(chatText || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const lines = String(chatText || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   if (lines.length < count) throw new Error(`Cole os nomes dos ${count} participantes, um por linha.`);
-
-  return lines.slice(0, count).map((line, index) => {
-    const separator = line.indexOf('|');
-    const rawName = separator >= 0 ? line.slice(0, separator) : line;
-    const rawUrls = separator >= 0 ? line.slice(separator + 1) : '';
-    const photoUrls = rawUrls.split(',').map(url => url.trim()).filter(Boolean).slice(0, 5);
-
-    if (photoUrls.some(url => !/^https:\/\//i.test(url))) {
-      throw new Error(`As fotos de ${rawName || `participante ${index + 1}`} precisam usar endereços HTTPS completos.`);
-    }
-
-    return {
-      id: `p${index + 1}`,
-      name: safeName(rawName) || `Participante ${index + 1}`,
-      photoUrls,
-      active: true
-    };
+  return lines.slice(0, count).map((line, i) => {
+    const [rawName, rawUrls = ''] = line.split('|');
+    const urls = rawUrls.split(',').map(x => x.trim()).filter(Boolean).slice(0, 5);
+    if (urls.some(u => !/^https:\/\//i.test(u) && !/^\.\.?\//.test(u))) throw new Error(`URL de foto inválida para ${rawName || `participante ${i + 1}`}. Use endereço HTTPS.`);
+    return { id: `p${i + 1}`, name: safeName(rawName) || `Participante ${i + 1}`, photoUrls: urls };
   });
 }
-
 function makeCards(participants) {
-  return participants.flatMap((participant, participantIndex) =>
-    Array.from({ length: 5 }, (_, cardIndex) => ({
-      number: participantIndex * 5 + cardIndex + 1,
-      ownerId: participant.id,
-      ownerName: participant.name,
-      imageUrl: participant.photoUrls[cardIndex] || null,
-      back: `./jogos/jogo-1/verso${((participantIndex * 5 + cardIndex) % 4) + 1}.png`,
-      active: true,
-      revealed: false,
-      revealedRole: null
-    }))
-  );
+  return participants.flatMap((p, pi) => Array.from({ length: 5 }, (_, ci) => ({
+    number: pi * 5 + ci + 1, ownerId: p.id, ownerName: p.name,
+    imageUrl: p.photoUrls[ci] || null,
+    back: `./jogos/jogo-1/verso${((pi * 5 + ci) % 4) + 1}.png`,
+    active: true, revealed: false, revealedRole: null
+  })));
 }
-
 function assignRoles(cards) {
-  if (cards.length < 2) throw new Error('São necessárias pelo menos duas cartas para distribuir os papéis.');
-  const thief = pick(cards);
-  const policeOptions = cards.filter(card => card.ownerId !== thief.ownerId);
-  if (!policeOptions.length) throw new Error('Ladrão e policial precisam pertencer a participantes diferentes.');
+  const eligible = [...cards];
+  const thief = pick(eligible);
+  const policeOptions = eligible.filter(c => c.ownerId !== thief.ownerId);
+  if (!policeOptions.length) throw new Error('Não foi possível separar ladrão e policial em participantes diferentes.');
   const police = pick(policeOptions);
-  const roles = Object.fromEntries(cards.map(card => [card.number, 'victim']));
+  const roles = Object.fromEntries(cards.map(c => [c.number, 'victim']));
   roles[thief.number] = 'thief';
   roles[police.number] = 'police';
   return roles;
 }
-
 function publicState(game) {
-  const state = game.private;
+  const p = game.private;
   return {
-    roomId: game.roomId,
-    status: game.status,
-    round: state.round,
-    phase: state.phase,
-    participantCount: state.participants.length,
-    participants: state.participants.map(participant => ({
-      id: participant.id,
-      name: participant.name,
-      active: participant.active !== false
-    })),
-    cards: state.cards.map(card => ({
-      number: card.number,
-      ownerName: card.ownerName,
-      back: card.back,
-      imageUrl: card.revealed ? card.imageUrl : null,
-      revealed: card.revealed,
-      revealedRole: card.revealed ? card.revealedRole : null,
-      active: card.active,
-      marked: state.marked.includes(card.number)
-    })),
-    events: state.events.slice(-8),
-    ranking: state.ranking || null
+    roomId: game.roomId, status: game.status, round: p.round, phase: p.phase,
+    participantCount: p.participants.length,
+    participants: p.participants.map(x => ({ id: x.id, name: x.name, active: x.active })),
+    cards: p.cards.map(c => ({ number: c.number, ownerName: c.ownerName, back: c.back,
+      imageUrl: c.revealed ? c.imageUrl : null, revealed: c.revealed, revealedRole: c.revealedRole,
+      active: c.active, marked: p.marked.includes(c.number) })),
+    events: p.events.slice(-8), ranking: p.ranking || null
   };
 }
-
 function parseActionLine(line) {
-  const match = String(line).trim().match(/^(\d{1,3})\s*(?:>|→|-)\s*(\d{1,3})\s+(ataque|atacar|attack|defesa|defender|defense|den[uú]ncia|denunciar|denunciation)$/i);
-  if (!match) throw new Error(`Comando inválido: "${line}". Use: 06 > 18 ataque`);
-  const kind = match[3].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  return {
-    source: Number(match[1]),
-    target: Number(match[2]),
-    type: kind.startsWith('ata') || kind === 'attack'
-      ? 'attack'
-      : kind.startsWith('def')
-        ? 'defense'
-        : 'denunciation'
-  };
+  const m = String(line).trim().match(/^(\d{1,3})\s*(?:>|→|-)\s*(\d{1,3})\s+(ataque|atacar|attack|defesa|defender|defense|den[uú]ncia|denunciar|denunciation)$/i);
+  if (!m) throw new Error(`Comando inválido: "${line}". Use: 06 > 18 ataque`);
+  const kind = m[3].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return { source: Number(m[1]), target: Number(m[2]), type: kind.startsWith('ata') || kind === 'attack' ? 'attack' : kind.startsWith('def') ? 'defense' : 'denunciation' };
 }
-
-function normalizeActions(input) {
-  if (!Array.isArray(input)) throw new Error('A lista de ações é inválida.');
-  return input.map(item => {
-    if (typeof item === 'string') return parseActionLine(item);
-    if (!item || typeof item !== 'object') throw new Error('Existe uma ação em formato inválido.');
-    const source = Number(item.source);
-    const target = Number(item.target);
-    const type = String(item.type || '').toLowerCase();
-    if (!Number.isInteger(source) || !Number.isInteger(target) || !['attack', 'defense', 'denunciation'].includes(type)) {
-      throw new Error('Existe uma ação com carta ou tipo inválido.');
-    }
-    return { source, target, type };
-  });
-}
-
 function eliminate(card, role) {
-  card.active = false;
-  card.revealed = true;
-  card.revealedRole = role;
+  card.active = false; card.revealed = true; card.revealedRole = role;
 }
-
-function updateOwners(state) {
-  for (const participant of state.participants) {
-    participant.active = state.cards.some(card => card.active && card.ownerId === participant.id);
-  }
+function updateOwners(p) {
+  for (const participant of p.participants) participant.active = p.cards.some(c => c.active && c.ownerId === participant.id);
 }
-
-function makeRanking(state, kind, thiefNumber, policeNumber, reporterNumber, victimNumber) {
-  const thief = state.cards.find(card => card.number === thiefNumber);
-  const police = state.cards.find(card => card.number === policeNumber);
-  const victims = state.cards.filter(card => card.number !== thiefNumber && card.number !== policeNumber);
-  let ordered = [];
-
+function makeRanking(p, kind, thiefNo, policeNo, reporterNo, victimNo) {
+  const thief = p.cards.find(c => c.number === thiefNo);
+  const police = p.cards.find(c => c.number === policeNo);
+  const allVictims = p.cards.filter(c => c.number !== thiefNo && c.number !== policeNo);
+  let ordered;
   if (kind === 'special-denunciation') {
-    const reporter = state.cards.find(card => card.number === reporterNumber);
-    const otherVictim = victims.find(card => card.number !== reporterNumber);
+    const reporter = p.cards.find(c => c.number === reporterNo);
+    const otherVictim = allVictims.find(c => c.number !== reporterNo);
     ordered = [reporter, police, otherVictim, thief];
   } else if (kind === 'thief-escape') {
-    const eliminatedVictim = state.cards.find(card => card.number === victimNumber);
-    const survivor = victims.find(card => card.number !== victimNumber && card.active);
-    ordered = [thief, survivor || victims.find(card => card.number !== victimNumber), police, eliminatedVictim];
+    const eliminated = p.cards.find(c => c.number === victimNo);
+    const survivor = allVictims.find(c => c.number !== victimNo && c.active);
+    ordered = [thief, survivor || allVictims.find(c => c.number !== victimNo), police, eliminated];
   } else {
-    const attackedVictim = state.cards.find(card => card.number === victimNumber && card.number !== thiefNumber && card.number !== policeNumber);
-    const lastVictimAction = [...(state.lastActions || [])].reverse().find(action =>
-      state.roles[Number(action.source)] === 'victim' &&
-      Number(action.source) !== reporterNumber &&
-      Number(action.source) !== thiefNumber &&
-      Number(action.source) !== policeNumber
+    const attackedVictim = p.cards.find(c => c.number === victimNo && c.number !== thiefNo && c.number !== policeNo);
+    // If the thief attacked the police, the second place goes to the victim
+    // with the last valid action in this round (red-marked victims still count).
+    const lastContributorAction = [...(p.lastActions || [])].reverse().find(a =>
+      p.roles[Number(a.source)] === 'victim' && Number(a.source) !== reporterNo && Number(a.source) !== thiefNo && Number(a.source) !== policeNo
     );
-    const contributor = lastVictimAction && state.cards.find(card => card.number === Number(lastVictimAction.source));
-    const second = attackedVictim || contributor || victims.find(card => card.active);
-    const third = victims.find(card => card.number !== (second || {}).number);
+    const contributed = lastContributorAction && p.cards.find(c => c.number === Number(lastContributorAction.source));
+    const second = attackedVictim || contributed || allVictims.find(c => c.active);
+    const third = allVictims.find(c => c.number !== (second || {}).number);
     ordered = [police, second, third, thief];
   }
-
   const seen = new Set();
-  state.ranking = ordered
-    .filter(card => card && !seen.has(card.number) && seen.add(card.number))
-    .map((card, index) => ({
-      place: index + 1,
-      card: card.number,
-      participant: card.ownerName,
-      role: card.number === thiefNumber ? 'Ladrão' : card.number === policeNumber ? 'Policial' : 'Vítima'
-    }));
+  p.ranking = ordered.filter(c => c && !seen.has(c.number) && seen.add(c.number)).map((c, i) => ({
+    place: i + 1, card: c.number, participant: c.ownerName,
+    role: c.number === thiefNo ? 'Ladrão' : c.number === policeNo ? 'Policial' : 'Vítima'
+  }));
 }
-
-function reallocate(state) {
-  const survivors = state.cards.filter(card => card.active);
+function reallocate(p) {
+  const survivors = p.cards.filter(c => c.active);
+  const eligible = survivors.filter(c => c.number !== undefined);
   const pairs = [];
-  for (const thiefCandidate of survivors) {
-    for (const policeCandidate of survivors) {
-      if (thiefCandidate.number !== policeCandidate.number && thiefCandidate.ownerId !== policeCandidate.ownerId) {
-        pairs.push([thiefCandidate, policeCandidate]);
-      }
-    }
-  }
-  if (!pairs.length) {
-    state.events.push('Não há participantes elegíveis para realocar os papéis. A partida foi pausada.');
-    return false;
-  }
-  state.roles = Object.fromEntries(survivors.map(card => [card.number, 'victim']));
+  for (const a of eligible) for (const b of eligible) if (a.number !== b.number && a.ownerId !== b.ownerId) pairs.push([a, b]);
+  if (!pairs.length) { p.events.push('Não há participantes elegíveis para realocar os papéis. A partida foi pausada.'); return false; }
+  p.roles = Object.fromEntries(survivors.map(c => [c.number, 'victim']));
   const [thief, police] = pick(pairs);
-  state.roles[thief.number] = 'thief';
-  state.roles[police.number] = 'police';
-  state.marked = [];
-  state.lastCorrectReporter = null;
-  state.events.push('Ladrão e policial realocados.');
+  p.roles[thief.number] = 'thief'; p.roles[police.number] = 'police';
+  p.marked = [];
+  p.events.push('Ladrão e policial realocados.');
   return true;
 }
-
-async function loadGame(env, roomId) {
-  const row = await env.DB.prepare(
-    'SELECT room_id, status, private_state FROM games WHERE room_id = ? AND mode = ?'
-  ).bind(roomId, 'live').first();
+async function loadGame(env, roomId, mode = 'live') {
+  const row = await env.DB.prepare('SELECT room_id,status,private_state FROM games WHERE room_id=? AND mode=?').bind(roomId, mode).first();
   if (!row) return null;
-  let privateState;
-  try {
-    privateState = JSON.parse(row.private_state || '{}');
-  } catch {
-    throw httpError('Os dados privados desta partida estão corrompidos.', 500);
-  }
-  return { roomId: row.room_id, status: row.status, private: privateState };
+  return { roomId: row.room_id, status: row.status, private: JSON.parse(row.private_state || '{}') };
 }
-
 async function saveGame(env, game) {
-  const publicSnapshot = publicState(game);
-  const result = await env.DB.prepare(
-    'UPDATE games SET status = ?, public_state = ?, private_state = ?, updated_at = CURRENT_TIMESTAMP WHERE room_id = ?'
-  ).bind(game.status, JSON.stringify(publicSnapshot), JSON.stringify(game.private), game.roomId).run();
-  if (!result.success) throw httpError('Não foi possível salvar o estado da partida.', 500);
+  const pub = publicState(game);
+  await env.DB.prepare('UPDATE games SET status=?,public_state=?,private_state=?,updated_at=CURRENT_TIMESTAMP WHERE room_id=?')
+    .bind(game.status, JSON.stringify(pub), JSON.stringify(game.private), game.roomId).run();
 }
-
 async function adminGame(request, env, roomId) {
-  await requireAdmin(request);
+  const user = await authenticate(request);
+  if (!isAdmin(user)) throw Object.assign(new Error('Somente a administração principal pode controlar esta Live.'), { status: 403 });
   const game = await loadGame(env, roomId);
-  if (!game) throw httpError('Live não encontrada.', 404);
+  if (!game) throw Object.assign(new Error('Live não encontrada.'), { status: 404 });
   return game;
 }
-
 async function createLive(request, env) {
-  const user = await requireAdmin(request);
-  const body = await readJson(request);
-  const count = Number(body.participantCount);
+  const user = await authenticate(request);
+  if (!isAdmin(user)) return fail('Somente a administração principal pode criar uma Live.', 403);
+  const b = await request.json().catch(() => ({}));
+  const count = Number(b.participantCount);
   if (!Number.isInteger(count) || count < 4 || count > 20) return fail('Escolha entre 4 e 20 participantes.');
-
-  const participants = parseParticipants(body.chatText, count);
+  const participants = parseParticipants(b.chatText, count);
   const cards = makeCards(participants);
   const roles = assignRoles(cards);
-  const roomId = makeId();
-  const privateState = {
-    participants,
-    cards,
-    roles,
-    round: 0,
-    phase: 'normal',
-    marked: [],
-    events: ['Painel da Live criado.'],
-    ranking: null,
-    lastActions: [],
-    lastCorrectReporter: null
-  };
-  const game = { roomId, status: 'waiting', private: privateState };
-  const publicSnapshot = publicState(game);
-
-  await env.DB.prepare(
-    `INSERT INTO games (room_id, mode, status, host_uid, participant_count, chat_text, public_state, private_state)
-     VALUES (?, 'live', 'waiting', ?, ?, ?, ?, ?)`
-  ).bind(
-    roomId,
-    user.sub,
-    count,
-    String(body.chatText || '').slice(0, 100000),
-    JSON.stringify(publicSnapshot),
-    JSON.stringify(privateState)
-  ).run();
-
+  const roomId = id();
+  const priv = { participants, cards, roles, round: 0, phase: 'normal', marked: [], events: ['Painel da Live criado.'], ranking: null, lastActions: [] };
+  const game = { roomId, status: 'waiting', private: priv };
+  const pub = publicState(game);
+  await env.DB.prepare(`INSERT INTO games(room_id,mode,status,host_uid,participant_count,chat_text,public_state,private_state)
+    VALUES(?,?,?,?,?,?,?,?)`).bind(roomId, 'live', 'waiting', user.sub, count, String(b.chatText || ''), JSON.stringify(pub), JSON.stringify(priv)).run();
   return json({ ok: true, roomId, participantCount: count, cards: cards.length }, 201);
 }
-
+const FIRESTORE_ROOT = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents`;
+const SITE_ROOT = 'https://sher-bluss.vercel.app';
+function firestoreValue(v) {
+  if (!v) return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return Number(v.doubleValue);
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('timestampValue' in v) return v.timestampValue;
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(firestoreValue);
+  if ('mapValue' in v) return firestoreFields(v.mapValue.fields || {});
+  if ('nullValue' in v) return null;
+  return null;
+}
+function firestoreFields(fields) {
+  return Object.fromEntries(Object.entries(fields || {}).map(([k,v]) => [k, firestoreValue(v)]));
+}
+async function firestoreGet(token, path) {
+  const r = await fetch(`${FIRESTORE_ROOT}/${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!r.ok) throw Object.assign(new Error(r.status === 404 ? 'Sala não encontrada no Firestore.' : 'Não foi possível ler a sala no Firestore. Confira as regras publicadas.'), { status: r.status === 404 ? 404 : 403 });
+  return r.json();
+}
+async function firestoreList(token, path) {
+  const r = await fetch(`${FIRESTORE_ROOT}/${path}?pageSize=100`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!r.ok) throw Object.assign(new Error('Não foi possível ler os participantes no Firestore. Confira as regras publicadas.'), { status: 403 });
+  const data = await r.json();
+  return data.documents || [];
+}
+function firestoreToken(request) {
+  return (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+}
+function assetUrl(category, entry) {
+  const folder = String(entry.folder || '');
+  const parts = [`jogos/jogo-1/${category}`];
+  if (folder) parts.push(folder.replace(/^\/+|\/+$/g, ''));
+  parts.push(String(entry.file || entry.src || ''));
+  return SITE_ROOT + '/' + parts.join('/').split('/').map((part, i) => i < 3 ? part : encodeURIComponent(part)).join('/');
+}
+async function startFirestoreRoom(request, env, roomId) {
+  const user = await authenticate(request);
+  const token = firestoreToken(request);
+  const roomDoc = await firestoreGet(token, `sequestro_bias_rooms/${encodeURIComponent(roomId)}`);
+  const room = firestoreFields(roomDoc.fields || {});
+  if (room.hostUid !== user.sub) return fail('Somente o criador da sala pode iniciar a partida.', 403);
+  if (room.status !== 'waiting') return fail('Esta sala não está mais aguardando o início.');
+  const playerDocs = await firestoreList(token, `sequestro_bias_rooms/${encodeURIComponent(roomId)}/players`);
+  const players = playerDocs.map(d => ({ uid: d.name.split('/').pop(), ...firestoreFields(d.fields || {}) }));
+  if (players.length < Number(room.minPlayers || 4)) return fail(`São necessários pelo menos ${Number(room.minPlayers || 4)} participantes.`);
+  if (players.length > Number(room.maxPlayers || 20)) return fail('A sala ultrapassou o limite de participantes.');
+  if (players.some(p => p.ready !== true || !Array.isArray(p.selectedNumbers) || p.selectedNumbers.length !== 5)) return fail('Todos os participantes precisam confirmar seus cinco números.');
+  const allNumbers = players.flatMap(p => p.selectedNumbers.map(Number));
+  const maxNumber = Number(room.maxPlayers || 20) * 5;
+  if (allNumbers.some(n => !Number.isInteger(n) || n < 1 || n > maxNumber) || new Set(allNumbers).size !== allNumbers.length) return fail('Há números inválidos ou repetidos entre os participantes. Atualize a sala e confirme os números novamente.');
+  const category = String(room.category || '');
+  if (!['atores-asiaticos','atrizes-asiaticas','atores-ocidentais','atrizes-ocidentais'].includes(category)) return fail('Categoria de artistas da sala inválida.');
+  const manifestResponse = await fetch(`${SITE_ROOT}/jogos/jogo-1/manifest.json`, { cf: { cacheTtl: 300 } });
+  if (!manifestResponse.ok) return fail('Não consegui carregar o manifesto de artistas do SherBluss.');
+  const manifest = await manifestResponse.json();
+  const includeMini = String(room.gameVersion || '') === '1.0-mini';
+  const pool = (manifest.categories?.[category] || []).filter(x => includeMini || !x.miniDrama);
+  if (pool.length < allNumbers.length) return fail(`A categoria ${category} tem ${pool.length} artistas disponíveis, mas esta sala precisa de ${allNumbers.length}. Adicione imagens ao manifesto antes de iniciar.`);
+  const shuffled = pool.slice().sort(() => Math.random() - 0.5);
+  const cards = [];
+  let cursor = 0;
+  for (const player of players) {
+    const nums = player.selectedNumbers.map(Number);
+    for (let i = 0; i < nums.length; i++) {
+      const artist = shuffled[cursor++];
+      cards.push({ number: nums[i], ownerId: player.uid, ownerName: safeName(player.displayName) || 'Participante', imageUrl: assetUrl(category, artist), back: `${SITE_ROOT}/jogos/jogo-1/verso${((nums[i]-1)%4)+1}.png`, active: true, revealed: false, revealedRole: null });
+    }
+  }
+  cards.sort((a,b) => a.number-b.number);
+  const roles = assignRoles(cards);
+  const priv = { participants: players.map(p => ({ id:p.uid, name:safeName(p.displayName)||'Participante', active:true })), cards, roles, round:0, phase:'normal', marked:[], events:['Partida multiplayer iniciada.'], ranking:null, lastActions:[] };
+  const game = { roomId, status:'active', private:priv };
+  const pub = publicState(game);
+  try {
+    await env.DB.prepare(`INSERT INTO games(room_id,mode,status,host_uid,participant_count,chat_text,public_state,private_state) VALUES(?,?,?,?,?,?,?,?)`)
+      .bind(roomId,'multiplayer','active',user.sub,players.length,'',JSON.stringify(pub),JSON.stringify(priv)).run();
+  } catch (e) {
+    if (String(e.message || '').includes('UNIQUE')) return fail('Esta sala já tem uma partida iniciada.');
+    throw e;
+  }
+  return json({ ok:true, roomId, status:'active', message:'Partida iniciada. As cartas permanecem fechadas até serem reveladas.', public:pub }, 201);
+}
 async function submitRound(request, env, roomId) {
   const game = await adminGame(request, env, roomId);
   if (game.status === 'finished') return fail('A partida já terminou.');
   if (game.status === 'paused') return fail('A partida está pausada porque não há participantes elegíveis para realocar os papéis.');
-
-  const body = await readJson(request);
-  const rawActions = Array.isArray(body.actions)
-    ? body.actions
-    : String(body.commands || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-  if (!rawActions.length) return fail('Cole os comandos da rodada.');
-
-  const state = game.private;
-  const wasFinalPhase = state.phase === 'final';
-  const actions = normalizeActions(rawActions);
-  const actionsBySource = new Map();
-
-  for (const action of actions) {
-    const source = state.cards.find(card => card.number === action.source);
-    const target = state.cards.find(card => card.number === action.target);
-    if (!source || !target || !source.active || !target.active) {
-      return fail(`Carta inválida ou fora da partida: ${action.source} > ${action.target}.`);
-    }
+  const b = await request.json().catch(() => ({}));
+  const lines = Array.isArray(b.actions) ? b.actions : String(b.commands || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  if (!lines.length) return fail('Cole os comandos da rodada.');
+  const p = game.private;
+  const wasFinalPhase = p.phase === 'final';
+  const actions = lines.map(x => typeof x === 'string' ? parseActionLine(x) : x);
+  const bySource = new Map();
+  for (const a of actions) {
+    const source = p.cards.find(c => c.number === Number(a.source));
+    const target = p.cards.find(c => c.number === Number(a.target));
+    if (!source || !target || !source.active || !target.active) return fail(`Carta inválida ou fora da partida: ${a.source} > ${a.target}.`);
     if (source.number === target.number) return fail('Uma carta não pode mirar nela mesma.');
-    actionsBySource.set(source.number, (actionsBySource.get(source.number) || 0) + 1);
+    if (!['attack', 'defense', 'denunciation'].includes(a.type)) return fail('Tipo de ação inválido.');
+    bySource.set(source.number, (bySource.get(source.number) || 0) + 1);
   }
-
-  if (state.phase === 'normal') {
-    const activeParticipants = state.participants.filter(participant =>
-      state.cards.some(card => card.active && card.ownerId === participant.id)
-    );
-    for (const participant of activeParticipants) {
-      const ownedActiveCards = state.cards
-        .filter(card => card.active && card.ownerId === participant.id)
-        .map(card => card.number);
-      const participantActions = actions.filter(action => ownedActiveCards.includes(action.source));
-      const types = participantActions.map(action => action.type).sort().join(',');
-      if (participantActions.length !== 3 || types !== 'attack,defense,denunciation') {
-        return fail(`${participant.name}: envie exatamente um ataque, uma defesa e uma denúncia.`);
-      }
+  if (p.phase === 'normal') {
+    const expectedOwners = p.participants.filter(x => p.cards.some(c => c.active && c.ownerId === x.id));
+    for (const owner of expectedOwners) {
+      const ownerCards = p.cards.filter(c => c.active && c.ownerId === owner.id).map(c => c.number);
+      const ownerActions = actions.filter(a => ownerCards.includes(Number(a.source)));
+      const types = ownerActions.map(a => a.type).sort().join(',');
+      if (ownerActions.length !== 3 || types !== 'attack,defense,denunciation') return fail(`${owner.name}: envie exatamente um ataque, uma defesa e uma denúncia.`);
     }
-    if (actions.length !== activeParticipants.length * 3) return fail('A rodada contém ações a mais ou a menos.');
-  } else if (state.phase === 'final') {
-    const activeCards = state.cards.filter(card => card.active);
-    if (actions.length !== activeCards.length || activeCards.some(card => actionsBySource.get(card.number) !== 1)) {
-      return fail('Na fase final, cada carta ativa deve enviar exatamente uma ação.');
-    }
+    if (actions.length !== expectedOwners.length * 3) return fail('A rodada contém ações a mais ou a menos.');
   } else {
-    return fail('A fase atual da partida é inválida.', 409);
+    const activeCards = p.cards.filter(c => c.active);
+    if (actions.length !== activeCards.length || activeCards.some(c => bySource.get(c.number) !== 1)) return fail('Na fase final, cada carta ativa deve enviar exatamente uma ação.');
   }
-
-  const thiefCard = state.cards.find(card => card.active && state.roles[card.number] === 'thief');
-  const policeCard = state.cards.find(card => card.active && state.roles[card.number] === 'police');
-  if (!thiefCard || !policeCard) return fail('Papéis secretos inconsistentes; a rodada não foi processada.', 409);
-
-  state.round += 1;
+  p.round += 1;
   if (game.status === 'waiting') game.status = 'active';
-  state.lastActions = actions;
-
-  const correctReports = actions.filter(action =>
-    action.type === 'denunciation' &&
-    action.target === thiefCard.number &&
-    state.roles[action.source] === 'victim'
-  );
+  p.lastActions = actions;
+  const roles = p.roles;
+  const thiefCard = p.cards.find(c => c.active && roles[c.number] === 'thief');
+  const policeCard = p.cards.find(c => c.active && roles[c.number] === 'police');
+  if (!thiefCard || !policeCard) return fail('Papéis secretos inconsistentes; a rodada não foi processada.');
+  const correctReports = actions.filter(a => a.type === 'denunciation' && Number(a.target) === thiefCard.number && roles[Number(a.source)] === 'victim');
   if (correctReports.length) {
     const reporter = correctReports[0].source;
-    const otherVictims = state.cards.filter(card =>
-      card.active && state.roles[card.number] === 'victim' && card.number !== reporter
-    );
-    const markCount = state.cards.filter(card => card.active).length === 4 ? 1 : 2;
-    const shuffledVictims = [...otherVictims].sort(() => Math.random() - 0.5);
-    state.marked = [...new Set([thiefCard.number, ...shuffledVictims.slice(0, markCount).map(card => card.number)])];
-    state.lastCorrectReporter = reporter;
-    state.events.push('Uma denúncia correta revelou suspeitos.');
+    const otherVictims = p.cards.filter(c => c.active && roles[c.number] === 'victim' && c.number !== Number(reporter));
+    const markCount = p.cards.filter(c => c.active).length === 4 ? 1 : 2;
+    const marked = [thiefCard.number, ...otherVictims.slice().sort(() => Math.random() - .5).slice(0, markCount).map(c => c.number)];
+    p.marked = [...new Set(marked)];
+    p.events.push('Uma denúncia correta revelou suspeitos.');
+    p.lastCorrectReporter = Number(reporter);
   }
-
-  const policeDefense = actions.find(action => action.type === 'defense' && action.source === policeCard.number);
-  const protectedCardNumber = policeDefense ? policeDefense.target : null;
-  const thiefAttack = actions.find(action => action.type === 'attack' && action.source === thiefCard.number);
-  let captured = false;
-  let eliminatedVictim = null;
-
+  const protection = actions.find(a => a.type === 'defense' && Number(a.source) === policeCard.number);
+  const protectedNo = protection ? Number(protection.target) : null;
+  const thiefAttack = actions.find(a => a.type === 'attack' && Number(a.source) === thiefCard.number);
+  let captured = false, eliminatedVictim = null;
   if (thiefAttack) {
-    const target = state.cards.find(card => card.number === thiefAttack.target);
+    const target = p.cards.find(c => c.number === Number(thiefAttack.target));
     if (target.number === policeCard.number) {
-      eliminate(thiefCard, 'thief');
-      captured = true;
-      state.events.push('O ladrão atacou o policial e foi capturado automaticamente.');
-    } else if (protectedCardNumber === target.number) {
-      state.events.push('Essa carta está sob minha proteção.');
-    } else if (state.roles[target.number] === 'victim') {
-      eliminate(target, 'victim');
-      eliminatedVictim = target.number;
-      state.events.push(`A carta ${target.number} foi eliminada.`);
+      eliminate(thiefCard, 'thief'); captured = true;
+      p.events.push('O ladrão atacou o policial e foi capturado automaticamente.');
+    } else if (protectedNo === target.number) {
+      p.events.push('Essa carta está sob minha proteção.');
+    } else if (roles[target.number] === 'victim') {
+      eliminate(target, 'victim'); eliminatedVictim = target.number;
+      p.events.push(`A carta ${target.number} foi eliminada.`);
     }
   }
-
-  updateOwners(state);
-
+  updateOwners(p);
   if (captured) {
-    state.events.push('Ladrão capturado.');
-    const remainingAfterCapture = state.cards.filter(card => card.active).length;
-    if (remainingAfterCapture > 4) {
-      if (!reallocate(state)) game.status = 'paused';
+    p.events.push('Ladrão capturado.');
+    if (p.cards.filter(c => c.active).length > 4) {
+      // Antes da fase final, os papéis são realocados entre as cartas sobreviventes.
+      if (!reallocate(p)) game.status = 'paused';
+      else { p.lastCorrectReporter = null; }
     } else {
-      const decisiveReport = Number.isInteger(state.lastCorrectReporter) ? state.lastCorrectReporter : null;
-      if (decisiveReport !== null) {
-        makeRanking(state, 'special-denunciation', thiefCard.number, policeCard.number, decisiveReport, null);
-      } else {
-        makeRanking(state, 'police-capture', thiefCard.number, policeCard.number, null, eliminatedVictim);
-      }
-      game.status = 'finished';
-      state.phase = 'finished';
-      state.events.push('Partida encerrada.');
-      for (const card of state.cards) {
-        if (!card.revealed) {
-          card.revealed = true;
-          card.revealedRole = state.roles[card.number];
-        }
-      }
+      const special = Boolean(p.lastCorrectReporter && correctReports.length);
+      if (special) makeRanking(p, 'special-denunciation', thiefCard.number, policeCard.number, p.lastCorrectReporter, p.marked.find(n => n !== thiefCard.number && n !== policeCard.number));
+      else makeRanking(p, 'police-capture', thiefCard.number, policeCard.number, null, eliminatedVictim);
+      game.status = 'finished'; p.phase = 'finished'; p.events.push('Partida encerrada.');
+      for (const c of p.cards) if (!c.revealed) { c.revealed = true; c.revealedRole = roles[c.number]; }
     }
   } else if (eliminatedVictim && wasFinalPhase) {
-    makeRanking(state, 'thief-escape', thiefCard.number, policeCard.number, null, eliminatedVictim);
-    game.status = 'finished';
-    state.phase = 'finished';
-    state.events.push('O ladrão eliminou uma vítima e escapou. Partida encerrada.');
-    for (const card of state.cards) {
-      if (!card.revealed) {
-        card.revealed = true;
-        card.revealedRole = state.roles[card.number];
-      }
-    }
+    // Condição B: na fase final, o ladrão elimina uma vítima sem ser capturado.
+    makeRanking(p, 'thief-escape', thiefCard.number, policeCard.number, null, eliminatedVictim);
+    game.status = 'finished'; p.phase = 'finished';
+    p.events.push('O ladrão eliminou uma vítima e escapou. Partida encerrada.');
+    for (const c of p.cards) if (!c.revealed) { c.revealed = true; c.revealedRole = roles[c.number]; }
   }
-
-  const remaining = state.cards.filter(card => card.active).length;
-  if (game.status !== 'finished' && game.status !== 'paused' && remaining === 4) {
-    state.phase = 'final';
-    state.events.push('Fase final iniciada: restam quatro cartas.');
-  }
-
-  const publicSnapshot = publicState(game);
-  await env.DB.batch([
-    env.DB.prepare(
-      'UPDATE games SET status = ?, public_state = ?, private_state = ?, updated_at = CURRENT_TIMESTAMP WHERE room_id = ?'
-    ).bind(game.status, JSON.stringify(publicSnapshot), JSON.stringify(state), roomId),
-    env.DB.prepare(
-      'INSERT INTO actions (room_id, actor_uid, round_no, action_json) VALUES (?, ?, ?, ?)'
-    ).bind(roomId, ADMIN_UID, state.round, JSON.stringify(actions))
-  ]);
-
-  return json({
-    ok: true,
-    round: state.round,
-    phase: state.phase,
-    status: game.status,
-    remainingCards: remaining,
-    public: publicSnapshot
-  });
-}
-
-async function getPublicLive(env, roomId) {
-  const game = await loadGame(env, roomId);
-  if (!game) return fail('Live não encontrada.', 404);
-  return json({ ok: true, ...publicState(game) });
-}
-
-async function getAdminLive(request, env, roomId) {
-  const game = await adminGame(request, env, roomId);
-  return json({
-    ok: true,
-    ...publicState(game),
-    privateParticipants: game.private.participants,
-    privateRoles: game.private.roles,
-    privateEvents: game.private.events,
-    lastActions: game.private.lastActions
-  });
-}
-
-async function resetLive(request, env, roomId) {
-  const game = await adminGame(request, env, roomId);
-  const state = game.private;
-  state.cards = makeCards(state.participants);
-  state.roles = assignRoles(state.cards);
-  state.participants = state.participants.map(participant => ({ ...participant, active: true }));
-  state.round = 0;
-  state.phase = 'normal';
-  state.marked = [];
-  state.events = ['Partida reiniciada.'];
-  state.ranking = null;
-  state.lastActions = [];
-  state.lastCorrectReporter = null;
-  game.status = 'waiting';
+  const remaining = p.cards.filter(c => c.active).length;
+  if (game.status !== 'finished' && remaining === 4) { p.phase = 'final'; p.events.push('Fase final iniciada: restam quatro cartas.'); }
   await saveGame(env, game);
-  return json({ ok: true, message: 'Partida reiniciada.', public: publicState(game) });
+  await env.DB.prepare('INSERT INTO actions(room_id,actor_uid,round_no,action_json) VALUES(?,?,?,?)')
+    .bind(roomId, ADMIN_UID, p.round, JSON.stringify(actions)).run();
+  return json({ ok: true, round: p.round, phase: p.phase, status: game.status, remainingCards: remaining, public: publicState(game) });
 }
-
 export default {
   async fetch(request, env) {
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-
-    const url = new URL(request.url);
-    const path = url.pathname.replace(/\/+$/, '') || '/';
-
+    if (request.method === 'OPTIONS') return new Response(null, { headers: CORS });
+    const url = new URL(request.url), path = url.pathname;
     try {
-      if (path === '/health' && request.method === 'GET') {
-        return json({ ok: true, service: 'sherbluss-games', version: '1.0.1' });
+      if (path === '/health' && request.method === 'GET') return json({ ok: true, service: 'sherbluss-games', version: '1.0.0' });
+      if (path === '/api/sequestro-bias/live/create' && request.method === 'POST') return await createLive(request, env);
+      const roomStart = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/start$/i);
+      if (roomStart && request.method === 'POST') return await startFirestoreRoom(request, env, decodeURIComponent(roomStart[1]));
+      const roomPublic = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/public$/i);
+      if (roomPublic && request.method === 'GET') {
+        const game = await loadGame(env, decodeURIComponent(roomPublic[1]), 'multiplayer');
+        if (!game) return fail('Partida multiplayer não encontrada.', 404);
+        return json({ ok:true, ...publicState(game) });
       }
-
-      if (path === '/api/sequestro-bias/live/create' && request.method === 'POST') {
-        return await createLive(request, env);
+      const pub = path.match(/^\/api\/sequestro-bias\/live\/([A-Z0-9]+)\/public$/i);
+      if (pub && request.method === 'GET') {
+        const game = await loadGame(env, pub[1]);
+        if (!game) return fail('Live não encontrada.', 404);
+        return json({ ok: true, ...publicState(game) });
       }
-
-      const publicMatch = path.match(/^\/api\/sequestro-bias\/live\/([A-Z0-9]+)\/public$/i);
-      if (publicMatch && request.method === 'GET') {
-        return await getPublicLive(env, publicMatch[1].toUpperCase());
+      const admin = path.match(/^\/api\/sequestro-bias\/live\/([A-Z0-9]+)\/admin$/i);
+      if (admin && (request.method === 'GET' || request.method === 'POST')) {
+        const game = await adminGame(request, env, admin[1]);
+        return json({ ok: true, ...publicState(game), participants: game.private.participants, roles: game.private.roles, events: game.private.events, lastActions: game.private.lastActions });
       }
-
-      const adminMatch = path.match(/^\/api\/sequestro-bias\/live\/([A-Z0-9]+)\/admin$/i);
-      if (adminMatch && request.method === 'GET') {
-        return await getAdminLive(request, env, adminMatch[1].toUpperCase());
+      const round = path.match(/^\/api\/sequestro-bias\/live\/([A-Z0-9]+)\/round$/i);
+      if (round && request.method === 'POST') return await submitRound(request, env, round[1]);
+      const reset = path.match(/^\/api\/sequestro-bias\/live\/([A-Z0-9]+)\/reset$/i);
+      if (reset && request.method === 'POST') {
+        const game = await adminGame(request, env, reset[1]);
+        const p = game.private;
+        p.cards = makeCards(p.participants); p.roles = assignRoles(p.cards); p.round = 0; p.phase = 'normal'; p.marked = []; p.events = ['Partida reiniciada.']; p.ranking = null; p.lastActions = []; p.lastCorrectReporter = null;
+        game.status = 'waiting'; await saveGame(env, game); return json({ ok: true, message: 'Partida reiniciada.' });
       }
-
-      const roundMatch = path.match(/^\/api\/sequestro-bias\/live\/([A-Z0-9]+)\/round$/i);
-      if (roundMatch && request.method === 'POST') {
-        return await submitRound(request, env, roundMatch[1].toUpperCase());
-      }
-
-      const resetMatch = path.match(/^\/api\/sequestro-bias\/live\/([A-Z0-9]+)\/reset$/i);
-      if (resetMatch && request.method === 'POST') {
-        return await resetLive(request, env, resetMatch[1].toUpperCase());
-      }
-
       return fail('Rota não encontrada.', 404);
     } catch (error) {
-      const status = Number.isInteger(error.status) ? error.status : 500;
-      if (status >= 500) return fail('O motor do jogo encontrou um erro interno. Tente novamente.', status);
-      return fail(error.message || 'Não foi possível concluir a operação.', status);
+      return fail(error.message || 'Erro interno no motor do jogo.', error.status || 400);
     }
   }
 };
