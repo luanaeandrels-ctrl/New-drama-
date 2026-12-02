@@ -3886,6 +3886,18 @@
         window.openSequestroBiasLiveAdmin();
         return;
       }
+      if (mode === 'multiplayer') {
+        panel.innerHTML = `
+          <section class="sb-bias-lobby-box" id="sbMultiplayerHome">
+            <h4>🎮 Multiplayer SherBluss</h4>
+            <p class="sb-room-muted">Crie uma sala para reunir os participantes ou entre em uma sala que já esteja aberta.</p>
+            <div class="sb-bias-actions">
+              <button type="button" class="btn-pill-gold" onclick="showSequestroBiasLobby('criar')">Criar sala</button>
+              <button type="button" class="btn-pill-gold" onclick="showSequestroBiasLobby('entrar')">Entrar em uma sala</button>
+            </div>
+            <div id="sequestroBiasLobbyPanel"></div>
+          </section>`;
+      }
     };
 
     window.openSequestroBiasLiveAdmin = function() {
@@ -4190,6 +4202,9 @@
       ];
       panel.innerHTML = `
         <div class="sb-bias-lobby-box">
+          <div class="sb-bias-actions" style="justify-content:flex-start;margin:0 0 10px">
+            <button type="button" class="btn-pill-gold" onclick="showSequestroBiasPanel('multiplayer')">← Voltar</button>
+          </div>
           <h4>${intent === 'criar' ? 'Criar uma sala' : 'Entrar em uma sala'}</h4>
           <div class="sb-bias-category-grid">
             ${categories.map(([key, label]) => `
