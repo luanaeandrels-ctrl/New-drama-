@@ -86,13 +86,15 @@ function parseParticipants(chatText, count) {
   if (lines.length < count) throw new Error(`Cole os nomes dos ${count} participantes, um por linha.`);
   return lines.slice(0, count).map((line, i) => {
     const [rawName, rawUrls = ''] = line.split('|');
-    const urls = rawUrls.split(',').map(x => x.trim()).filter(Boolean).slice(0, 5);
+    const urls = rawUrls.split(',').map(x => x.trim()).filter(Boolean).slice(0, 10);
     if (urls.some(u => !/^https:\/\//i.test(u) && !/^\.\.?\//.test(u))) throw new Error(`URL de foto inválida para ${rawName || `participante ${i + 1}`}. Use endereço HTTPS.`);
     return { id: `p${i + 1}`, name: safeName(rawName) || `Participante ${i + 1}`, photoUrls: urls };
   });
 }
+function cardsPerPlayer(count) { return count === 2 ? 10 : count === 3 ? 7 : 5; }
 function makeCards(participants) {
-  return participants.flatMap((p, pi) => Array.from({ length: 5 }, (_, ci) => ({
+  const cardCount = cardsPerPlayer(participants.length);
+  return participants.flatMap((p, pi) => Array.from({ length: cardCount }, (_, ci) => ({
     number: pi * 5 + ci + 1, ownerId: p.id, ownerName: p.name,
     imageUrl: p.photoUrls[ci] || null,
     back: `./jogos/jogo-1/verso${((pi * 5 + ci) % 4) + 1}.png`,
@@ -133,9 +135,10 @@ function publicState(game) {
   };
 }
 function parseActionLine(line) {
-  const m = String(line).trim().match(/^(\d{1,3})\s*(?:>|→|-)\s*(\d{1,3})\s+(ataque|atacar|attack|defesa|defender|defense|den[uú]ncia|denunciar|denunciation)$/i);
-  if (!m) throw new Error(`Comando inválido: "${line}". Use: 06 > 18 ataque`);
-  const kind = m[3].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const m = String(line).trim().match(/^(\d{1,3})\s*(?:>|→|-)\s*(\d{1,3})\s*(\*|#|!|ataque|atacar|attack|defesa|defender|defense|den[uú]ncia|denunciar|denunciation)$/i);
+  if (!m) throw new Error(`Comando inválido: "${line}". Use: 06 > 18 #`);
+  const raw = m[3].toLowerCase();
+  const kind = raw === '*' ? 'defesa' : raw === '#' ? 'ataque' : raw === '!' ? 'denuncia' : raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   return { source: Number(m[1]), target: Number(m[2]), type: kind.startsWith('ata') || kind === 'attack' ? 'attack' : kind.startsWith('def') ? 'defense' : 'denunciation' };
 }
 function eliminate(card, role) {
@@ -210,7 +213,7 @@ async function createLive(request, env) {
   if (!isAdmin(user)) return fail('Somente a administração principal pode criar uma Live.', 403);
   const b = await request.json().catch(() => ({}));
   const count = Number(b.participantCount);
-  if (!Number.isInteger(count) || count < 4 || count > 20) return fail('Escolha entre 4 e 20 participantes.');
+  if (!Number.isInteger(count) || count < 2 || count > 20) return fail('Escolha entre 2 e 20 participantes.');
   const participants = parseParticipants(b.chatText, count);
   const cards = makeCards(participants);
   const roles = assignRoles(cards);
@@ -255,7 +258,8 @@ function firestoreToken(request) {
 }
 function assetUrl(category, entry) {
   const folder = String(entry.folder || '');
-  const parts = [`jogos/jogo-1/${category}`];
+  const resolvedCategory = String(entry.category || category);
+  const parts = [`jogos/jogo-1/${resolvedCategory}`];
   if (folder) parts.push(folder.replace(/^\/+|\/+$/g, ''));
   parts.push(String(entry.file || entry.src || ''));
   return SITE_ROOT + '/' + parts.join('/').split('/').map((part, i) => i < 3 ? part : encodeURIComponent(part)).join('/');
@@ -280,19 +284,22 @@ async function startFirestoreRoom(request, env, roomId) {
     player.publicHandle = safePublicHandle(profileHandle || player.handle);
     return player;
   }));
-  if (players.length < Number(room.minPlayers || 4)) return fail(`São necessários pelo menos ${Number(room.minPlayers || 4)} participantes.`);
+  if (players.length < Number(room.minPlayers || 2)) return fail(`São necessários pelo menos ${Number(room.minPlayers || 2)} participantes.`);
   if (players.length > Number(room.maxPlayers || 20)) return fail('A sala ultrapassou o limite de participantes.');
-  if (players.some(p => p.ready !== true || !Array.isArray(p.selectedNumbers) || p.selectedNumbers.length !== 5)) return fail('Todos os participantes precisam confirmar seus cinco números.');
+  const cardCount = cardsPerPlayer(players.length);
+  if (players.length !== Number(room.maxPlayers || players.length)) return fail('A sala precisa estar completa antes de iniciar.');
+  if (players.some(p => p.ready !== true || !Array.isArray(p.selectedNumbers) || p.selectedNumbers.length !== cardCount)) return fail(`Todos os participantes precisam confirmar ${cardCount} números.`);
   const allNumbers = players.flatMap(p => p.selectedNumbers.map(Number));
-  const maxNumber = Number(room.maxPlayers || 20) * 5;
+  const maxNumber = players.length * cardCount;
   if (allNumbers.some(n => !Number.isInteger(n) || n < 1 || n > maxNumber) || new Set(allNumbers).size !== allNumbers.length) return fail('Há números inválidos ou repetidos entre os participantes. Atualize a sala e confirme os números novamente.');
   const category = String(room.category || '');
-  if (!['atores-asiaticos','atrizes-asiaticas','atores-ocidentais','atrizes-ocidentais'].includes(category)) return fail('Categoria de artistas da sala inválida.');
+  if (!['atores-asiaticos','atrizes-asiaticas','atores-ocidentais','atrizes-ocidentais','geral-misto'].includes(category)) return fail('Categoria de artistas da sala inválida.');
   const manifestResponse = await fetch(`${SITE_ROOT}/jogos/jogo-1/manifest.json`, { cf: { cacheTtl: 300 } });
   if (!manifestResponse.ok) return fail('Não consegui carregar o manifesto de artistas do SherBluss.');
   const manifest = await manifestResponse.json();
   const includeMini = String(room.gameVersion || '') === '1.0-mini';
-  const pool = (manifest.categories?.[category] || []).filter(x => includeMini || !x.miniDrama);
+  const categoryKeys = category === 'geral-misto' ? (manifest.generalCategories || ['atrizes-asiaticas','atores-asiaticos','atrizes-ocidentais','atrizes-ocidentais']) : [category];
+  const pool = categoryKeys.flatMap(key => (manifest.categories?.[key] || []).map(entry => ({...entry, category:key}))).filter(x => includeMini || !x.miniDrama);
   if (pool.length < allNumbers.length) return fail(`A categoria ${category} tem ${pool.length} artistas disponíveis, mas esta sala precisa de ${allNumbers.length}. Adicione imagens ao manifesto antes de iniciar.`);
   const shuffled = pool.slice().sort(() => Math.random() - 0.5);
   const cards = [];
@@ -321,7 +328,7 @@ async function startFirestoreRoom(request, env, roomId) {
 async function submitRound(request, env, roomId) {
   const game = await adminGame(request, env, roomId);
   const b = await request.json().catch(() => ({}));
-  const lines = Array.isArray(b.actions) ? b.actions : String(b.commands || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  const lines = Array.isArray(b.actions) ? b.actions : String(b.commands || '').split(/[，,\r\n]+/).map(x => x.trim()).filter(Boolean);
   return processRound(game, env, roomId, lines, ADMIN_UID);
 }
 async function submitMultiplayerActions(request, env, roomId) {
@@ -333,7 +340,7 @@ async function submitMultiplayerActions(request, env, roomId) {
   if (game.status === 'finished') return fail('A partida já terminou.');
   if (game.status === 'paused') return fail('A partida está pausada.');
   const b = await request.json().catch(() => ({}));
-  const lines = Array.isArray(b.actions) ? b.actions : String(b.commands || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  const lines = Array.isArray(b.actions) ? b.actions : String(b.commands || '').split(/[，,\r\n]+/).map(x => x.trim()).filter(Boolean);
   if (!lines.length) return fail('Escreva suas ações antes de enviar.');
   let actions;
   try { actions = lines.map(x => typeof x === 'string' ? parseActionLine(x) : x); }
@@ -423,10 +430,11 @@ async function processRound(game, env, roomId, lines, actorUid) {
     const reporter = correctReports[0].source;
     const otherVictims = p.cards.filter(c => c.active && roles[c.number] === 'victim' && c.number !== Number(reporter));
     const markCount = p.cards.filter(c => c.active).length === 4 ? 1 : 2;
-    const marked = [thiefCard.number, ...otherVictims.slice().sort(() => Math.random() - .5).slice(0, markCount).map(c => c.number)];
-    p.marked = [...new Set(marked)];
+    const marked = [thiefCard.number, ...otherVictims.filter(c => c.number !== Number(reporter)).slice().sort(() => Math.random() - .5).slice(0, markCount).map(c => c.number)];
+    p.marked = [...new Set([...(p.marked || []), ...marked])];
     p.events.push('Uma denúncia correta revelou suspeitos.');
     p.lastCorrectReporter = Number(reporter);
+    p.lastCorrectReporterOwner = p.cards.find(c => c.number === Number(reporter))?.ownerId || null;
   }
   const protection = actions.find(a => a.type === 'defense' && Number(a.source) === policeCard.number);
   const protectedNo = protection ? Number(protection.target) : null;
@@ -438,21 +446,29 @@ async function processRound(game, env, roomId, lines, actorUid) {
       eliminate(thiefCard, 'thief'); captured = true;
       p.events.push('O ladrão atacou o policial e foi capturado automaticamente.');
     } else if (protectedNo === target.number) {
-      p.events.push(`O número ${target.number} está sob minha proteção.`);
+      p.events.push('Existe uma carta sob defesa.');
     } else if (roles[target.number] === 'victim') {
+      p.stolenCardsByOwner = p.stolenCardsByOwner || {};
+      p.stolenCardsByOwner[target.ownerId] = target.number;
       eliminate(target, 'victim'); eliminatedVictim = target.number;
-      p.events.push(`A carta ${target.number} foi eliminada.`);
+      p.events.push('Bias sequestrado com sucesso.');
     }
   }
   updateOwners(p);
   if (captured) {
+    const reporterOwner = p.lastCorrectReporterOwner;
+    const reporterLostNo = reporterOwner ? p.stolenCardsByOwner?.[reporterOwner] : null;
+    if (reporterLostNo) {
+      const recovered = p.cards.find(c => c.number === Number(reporterLostNo));
+      if (recovered) { recovered.active = true; recovered.revealed = true; recovered.revealedRole = 'victim'; p.stolenCardsByOwner[reporterOwner] = null; p.events.push('Denúncia certa, recuperou meu Bias.'); }
+    }
     p.events.push('Ladrão capturado.');
     if (p.cards.filter(c => c.active).length > 4) {
       // Antes da fase final, os papéis são realocados entre as cartas sobreviventes.
       if (!reallocate(p)) game.status = 'paused';
-      else { p.lastCorrectReporter = null; }
+      else { p.lastCorrectReporter = null; p.lastCorrectReporterOwner = null; }
     } else {
-      const special = Boolean(p.lastCorrectReporter && correctReports.length);
+      const special = Boolean(p.lastCorrectReporter);
       if (special) makeRanking(p, 'special-denunciation', thiefCard.number, policeCard.number, p.lastCorrectReporter, p.marked.find(n => n !== thiefCard.number && n !== policeCard.number));
       else makeRanking(p, 'police-capture', thiefCard.number, policeCard.number, null, eliminatedVictim);
       game.status = 'finished'; p.phase = 'finished'; p.events.push('Partida encerrada.');
