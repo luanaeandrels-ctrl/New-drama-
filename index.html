@@ -4026,6 +4026,18 @@
       }
     };
 
+    function sbActionArtForReveal(resultType, artistCategory) {
+      const art=window.SEQUESTRO_BIAS_ASSETS?.actionArt;
+      if(!art)return null;
+      if(resultType==='protection')return art.universalProtection?'./jogos/jogo-1/'+art.universalProtection:null;
+      const index={correctDenunciation:0,attackFailed:1,sequesterSuccess:2,recovery:3}[resultType];
+      if(index===undefined)return null;
+      const asian=String(artistCategory||'').includes('asiatic');
+      const set=asian?art.bias:art.idol;
+      const path=set?.[index];
+      return path?'./jogos/jogo-1/'+path:null;
+    }
+
     window.openSequestroBias = function() {
       const originalMount = document.getElementById('mount-segunda');
       if (!window.__sbBiasOriginalTileHTML && originalMount) {
@@ -4870,9 +4882,21 @@
           const split=Math.ceil(others.length/2),left=others.slice(0,split),right=others.slice(split);
           const cards=(game.cards||[]).slice().sort((a,b)=>a.number-b.number);
           const cardBacks=window.SEQUESTRO_BIAS_ASSETS?.cardBacks||['verso1.png','verso2.png','verso3.png','verso4.png'];
+          if(window.__sbMpRevealRoom!==roomId){window.__sbMpRevealRoom=roomId;window.__sbMpRevealSeen=new Set();}
+          const revealSeen=window.__sbMpRevealSeen||(window.__sbMpRevealSeen=new Set());
+          const revealQueue=[];
+          const reveals=Array.isArray(game.reveals)?game.reveals:[];
           const cardHtml=cards.map(c=>{
-            const src=c.imageUrl||'./jogos/jogo-1/'+cardBacks[(Number(c.number||1)-1)%cardBacks.length];
-            return '<div class="sb-mp-card'+(c.active?'':' is-out')+'"><img loading="lazy" src="'+esc(src)+'" alt="Carta '+c.number+'"><b>'+String(c.number).padStart(2,'0')+'</b></div>';
+            const backSrc='./jogos/jogo-1/'+cardBacks[(Number(c.number||1)-1)%cardBacks.length];
+            const reveal=reveals.find(r=>Number(r.cardNumber)===Number(c.number));
+            const revealKey=String(game.round||0)+'|'+c.number+'|'+(reveal?.resultType||'');
+            const shouldAnimate=Boolean(reveal&&!revealSeen.has(revealKey));
+            if(shouldAnimate)revealSeen.add(revealKey);
+            const artSrc=reveal?sbActionArtForReveal(reveal.resultType,c.artistCategory):null;
+            const actorSrc=reveal?.imageUrl||c.imageUrl||'';
+            const src=shouldAnimate&&artSrc?artSrc:(c.imageUrl||backSrc);
+            if(shouldAnimate&&artSrc)revealQueue.push({number:c.number,actorSrc,backSrc,keepActor:!c.active});
+            return '<div class="sb-mp-card'+(c.active?'':' is-out')+(shouldAnimate&&artSrc?' is-revealing':'')+'" data-sb-reveal-card="'+c.number+'"><img loading="lazy" src="'+esc(src)+'" alt="Carta '+c.number+'"><b>'+String(c.number).padStart(2,'0')+'</b></div>';
           }).join('');
           const playerColors=['#f472b6','#60a5fa','#a78bfa','#34d399','#fbbf24','#fb7185','#22d3ee','#c084fc','#a3e635','#f97316','#818cf8','#2dd4bf'];
           const colorFor=p=>playerColors[Math.max(0,participants.findIndex(x=>x.id===p.id))%playerColors.length];
@@ -4895,6 +4919,7 @@
           const focusInput=board.querySelector('#sbMpActionInput')===document.activeElement;
           const inputValue=board.querySelector('#sbMpActionInput')?.value||'';
           board.innerHTML='<div class="sb-mp-board"><aside class="sb-mp-side">'+left.map(playerHtml).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main><aside class="sb-mp-side">'+right.map(playerHtml).join('')+'</aside></div><div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 #':'3 > 7 *, 2 > 5 #, 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+hostControls;
+          revealQueue.forEach(item=>{const el=board.querySelector('[data-sb-reveal-card="'+item.number+'"]');const img=el?.querySelector('img');if(!img)return;window.setTimeout(()=>{if(item.actorSrc)img.src=item.actorSrc;},620);window.setTimeout(()=>{if(!item.keepActor)img.src=item.backSrc;el?.classList.remove('is-revealing');},1550);});
           window.sbMpEnsureNativeLeave(roomId);
           const newCards=board.querySelector('.sb-mp-cards');if(newCards)newCards.scrollTop=scrollTop;
           const newInput=board.querySelector('#sbMpActionInput');if(newInput){newInput.value=inputValue;newInput.dataset.roomId=roomId;const fit=()=>{newInput.style.height='36px';newInput.style.height=Math.min(112,Math.max(36,newInput.scrollHeight))+'px';};fit();newInput.addEventListener('input',fit);newInput.addEventListener('focus',()=>board.classList.add('sb-mp-chat-focused'));newInput.addEventListener('blur',()=>{board.classList.remove('sb-mp-chat-focused');newInput.style.height='36px';});newInput.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();window.sbMpSubmitActions(newInput.dataset.roomId);}});if(focusInput)newInput.focus();}
