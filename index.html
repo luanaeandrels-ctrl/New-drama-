@@ -4071,10 +4071,11 @@
             <input id="sbLiveNameInput" type="text" autocomplete="off" placeholder="Ex.: GPT 1,4,7,8,3" style="width:100%;box-sizing:border-box;margin-top:6px" onkeydown="if(event.key==='Enter'){event.preventDefault();sbLiveAddParticipant();}">
             <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;align-items:center">
               <button type="button" class="btn-pill-gold" onclick="sbLiveAddParticipant()">Adicionar nome e números</button>
+              <button type="button" class="btn-pill-gold" onclick="sbLiveDistributeRemaining()">Distribuir cartas restantes</button>
               <button type="button" class="btn-pill-gold" onclick="sbLiveSaveParticipants()">Salvar participantes</button>
               <span id="sbLiveParticipantCounter">0 participantes adicionados</span>
             </div>
-            <span class="sb-live-number-hint">Formato: GPT 1,4,7,8,3 — nome seguido de cinco números de cartas, separados por vírgula.</span>
+            <span class="sb-live-number-hint">Formato: GPT 1,4,7,8,3 — escolha até cinco números; os que faltarem podem ser distribuídos aleatoriamente.</span>
             <div class="sb-live-admin-columns">
               <section class="sb-live-pocket" aria-label="Prévia pocket da sala">
                 <div class="sb-live-pocket-head"><h4>👀 Prévia pocket da sala</h4><span>Somente no painel admin</span></div>
@@ -4117,13 +4118,13 @@
       const list = window.__sbLiveParticipants;
       for (const part of parts) {
         if (list.length >= 20) break;
-        const match = part.match(/^(.*?)\s+(\d+\s*(?:,\s*\d+){4})$/);
+        const match = part.match(/^(.*?)\s+(\d+(?:\s*,\s*\d+){0,4})$/);
         const name = (match ? match[1] : part).trim();
         const numbers = match ? match[2].split(',').map(value => Number(value.trim())) : [];
         if (!name) continue;
-        if (match && (numbers.some(n => !Number.isInteger(n) || n < 1) || new Set(numbers).size !== 5)) {
+        if (match && (numbers.some(n => !Number.isInteger(n) || n < 1) || new Set(numbers).size !== numbers.length)) {
           const status = document.getElementById('sbLiveAdminStatus');
-          if (status) status.textContent = 'Use cinco números diferentes, separados por vírgula.';
+          if (status) status.textContent = 'Use números diferentes, separados por vírgula.';
           return;
         }
         list.push({name,numbers});
@@ -4148,6 +4149,42 @@
     window.sbLiveRemoveParticipant = function(index) {
       window.__sbLiveParticipants.splice(index, 1);
       window.sbLiveRenderParticipants();
+    };
+
+    window.sbLiveDistributeRemaining = async function() {
+      const list=window.__sbLiveParticipants||[];
+      const count=Number(document.getElementById('sbLiveCount')?.value||4);
+      const status=document.getElementById('sbLiveAdminStatus');
+      if(list.length<count){if(status)status.textContent='Adicione os participantes antes de distribuir as cartas.';return;}
+      try{
+        if(status)status.textContent='Contando cartas disponíveis e distribuindo os números restantes…';
+        const includeMiniDrama=!!document.getElementById('sbLiveIncludeMiniDrama')?.checked;
+        const categories=['atrizes-asiaticas','atores-asiaticos','atrizes-ocidentais','atores-ocidentais'];
+        let total=0;
+        for(const category of categories){
+          const items=await sbLoadCategoryPhotos(category,includeMiniDrama);
+          total+=items.filter(item=>new URL(item.src,location.href).href.startsWith('https://')).length;
+        }
+        const participants=list.slice(0,count);
+        const used=participants.flatMap(item=>typeof item==='string'?[]:(item.numbers||[]));
+        if(used.some(n=>!Number.isInteger(n)||n<1||n>total)||new Set(used).size!==used.length){
+          if(status)status.textContent='Há números repetidos ou fora da quantidade de cartas disponíveis. Corrija antes de distribuir.';
+          return;
+        }
+        const remaining=Array.from({length:total},(_,i)=>i+1).filter(n=>!used.includes(n));
+        for(let i=remaining.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[remaining[i],remaining[j]]=[remaining[j],remaining[i]];}
+        let filled=0;
+        for(const item of participants){
+          if(typeof item==='string'){const idx=list.indexOf(item);list[idx]={name:item,numbers:remaining.splice(0,5)};filled++;continue;}
+          if(!(item.numbers||[]).length){item.numbers=remaining.splice(0,5);filled++;}
+        }
+        if(remaining.length<0||participants.some(item=>(item.numbers||[]).length!==5)){
+          if(status)status.textContent='Não há cartas suficientes para distribuir cinco por participante.';
+          return;
+        }
+        window.sbLiveRenderParticipants();
+        if(status)status.textContent=filled+' participante(s) receberam números aleatórios. As escolhas manuais foram preservadas.';
+      }catch(error){if(status)status.textContent=error.message||'Não foi possível distribuir as cartas.';}
     };
 
     window.sbLiveSaveParticipants = function() {
@@ -4209,23 +4246,21 @@
         const numbers = rawNumbers ? rawNumbers.split(',').map(value => Number(value.trim())) : [];
         return {name,numbers};
       });
-      const hasManualNumbers = parsed.some(item => item.numbers.length);
-      if (hasManualNumbers && parsed.some(item => item.numbers.length !== 5)) {
-        throw new Error('Se escolher números manualmente, informe cinco números para todos os participantes.');
+      const used = parsed.flatMap(item => item.numbers);
+      if (used.some(n => !Number.isInteger(n) || n < 1 || n > photos.length)) {
+        throw new Error(`Os números precisam estar entre 1 e ${photos.length}, que é a quantidade de cartas disponíveis.`);
       }
-      if (hasManualNumbers) {
-        const used = parsed.flatMap(item => item.numbers);
-        if (used.some(n => !Number.isInteger(n) || n < 1 || n > photos.length)) {
-          throw new Error(`Os números precisam estar entre 1 e ${photos.length}, que é a quantidade de cartas disponíveis.`);
-        }
-        if (new Set(used).size !== used.length) {
-          throw new Error('Cada número de carta só pode ser usado uma vez nesta partida.');
-        }
+      if (new Set(used).size !== used.length) {
+        throw new Error('Cada número de carta só pode ser usado uma vez nesta partida.');
       }
-      return parsed.map((item,index) => {
-        const selectedPhotos = hasManualNumbers
-          ? item.numbers.map(number => photos[number - 1])
-          : photos.slice(index * 5, index * 5 + 5);
+      const remaining = photos.map((_,index)=>index+1).filter(number=>!used.includes(number));
+      for (let i=remaining.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[remaining[i],remaining[j]]=[remaining[j],remaining[i]];}
+      for (const item of parsed) {
+        if (!item.numbers.length) item.numbers = remaining.splice(0,5);
+        if (item.numbers.length !== 5) throw new Error('Cada participante precisa receber cinco cartas.');
+      }
+      return parsed.map(item => {
+        const selectedPhotos = item.numbers.map(number => photos[number - 1]);
         return `${item.name} | ${selectedPhotos.join(',')}`;
       }).join('\n');
     }
