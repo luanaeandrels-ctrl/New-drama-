@@ -438,7 +438,7 @@ async function processRound(game, env, roomId, lines, actorUid) {
       eliminate(thiefCard, 'thief'); captured = true;
       p.events.push('O ladrão atacou o policial e foi capturado automaticamente.');
     } else if (protectedNo === target.number) {
-      p.events.push('Essa carta está sob minha proteção.');
+      p.events.push(`O número ${target.number} está sob minha proteção.`);
     } else if (roles[target.number] === 'victim') {
       eliminate(target, 'victim'); eliminatedVictim = target.number;
       p.events.push(`A carta ${target.number} foi eliminada.`);
