@@ -3854,7 +3854,7 @@
           </section>
           <div class="sb-bias-mode-grid">
             <button type="button" class="sb-bias-mode" onclick="showSequestroBiasPanel('multiplayer')"><strong>🎮 Multiplayer SherBluss</strong></button>
-            ${auth.currentUser && auth.currentUser.uid === ADMIN_UID ? `<button type="button" class="sb-bias-mode" onclick="showSequestroBiasPanel('live')"><strong>📺 Modo Live</strong></button>` : ''}
+            ${auth.currentUser && auth.currentUser.uid === ADMIN_UID ? `<button type="button" class="sb-bias-mode" onclick="openSequestroBiasLiveAdmin()"><strong>📺 Painel independente da Live</strong><span>Organize participantes, controle a partida e abra o quadro quadrado para transmissão.</span></button>` : ''}
           </div>
           <div id="sequestroBiasModePanel"></div>
         </main>`;
@@ -3863,51 +3863,80 @@
     window.showSequestroBiasPanel = function(mode) {
       const panel = document.getElementById('sequestroBiasModePanel');
       if (!panel) return;
-      if (mode === 'live' && (!auth.currentUser || auth.currentUser.uid !== ADMIN_UID)) {
-        panel.innerHTML = '';
+      if (mode === 'live') {
+        window.openSequestroBiasLiveAdmin();
         return;
       }
-      if (mode === 'multiplayer') {
-        panel.innerHTML = `
-          <section class="sb-bias-subpanel">
-            <h3>Multiplayer SherBluss</h3>
-            <div class="sb-bias-lobby-actions">
-              <button type="button" class="btn-pill-gold" onclick="showSequestroBiasLobby('entrar')">Entrar em uma sala</button>
-              <button type="button" class="btn-pill-gold" onclick="showSequestroBiasLobby('criar')">Criar uma sala</button>
-            </div>
-            <div id="sequestroBiasLobbyPanel"></div>
-          </section>`;
-        return;
-      }
-      panel.innerHTML = `
-        <section class="sb-bias-subpanel" id="sbLiveAdminPanel">
-          <h3>Modo Live — Administração privada</h3>
-          <p>Esta área é exclusiva da administração. O quadro público abre em outro link e mostra somente as cartas.</p>
-          <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">
-            <label>Quantidade de participantes<br><input id="sbLiveCount" type="number" min="4" max="20" value="4" style="width:100px"></label>
-            <button type="button" class="btn-pill-gold" onclick="sbLiveCreate()">Criar partida</button>
-          </div>
-          <label for="sbLiveChatPaste" style="display:block;margin-top:14px">Cole os participantes do chat (um por linha). Se tiver fotos, use: Nome | URL1,URL2,URL3,URL4,URL5</label>
-          <textarea id="sbLiveChatPaste" rows="7" style="width:100%;box-sizing:border-box" placeholder="Nome do participante 1&#10;Nome do participante 2&#10;Nome do participante 3&#10;Nome do participante 4"></textarea>
-          <div id="sbLiveAdminStatus" role="status" style="margin-top:10px"></div>
-          <div id="sbLiveLinks" style="margin-top:10px"></div>
-          <div id="sbLiveControls" hidden style="margin-top:18px">
-            <hr>
-            <h4>Controle da partida</h4>
-            <p id="sbLiveSummary">Carregando partida...</p>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-              <label for="sbLiveBoardSize">Tamanho do quadro público <strong id="sbLiveBoardSizeValue">90%</strong></label>
-              <input id="sbLiveBoardSize" type="range" min="40" max="100" value="90" oninput="sbLiveUpdateBoardSize(this.value)" style="min-width:180px;max-width:320px">
-              <button type="button" class="btn-pill-gold" onclick="sbLiveRefreshAdmin()">Atualizar estado</button>
-              <button type="button" class="btn-pill-gold" onclick="sbLiveReset()">Reiniciar partida</button>
-            </div>
-            <label for="sbLiveCommands" style="display:block;margin-top:14px">Comandos da rodada (um por linha; exemplo: 06 &gt; 18 ataque)</label>
-            <textarea id="sbLiveCommands" rows="8" style="width:100%;box-sizing:border-box" placeholder="06 > 18 ataque&#10;06 > 12 defesa&#10;06 > 09 denúncia"></textarea>
-            <button type="button" class="btn-pill-gold" onclick="sbLiveSubmitRound()" style="margin-top:10px">Enviar rodada</button>
-            <div id="sbLivePrivateDetails" style="margin-top:14px"></div>
-          </div>
-        </section>`;
     };
+
+    window.openSequestroBiasLiveAdmin = function() {
+      if (!auth.currentUser || auth.currentUser.uid !== ADMIN_UID) return;
+      window.expandDayGameToFullTab('segunda');
+      const stage = document.getElementById('fullGameMountBody');
+      if (!stage) return;
+      activeExpandedDayKey = null;
+      stage.innerHTML = `
+        <main class="sb-bias-screen" id="sbLiveIndependentScreen">
+          <section class="sb-bias-hero">
+            <h2>📺 Painel independente da Live</h2>
+            <p>Esta área é separada do Multiplayer. Cole os nomes do chat, escolha a quantidade e controle a transmissão por aqui.</p>
+            <button type="button" class="btn-pill-gold" onclick="openSequestroBias()">← Voltar ao Sequestro de BIAS</button>
+          </section>
+          <section class="sb-bias-subpanel" id="sbLiveAdminPanel">
+            <h3>Preparar partida</h3>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">
+              <label>Quantidade de participantes<br><input id="sbLiveCount" type="number" min="4" max="20" value="4" style="width:100px"></label>
+              <button type="button" class="btn-pill-gold" onclick="sbLiveCreate()">Criar partida</button>
+            </div>
+            <label for="sbLiveChatPaste" style="display:block;margin-top:14px">Cole os nomes dos participantes do chat, um por linha. As imagens serão carregadas das pastas do jogo que você enviar ao repositório.</label>
+            <textarea id="sbLiveChatPaste" rows="7" style="width:100%;box-sizing:border-box" placeholder="Nome do participante 1&#10;Nome do participante 2&#10;Nome do participante 3&#10;Nome do participante 4"></textarea>
+            <div id="sbLiveAdminStatus" role="status" style="margin-top:10px"></div>
+            <div id="sbLiveLinks" style="margin-top:10px"></div>
+            <div id="sbLiveControls" hidden style="margin-top:18px">
+              <hr>
+              <h4>Controle da partida</h4>
+              <p id="sbLiveSummary">Carregando partida...</p>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+                <label for="sbLiveBoardSize">Tamanho do quadro público <strong id="sbLiveBoardSizeValue">90%</strong></label>
+                <input id="sbLiveBoardSize" type="range" min="40" max="100" value="90" oninput="sbLiveUpdateBoardSize(this.value)" style="min-width:180px;max-width:320px">
+                <button type="button" class="btn-pill-gold" onclick="sbLiveRefreshAdmin()">Atualizar estado</button>
+                <button type="button" class="btn-pill-gold" onclick="sbLiveReset()">Reiniciar partida</button>
+              </div>
+              <label for="sbLiveCommands" style="display:block;margin-top:14px">Comandos da rodada (um por linha; exemplo: 06 &gt; 18 ataque)</label>
+              <textarea id="sbLiveCommands" rows="8" style="width:100%;box-sizing:border-box" placeholder="06 > 18 ataque&#10;06 > 12 defesa&#10;06 > 09 denúncia"></textarea>
+              <button type="button" class="btn-pill-gold" onclick="sbLiveSubmitRound()" style="margin-top:10px">Enviar rodada</button>
+              <div id="sbLivePrivateDetails" style="margin-top:14px"></div>
+            </div>
+          </section>
+        </main>`;
+    };
+
+    async function sbLiveAttachUploadedPhotos(chatText, count) {
+      const categories = ['atrizes-asiaticas', 'atores-asiaticos', 'atrizes-ocidentais', 'atores-ocidentais'];
+      const photos = [];
+      for (const category of categories) {
+        const items = await sbLoadCategoryPhotos(category, true);
+        for (const item of items) {
+          const absoluteUrl = new URL(item.src, location.href).href;
+          if (absoluteUrl.startsWith('https://')) photos.push(absoluteUrl);
+        }
+      }
+      if (photos.length < count * 5) {
+        throw new Error(`O manifesto do jogo precisa disponibilizar pelo menos ${count * 5} imagens para esta partida. Foram encontradas ${photos.length}.`);
+      }
+      // Embaralha sem repetir uma mesma imagem na mesma partida.
+      for (let i = photos.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [photos[i], photos[j]] = [photos[j], photos[i]];
+      }
+      const names = String(chatText || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+      if (names.length < count) throw new Error(`Cole os nomes dos ${count} participantes, um por linha.`);
+      return names.slice(0, count).map((line, index) => {
+        const name = line.split('|')[0].trim();
+        const urls = photos.slice(index * 5, index * 5 + 5).join(',');
+        return `${name} | ${urls}`;
+      }).join('\n');
+    }
 
     window.sbLiveCreate = async function() {
       const status = document.getElementById('sbLiveAdminStatus');
@@ -3919,8 +3948,9 @@
         return;
       }
       try {
-        status.textContent = 'Criando partida...';
-        const result = await sbCallGameWorker('/api/sequestro-bias/live/create', { participantCount: count, chatText });
+        status.textContent = 'Carregando as imagens enviadas e criando a partida...';
+        const chatWithPhotos = await sbLiveAttachUploadedPhotos(chatText, count);
+        const result = await sbCallGameWorker('/api/sequestro-bias/live/create', { participantCount: count, chatText: chatWithPhotos });
         window.__sbLiveRoomId = result.roomId;
         const publicUrl = sbLivePublicUrl(result.roomId, 90);
         const links = document.getElementById('sbLiveLinks');
@@ -3973,14 +4003,16 @@
         summary.textContent = `Estado: ${data.status} • Rodada: ${data.round} • Fase: ${data.phase} • Participantes: ${data.participantCount}`;
         const roles = data.privateRoles || {};
         const participants = data.privateParticipants || [];
+        // O endpoint administrativo retorna os dados privados com estes nomes.
         const cards = data.cards || [];
         const roleNames = { thief: 'Ladrão', police: 'Policial', victim: 'Vítima' };
         const privateCards = cards.map(card => {
           const role = roles[card.number] || '—';
           return `<li>Carta ${card.number} — ${sbSafeText(card.ownerName)} — <strong>${roleNames[role] || role}</strong>${card.active ? '' : ' — eliminada'}</li>`;
         }).join('');
-        const events = (data.privateEvents || []).slice(-10).map(event => `<li>${sbSafeText(event)}</li>`).join('');
-        details.innerHTML = `<h4>Papéis e cartas — somente administração</h4><ul>${privateCards}</ul><h4>Histórico</h4><ul>${events || '<li>Sem eventos ainda.</li>'}</ul>`;
+        const events = (data.privateEvents || []).slice(-10).map(event => `<li>${sbSafeText(typeof event === 'string' ? event : (event.message || event.text || JSON.stringify(event)))}</li>`).join('');
+        const participantList = participants.map(participant => `<li>${sbSafeText(participant.name || participant.id)}</li>`).join('');
+        details.innerHTML = `<h4>Participantes</h4><ul>${participantList}</ul><h4>Papéis e cartas — somente administração</h4><ul>${privateCards}</ul><h4>Histórico</h4><ul>${events || '<li>Sem eventos ainda.</li>'}</ul>`;
       } catch (error) {
         if (summary) summary.textContent = error.message || 'Não foi possível atualizar a partida.';
       }
@@ -4092,9 +4124,9 @@
     const SB_LOCAL_PLAYER_KEY = 'sherbluss_sequestro_bias_player_v1';
     const SB_ROOMS_COLLECTION = 'sequestro_bias_rooms';
 
-    // URL do Cloudflare Worker que será preenchida após a publicação.
+    // URL do Cloudflare Worker já publicado.
     // O motor e os papéis secretos ficam no Worker; o HTML nunca recebe a distribuição completa.
-    const SB_GAME_WORKER_URL = '';
+    const SB_GAME_WORKER_URL = 'https://sherbluss-games.luanaeandre-ls.workers.dev';
 
     async function sbCallGameWorker(path, payload = {}) {
       const user = auth?.currentUser;
