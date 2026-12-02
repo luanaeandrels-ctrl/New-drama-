@@ -467,6 +467,7 @@ async function processRound(game, env, roomId, lines, actorUid) {
       recoveredCard.active = true;
       recoveredCard.revealed = false;
       recoveredCard.revealedRole = null;
+      updateOwners(p);
       p.events.push('Denúncia certa, recuperou meu Bias.');
       p.lastThiefEliminatedCard = null;
     }
