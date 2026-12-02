@@ -298,7 +298,7 @@ async function startFirestoreRoom(request, env, roomId) {
   if (!manifestResponse.ok) return fail('Não consegui carregar o manifesto de artistas do SherBluss.');
   const manifest = await manifestResponse.json();
   const includeMini = String(room.gameVersion || '') === '1.0-mini';
-  const categoryKeys = category === 'geral-misto' ? (manifest.generalCategories || ['atrizes-asiaticas','atores-asiaticos','atrizes-ocidentais','atrizes-ocidentais']) : [category];
+  const categoryKeys = category === 'geral-misto' ? (manifest.generalCategories || ['atrizes-asiaticas','atores-asiaticos','atrizes-ocidentais','atores-ocidentais']) : [category];
   const pool = categoryKeys.flatMap(key => (manifest.categories?.[key] || []).map(entry => ({...entry, category:key}))).filter(x => includeMini || !x.miniDrama);
   if (pool.length < allNumbers.length) return fail(`A categoria ${category} tem ${pool.length} artistas disponíveis, mas esta sala precisa de ${allNumbers.length}. Adicione imagens ao manifesto antes de iniciar.`);
   const shuffled = pool.slice().sort(() => Math.random() - 0.5);
@@ -462,6 +462,7 @@ async function processRound(game, env, roomId, lines, actorUid) {
       const recovered = p.cards.find(c => c.number === Number(reporterLostNo));
       if (recovered) { recovered.active = true; recovered.revealed = true; recovered.revealedRole = 'victim'; p.stolenCardsByOwner[reporterOwner] = null; p.events.push('Denúncia certa, recuperou meu Bias.'); }
     }
+    updateOwners(p);
     p.events.push('Ladrão capturado.');
     if (p.cards.filter(c => c.active).length > 4) {
       // Antes da fase final, os papéis são realocados entre as cartas sobreviventes.
