@@ -341,8 +341,7 @@ async function submitMultiplayerActions(request, env, roomId) {
   if (p.phase === 'normal') {
     if (actions.length !== 3 || types !== 'attack,defense,denunciation') return fail('Envie exatamente três ações: um ataque, uma defesa e uma denúncia.');
   } else {
-    if (new Set(sourceNumbers).size !== actions.length) return fail('Cada carta ativa só pode receber uma ação na fase final.');
-    if (actions.length !== ownCards.length || ownCards.some(c => !sourceNumbers.includes(Number(c.number)))) return fail('Na fase final, envie uma ação para cada uma das suas cartas ativas.');
+    if (actions.length !== 1) return fail('Na fase pau a pau, envie apenas uma jogada por vez.');
   }
   for (const a of actions) {
     const source = p.cards.find(c => c.number === Number(a.source));
@@ -368,7 +367,7 @@ async function resolveMultiplayerRound(request, env, roomId) {
   if (game.status === 'finished' || game.status === 'paused') return fail('Esta partida não pode avançar agora.');
   const activeParticipants = p.participants.filter(x => p.cards.some(c => c.active && c.ownerId === x.id));
   const pending = p.pendingActions || {};
-  if (activeParticipants.some(x => !Array.isArray(pending[x.id]))) return fail('Ainda faltam jogadas de participantes.');
+  if (activeParticipants.some(x => !Array.isArray(pending[x.id]) || (p.phase === 'final' && pending[x.id].length !== 1))) return fail('Ainda faltam jogadas de participantes.');
   const actions = activeParticipants.flatMap(x => pending[x.id]);
   if (!actions.length) return fail('Não há jogadas para resolver.');
   return processRound(game, env, roomId, actions, user.sub);
@@ -399,8 +398,12 @@ async function processRound(game, env, roomId, lines, actorUid) {
     }
     if (actions.length !== expectedOwners.length * 3) return fail('A rodada contém ações a mais ou a menos.');
   } else {
-    const activeCards = p.cards.filter(c => c.active);
-    if (actions.length !== activeCards.length || activeCards.some(c => bySource.get(c.number) !== 1)) return fail('Na fase final, cada carta ativa deve enviar exatamente uma ação.');
+    const activeOwners = p.participants.filter(owner => p.cards.some(c => c.active && c.ownerId === owner.id));
+    if (actions.length !== activeOwners.length) return fail('Na fase pau a pau, cada participante ativo deve enviar exatamente uma jogada.');
+    for (const owner of activeOwners) {
+      const ownerActions = actions.filter(a => p.cards.some(c => c.active && c.ownerId === owner.id && c.number === Number(a.source)));
+      if (ownerActions.length !== 1) return fail(`${owner.name}: envie apenas uma jogada usando uma das suas cartas ativas.`);
+    }
   }
   p.round += 1;
   if (game.status === 'waiting') game.status = 'active';
