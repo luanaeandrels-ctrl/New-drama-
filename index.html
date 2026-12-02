@@ -4683,8 +4683,14 @@
         const room=roomSnap.data();
         if(players.length<4)throw new Error('São necessários pelo menos 4 participantes.');
         if(players.length>room.maxPlayers)throw new Error('A sala atingiu o limite de participantes.');
-        if(players.some(p=>!Array.isArray(p.selectedNumbers)||p.selectedNumbers.length!==5))throw new Error('Todos precisam confirmar exatamente 5 números.');
-        const result=await sbCallGameWorker('/api/sequestro-bias/rooms/'+encodeURIComponent(roomId)+'/start',{});
+        const pendingPlayers=players.filter(p=>p.ready!==true||!Array.isArray(p.selectedNumbers)||p.selectedNumbers.length!==5);
+        let autoAssign=false;
+        if(pendingPlayers.length){
+          const accepted=window.confirm('Nem todos os participantes escolheram e confirmaram seus cinco números.\\n\\nDeseja sortear aleatoriamente para os outros participantes?\\n\\nQuem já confirmou mantém exatamente os números escolhidos.');
+          if(!accepted)return;
+          autoAssign=true;
+        }
+        const result=await sbCallGameWorker('/api/sequestro-bias/rooms/'+encodeURIComponent(roomId)+'/start',{autoAssign});
         alert(result.message||'Solicitação enviada ao motor do Sequestro de BIAS.');
         await window.renderSequestroBiasLocalRoom(roomId);
       }catch(error){console.error(error);alert(error.message||'Não foi possível iniciar a partida.');}

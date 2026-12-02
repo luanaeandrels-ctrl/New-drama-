@@ -252,14 +252,46 @@ async function startFirestoreRoom(request, env, roomId) {
   const room = firestoreFields(roomDoc.fields || {});
   if (room.hostUid !== user.sub) return fail('Somente o criador da sala pode iniciar a partida.', 403);
   if (room.status !== 'waiting') return fail('Esta sala não está mais aguardando o início.');
+  const requestBody = await request.json().catch(() => ({}));
+  const autoAssign = requestBody.autoAssign === true;
   const playerDocs = await firestoreList(token, `sequestro_bias_rooms/${encodeURIComponent(roomId)}/players`);
   const players = playerDocs.map(d => ({ uid: d.name.split('/').pop(), ...firestoreFields(d.fields || {}) }));
   if (players.length < Number(room.minPlayers || 4)) return fail(`São necessários pelo menos ${Number(room.minPlayers || 4)} participantes.`);
   if (players.length > Number(room.maxPlayers || 20)) return fail('A sala ultrapassou o limite de participantes.');
-  if (players.some(p => p.ready !== true || !Array.isArray(p.selectedNumbers) || p.selectedNumbers.length !== 5)) return fail('Todos os participantes precisam confirmar seus cinco números.');
-  const allNumbers = players.flatMap(p => p.selectedNumbers.map(Number));
+
   const maxNumber = Number(room.maxPlayers || 20) * 5;
-  if (allNumbers.some(n => !Number.isInteger(n) || n < 1 || n > maxNumber) || new Set(allNumbers).size !== allNumbers.length) return fail('Há números inválidos ou repetidos entre os participantes. Atualize a sala e confirme os números novamente.');
+  const pendingPlayers = players.filter(p => p.ready !== true || !Array.isArray(p.selectedNumbers) || p.selectedNumbers.length !== 5);
+  if (pendingPlayers.length && !autoAssign) return fail('Nem todos escolheram seus cinco números. Confirme o sorteio aleatório para continuar.');
+
+  const usedNumbers = new Set();
+  for (const player of players.filter(p => !pendingPlayers.includes(p))) {
+    const nums = player.selectedNumbers.map(Number);
+    if (nums.some(n => !Number.isInteger(n) || n < 1 || n > maxNumber) || new Set(nums).size !== 5 || nums.some(n => usedNumbers.has(n))) {
+      return fail('Há números inválidos ou repetidos entre os participantes. Atualize a sala e confirme os números novamente.');
+    }
+    nums.forEach(n => usedNumbers.add(n));
+    player.selectedNumbers = nums;
+  }
+
+  if (pendingPlayers.length) {
+    const availableNumbers = Array.from({ length: maxNumber }, (_, i) => i + 1).filter(n => !usedNumbers.has(n));
+    for (let i = availableNumbers.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [availableNumbers[i], availableNumbers[j]] = [availableNumbers[j], availableNumbers[i]];
+    }
+    if (availableNumbers.length < pendingPlayers.length * 5) return fail('Não há números livres suficientes para completar o sorteio desta sala.');
+    let cursor = 0;
+    for (const player of pendingPlayers) {
+      player.selectedNumbers = availableNumbers.slice(cursor, cursor + 5);
+      player.ready = true;
+      cursor += 5;
+    }
+  }
+
+  const allNumbers = players.flatMap(p => p.selectedNumbers.map(Number));
+  if (allNumbers.length !== players.length * 5 || allNumbers.some(n => !Number.isInteger(n) || n < 1 || n > maxNumber) || new Set(allNumbers).size !== allNumbers.length) {
+    return fail('Não foi possível validar a distribuição dos números. Atualize a sala e tente novamente.');
+  }
   const category = String(room.category || '');
   if (!['atores-asiaticos','atrizes-asiaticas','atores-ocidentais','atrizes-ocidentais'].includes(category)) return fail('Categoria de artistas da sala inválida.');
   const manifestResponse = await fetch(`${SITE_ROOT}/jogos/jogo-1/manifest.json`, { cf: { cacheTtl: 300 } });
@@ -290,7 +322,7 @@ async function startFirestoreRoom(request, env, roomId) {
     if (String(e.message || '').includes('UNIQUE')) return fail('Esta sala já tem uma partida iniciada.');
     throw e;
   }
-  return json({ ok:true, roomId, status:'active', message:'Partida iniciada. As cartas permanecem fechadas até serem reveladas.', public:pub }, 201);
+  return json({ ok:true, roomId, status:'active', message:autoAssign && pendingPlayers.length ? 'Partida iniciada. Os números dos participantes que não escolheram foram sorteados aleatoriamente; as escolhas confirmadas foram mantidas.' : 'Partida iniciada. As cartas permanecem fechadas até serem reveladas.', public:pub }, 201);
 }
 async function submitRound(request, env, roomId) {
   const game = await adminGame(request, env, roomId);
