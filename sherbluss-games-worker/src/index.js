@@ -526,7 +526,7 @@ export default {
         await ensureRoomPresenceTable(env);const roomId=decodeURIComponent(roomLifecycle[1]);
         const row=await env.DB.prepare('SELECT last_seen_ms,closed FROM room_presence WHERE room_id=?').bind(roomId).first();
         const game=await loadGame(env,roomId,'multiplayer');
-        return json({ok:true,closed:Boolean(row?.closed)||game?.status==='closed',lastSeenMs:Number(row?.last_seen_ms||0)});
+        return json({ok:true,closed:Boolean(row?.closed)||game?.status==='closed'||game?.status==='finished',lastSeenMs:Number(row?.last_seen_ms||0)});
       }
       const roomForceClose = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/close$/i);
       if (roomForceClose && request.method === 'POST') {
