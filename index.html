@@ -1645,6 +1645,19 @@
     .sb-room-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
     .sb-room-code{font-size:20px;font-weight:800;letter-spacing:3px;color:#fbbf24}
     .sb-room-screen .sb-room-muted{color:#dbe7fa}
+    .sb-room-waiting{position:relative;min-height:220px;padding:18px 12px 14px}
+    .sb-room-wait-indicator{position:absolute;top:12px;right:12px;display:flex;align-items:center;gap:6px;color:#f2d9a5;font-size:11px}
+    .sb-room-wait-dots{display:inline-flex;gap:3px}
+    .sb-room-wait-dots i{width:4px;height:4px;border-radius:50%;background:#fbbf24;animation:sbRoomDot 1.05s infinite ease-in-out}
+    .sb-room-wait-dots i:nth-child(2){animation-delay:.16s}.sb-room-wait-dots i:nth-child(3){animation-delay:.32s}
+    @keyframes sbRoomDot{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+    .sb-room-wait-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:18px 0 12px}
+    .sb-room-wait-slot{min-width:0;min-height:58px;padding:7px 4px;border:1px solid rgba(135,177,235,.45);border-radius:9px;background:#0d224c;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden}
+    .sb-room-wait-slot b{max-width:100%;font-size:clamp(9px,2.4vw,12px);overflow-wrap:anywhere;color:#f8fafc}
+    .sb-room-wait-slot small{margin-top:4px;font-size:9px;color:#dbe7fa}
+    .sb-room-wait-slot.is-ready{border-color:rgba(74,222,128,.7);background:rgba(20,72,65,.72)}
+    .sb-room-wait-slot.is-empty{opacity:.48;border-style:dashed}
+    .sb-room-wait-note{padding:10px 12px;border-radius:10px;background:rgba(4,16,39,.45);color:#dbe7fa;font-size:12px;text-align:center}
     .sb-room-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
     .sb-room-slot{min-height:112px;border:1px solid rgba(135,177,235,.48);border-radius:15px;background:#0d224c;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:7px;text-align:center;color:#f8fafc;font-size:11px;overflow:hidden}
     .sb-room-mini-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;width:100%;margin:7px 0}
@@ -4457,6 +4470,7 @@
     let sbCurrentRoomPlayers = [];
     let sbPhotoCache = [];
     let sbMultiplayerGamePollTimer = null;
+    let sbRoomWaitingPollTimer = null;
 
     function sbSafeText(value) {
       return String(value ?? '').replace(/[&<>"']/g, c => ({
@@ -4466,10 +4480,17 @@
     function sbRoomPlayer() {
       const user = auth?.currentUser;
       if (!user) throw new Error('Entre na sua conta para usar as salas multiplayer.');
-      const name = (appState?.user?.displayName || appState?.user?.username ||
-        appState?.user?.email || user.displayName || 'Jogador').toString().slice(0,40);
+      const rawHandle = String(appState?.user?.handle || appState?.user?.username || '').trim();
+      const name = rawHandle && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawHandle)
+        ? (rawHandle.startsWith('@') ? rawHandle : '@'+rawHandle).slice(0,40)
+        : '@participante';
       localStorage.setItem(SB_LOCAL_PLAYER_KEY + '_' + user.uid, JSON.stringify({id:user.uid,name}));
       return {id:user.uid,name};
+    }
+    function sbPublicRoomHandle(value) {
+      const name=String(value||'').trim();
+      if(!name || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(name)) return '@participante';
+      return name.startsWith('@') ? name : '@'+name;
     }
     function sbStopRoomListeners() {
       sbRoomUnsubscribers.forEach(unsub => { try { unsub(); } catch (e) {} });
@@ -4693,9 +4714,29 @@
       const result=document.getElementById('sequestroBiasCategoryResult');
       if(!result) return;
       sbStopRoomListeners();
+      if(sbRoomWaitingPollTimer){clearInterval(sbRoomWaitingPollTimer);sbRoomWaitingPollTimer=null;}
       sbCurrentRoomId=roomId;
       result.innerHTML='<p class="sb-room-muted">Conectando à sala...</p>';
-      let roomData=null, playerDocs=[];
+      let roomData=null, playerDocs=[], boardStarted=false;
+      const handleCache=new Map();
+      const hydrateHandles=async rows=>{
+        const hydrated=await Promise.all(rows.map(async p=>{
+          if(handleCache.has(p.uid)) return {...p,handle:handleCache.get(p.uid)};
+          let handle='';
+          try{
+            const profileSnap=await getDoc(doc(db,'users',p.uid));
+            if(profileSnap.exists()) handle=String(profileSnap.data().handle||'').trim();
+          }catch(profileError){console.warn('Não foi possível carregar o @ público do participante:',profileError.code||profileError.message);}
+          if(!handle) handle=String(p.handle||p.displayName||'').trim();
+          if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(handle)) handle='';
+          if(!handle || !handle.startsWith('@')) handle=handle ? '@'+handle : '@participante';
+          handle=handle.slice(0,40);
+          handleCache.set(p.uid,handle);
+          return {...p,handle};
+        }));
+        playerDocs=hydrated;
+        draw();
+      };
       const draw=async()=>{
         if(!roomData) return;
         sbCurrentRoomData={id:roomId,...roomData};
@@ -4703,7 +4744,14 @@
         const player=sbRoomPlayer();
         const mine=playerDocs.find(p=>p.uid===player.id);
         if(!mine){result.innerHTML='<p class="sb-room-muted">Seu acesso a esta sala não está registrado.</p>';return;}
-        if(roomData.status==='active') { window.sbRenderMultiplayerBoard(roomId,player); return; }
+        if(roomData.status==='active'||roomData.status==='paused'||roomData.status==='finished'){
+          if(boardStarted)return;
+          boardStarted=true;
+          if(sbRoomWaitingPollTimer){clearInterval(sbRoomWaitingPollTimer);sbRoomWaitingPollTimer=null;}
+          sbStopRoomListeners();
+          window.sbRenderMultiplayerBoard(roomId,player);
+          return;
+        }
         const includeMiniDrama=roomData.gameVersion==='1.0-mini';
         const cardBacks=window.SEQUESTRO_BIAS_ASSETS?.cardBacks||['verso1.png','verso2.png','verso3.png','verso4.png'];
         const backFor=n=>`./jogos/jogo-1/${cardBacks[(Number(n||1)-1)%cardBacks.length]}`;
@@ -4714,21 +4762,38 @@
         if(sbSelectedLocalPhotos.length===0 && Array.isArray(mine.selectedNumbers)) sbSelectedLocalPhotos=mine.selectedNumbers.map(Number).filter(Number.isFinite).slice(0,5);
         const claimedNumbers=new Set(playerDocs.filter(p=>p.uid!==player.id).flatMap(p=>Array.isArray(p.selectedNumbers)?p.selectedNumbers.map(Number):[]));
         const totalNumbers=Math.max(20,Number(roomData.maxPlayers||4)*5);
+        const readyCount=playerDocs.filter(p=>p.ready===true&&Array.isArray(p.selectedNumbers)&&p.selectedNumbers.length===5).length;
+        const allJoinedReady=playerDocs.length>=Number(roomData.minPlayers||4)&&readyCount===playerDocs.length;
+        const waitingSlots=Array.from({length:Number(roomData.maxPlayers)||4},(_,i)=>{
+          const p=playerDocs[i];
+          return p
+            ? `<div class="sb-room-wait-slot ${p.ready?'is-ready':''}"><b>${sbSafeText(p.handle||'@participante')}</b><small>${p.ready?'✓ Confirmado':'Escolhendo cartas'}</small></div>`
+            : `<div class="sb-room-wait-slot is-empty"><b>Vaga ${i+1}</b><small>Aguardando</small></div>`;
+        }).join('');
+        if(mine.ready===true){
+          result.innerHTML=`<section class="sb-room-screen sb-room-waiting">
+            <div class="sb-room-wait-indicator" role="status"><span class="sb-room-wait-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Aguardando</span></div>
+            <div class="sb-room-top"><div><strong>${sbSafeText(roomData.category)}</strong><div class="sb-room-muted">Sala • ${playerDocs.length}/${roomData.maxPlayers} participantes</div></div><div><div class="sb-room-muted">Código</div><div class="sb-room-code">${sbSafeText(roomData.roomCode)}</div></div></div>
+            <h3 style="margin:14px 0 5px;color:#f4d28b">Você já confirmou suas cinco cartas!</h3>
+            <p class="sb-room-muted">Você já está dentro da sala do jogo. Ela começa quando todos os participantes presentes confirmarem.</p>
+            <div class="sb-room-wait-grid">${waitingSlots}</div>
+            <div class="sb-room-wait-note">${readyCount} de ${playerDocs.length} participantes confirmaram. ${allJoinedReady?'A anfitriã já pode iniciar a partida.':'Aguardando os outros participantes…'}</div>
+            ${player.id===roomData.hostUid?`<div class="sb-bias-actions"><button class="btn-pill-gold" type="button" ${allJoinedReady?'':'disabled'} onclick="startSequestroBiasFirestoreRoom('${roomId}')">${allJoinedReady?'Iniciar partida':'Aguardando confirmações'}</button><button class="btn-pill-gold" type="button" onclick="leaveSequestroBiasLocalRoom('${roomId}')">Sair da sala</button></div>`:`<div class="sb-bias-actions"><button class="btn-pill-gold" type="button" onclick="leaveSequestroBiasLocalRoom('${roomId}')">Sair da sala</button></div>`}
+          </section>`;
+          return;
+        }
         result.innerHTML=`<section class="sb-room-screen" style="background-image:linear-gradient(135deg,rgba(10,34,82,.80),rgba(10,34,82,.80)),url('./jogos/jogo-1/fundo.png');background-size:cover;background-position:center">
-          <div class="sb-room-top"><div><strong>${sbSafeText(roomData.category)}</strong>
-            <div class="sb-room-muted">Sala • ${playerDocs.length}/${roomData.maxPlayers} participantes • mínimo 4</div>
-          </div><div><div class="sb-room-muted">Código da sala</div><div class="sb-room-code">${sbSafeText(roomData.roomCode)}</div><button type="button" class="btn-pill-gold" style="margin-top:6px" onclick="navigator.clipboard.writeText('${sbSafeText(roomData.roomCode)}').then(()=>alert('Código copiado.')).catch(()=>prompt('Copie o código da sala:', '${sbSafeText(roomData.roomCode)}'))">Copiar código</button></div></div>
+          <div class="sb-room-top"><div><strong>${sbSafeText(roomData.category)}</strong><div class="sb-room-muted">Sala • ${playerDocs.length}/${roomData.maxPlayers} participantes • mínimo ${roomData.minPlayers||4}</div></div><div><div class="sb-room-muted">Código da sala</div><div class="sb-room-code">${sbSafeText(roomData.roomCode)}</div><button type="button" class="btn-pill-gold" style="margin-top:6px" onclick="navigator.clipboard.writeText('${sbSafeText(roomData.roomCode)}').then(()=>alert('Código copiado.')).catch(()=>prompt('Copie o código da sala:', '${sbSafeText(roomData.roomCode)}'))">Copiar código</button></div></div>
           <p class="sb-room-muted">${includeMiniDrama?'Inclui atores de mini dramas.':'Sem atores de mini dramas.'} Escolha cinco números. Os atores ficam secretos até a carta ser eliminada.</p>
           <div class="sb-room-slots">${Array.from({length:Number(roomData.maxPlayers)||4},(_,i)=>{
             const p=playerDocs[i];
-            return `<div class="sb-room-slot"><b>${p?sbSafeText(p.displayName):'Participante '+(i+1)}</b><div class="sb-room-mini-cards">${cardHtml(p)}</div><span>${p?(p.selectedNumbers||[]).length+'/5 números'+(p.ready?' • pronto':''):'Aguardando jogador'}</span></div>`;
+            return `<div class="sb-room-slot"><b>${p?sbSafeText(p.handle||'@participante'):'Aguardando jogador'}</b><div class="sb-room-mini-cards">${cardHtml(p)}</div><span>${p?(p.selectedNumbers||[]).length+'/5 números'+(p.ready?' • pronto':''):'Vaga '+(i+1)}</span></div>`;
           }).join('')}</div>
           <div class="sb-number-selection">Seus números: ${sbSelectedLocalPhotos.length}/5</div>
           <div id="sbLocalNumberGrid" class="sb-number-grid">${Array.from({length:totalNumbers},(_,i)=>{
             const n=i+1;const claimed=claimedNumbers.has(n);return `<button type="button" aria-label="Número ${n}${claimed?' ocupado':''}" class="sb-number-choice ${sbSelectedLocalPhotos.includes(n)?'selected':''} ${claimed?'claimed':''}" ${claimed?'disabled':''} style="background-image:url('${backFor(n)}');${claimed?'opacity:.38;filter:grayscale(.65);':''}" onclick="toggleSequestroBiasLocalPhoto('${roomId}',${n})"><span>${n}</span></button>`;
           }).join('')}</div>
           <div class="sb-bias-actions"><button class="btn-pill-gold" type="button" onclick="saveSequestroBiasLocalCards('${roomId}')">Confirmar meus 5 números</button><button class="btn-pill-gold" type="button" onclick="leaveSequestroBiasLocalRoom('${roomId}')">Sair da sala</button></div>
-          ${player.id===roomData.hostUid?`<div class="sb-bias-actions"><button class="btn-pill-gold" type="button" onclick="startSequestroBiasFirestoreRoom('${roomId}')">Iniciar partida</button></div>`:''}
           <p class="sb-room-muted" style="margin-top:10px">As cartas usam seus versos fofinhos. O rosto do ator não aparece durante a escolha.</p>
         </section>`;
       };
@@ -4737,8 +4802,21 @@
         roomData=snap.data();draw();
       },error=>{console.error(error);result.innerHTML='<p class="sb-room-muted">Erro ao acompanhar a sala no Firestore.</p>';}));
       sbRoomUnsubscribers.push(onSnapshot(sbPlayersPath(roomId),snap=>{
-        playerDocs=snap.docs.map(d=>({uid:d.id,...d.data()}));draw();
+        const rawPlayers=snap.docs.map(d=>({uid:d.id,...d.data()}));
+        playerDocs=rawPlayers.map(p=>({...p,handle:sbPublicRoomHandle(p.handle||p.displayName)}));
+        draw();
+        hydrateHandles(rawPlayers);
       },error=>{console.error(error);result.innerHTML='<p class="sb-room-muted">Não foi possível sincronizar os participantes. Verifique a permissão de leitura da subcoleção players.</p>';}));
+      sbRoomWaitingPollTimer=setInterval(async()=>{
+        if(boardStarted)return;
+        try{
+          const game=await sbFetchMultiplayerPublic(roomId);
+          if(game.status==='active'||game.status==='paused'||game.status==='finished'){
+            roomData={...(roomData||{}),status:game.status};
+            draw();
+          }
+        }catch(waitError){/* A partida ainda não foi criada pelo anfitrião. */}
+      },1800);
     };
 
     window.toggleSequestroBiasLocalPhoto=function(roomId,number){
@@ -4762,8 +4840,8 @@
         const latest=await getDocs(sbPlayersPath(roomId));
         const claimed=new Set(latest.docs.filter(d=>d.id!==player.id).flatMap(d=>Array.isArray(d.data().selectedNumbers)?d.data().selectedNumbers.map(Number):[]));
         if(sbSelectedLocalPhotos.some(n=>claimed.has(Number(n))))throw new Error('Um dos seus números acabou de ser escolhido por outra pessoa. Atualize a sala e escolha números livres.');
-        await updateDoc(doc(db,SB_ROOMS_COLLECTION,roomId,'players',player.id),{selectedNumbers:sbSelectedLocalPhotos.slice().sort((a,b)=>a-b),ready:true});
-        alert('Seus cinco números foram confirmados na sala.');
+        await updateDoc(doc(db,SB_ROOMS_COLLECTION,roomId,'players',player.id),{selectedNumbers:sbSelectedLocalPhotos.slice().sort((a,b)=>a-b),ready:true,handle:player.name,displayName:player.name});
+        // O listener muda esta tela para o painel de espera assim que o Firestore confirmar.
       }catch(error){console.error(error);alert('Não foi possível salvar seus números no Firestore.');}
     };
 
@@ -4776,10 +4854,12 @@
         const room=roomSnap.data();
         if(players.length<4)throw new Error('São necessários pelo menos 4 participantes.');
         if(players.length>room.maxPlayers)throw new Error('A sala atingiu o limite de participantes.');
-        if(players.some(p=>!Array.isArray(p.selectedNumbers)||p.selectedNumbers.length!==5))throw new Error('Todos precisam confirmar exatamente 5 números.');
-        const result=await sbCallGameWorker('/api/sequestro-bias/rooms/'+encodeURIComponent(roomId)+'/start',{});
-        await updateDoc(sbRoomPath(roomId),{status:'active',startedAt:serverTimestamp()});
-        alert(result.message||'Partida iniciada.');
+        if(players.some(p=>p.ready!==true||!Array.isArray(p.selectedNumbers)||p.selectedNumbers.length!==5))throw new Error('Todos os participantes presentes precisam confirmar exatamente 5 números.');
+        await sbCallGameWorker('/api/sequestro-bias/rooms/'+encodeURIComponent(roomId)+'/start',{});
+        // O painel dos outros celulares também consulta o Worker, caso a regra do Firestore
+        // impeça a atualização do status da sala para active.
+        try{await updateDoc(sbRoomPath(roomId),{status:'active',startedAt:serverTimestamp()});}
+        catch(statusError){console.warn('A partida iniciou no Worker; o status do Firestore não foi atualizado. Os outros celulares detectarão a partida pelo Worker.',statusError);}
         await window.renderSequestroBiasLocalRoom(roomId);
       }catch(error){console.error(error);alert(error.message||'Não foi possível iniciar a partida.');}
     };
@@ -4821,6 +4901,7 @@
         alert('Sua saída foi iniciada, mas o Firestore não confirmou todas as atualizações. Confira a conexão e as regras publicadas.');
       }
       if(sbMultiplayerGamePollTimer){clearInterval(sbMultiplayerGamePollTimer);sbMultiplayerGamePollTimer=null;}
+      if(sbRoomWaitingPollTimer){clearInterval(sbRoomWaitingPollTimer);sbRoomWaitingPollTimer=null;}
       sbStopRoomListeners();sbCurrentRoomId=null;sbCurrentRoomData=null;sbCurrentRoomPlayers=[];sbSelectedLocalPhotos=[];
       window.showSequestroBiasLobby('entrar');
     };
