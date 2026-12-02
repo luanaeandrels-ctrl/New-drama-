@@ -95,9 +95,9 @@ function cardsPerPlayer(count) { return count === 2 ? 10 : count === 3 ? 7 : 5; 
 function makeCards(participants) {
   const cardCount = cardsPerPlayer(participants.length);
   return participants.flatMap((p, pi) => Array.from({ length: cardCount }, (_, ci) => ({
-    number: pi * 5 + ci + 1, ownerId: p.id, ownerName: p.name,
+    number: pi * cardCount + ci + 1, ownerId: p.id, ownerName: p.name,
     imageUrl: p.photoUrls[ci] || null,
-    back: `./jogos/jogo-1/verso${((pi * 5 + ci) % 4) + 1}.png`,
+    back: `./jogos/jogo-1/verso${((pi * cardCount + ci) % 4) + 1}.png`,
     active: true, revealed: false, revealedRole: null
   })));
 }
