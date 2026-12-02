@@ -4802,6 +4802,9 @@
         const roomSnap=await getDoc(sbRoomPath(roomId));
         if(!roomSnap.exists()) throw new Error('Sala não encontrada.');
         const room=roomSnap.data();
+        const lifecycleResponse=await fetch(SB_GAME_WORKER_URL.replace(/\/$/,'')+'/api/sequestro-bias/rooms/'+encodeURIComponent(roomId)+'/lifecycle',{cache:'no-store'}).catch(()=>null);
+        const lifecycle=lifecycleResponse?.ok?await lifecycleResponse.json().catch(()=>({})):{};
+        if(lifecycle.closed){await setDoc(sbRoomPath(roomId),{status:'closed',closedAt:serverTimestamp()},{merge:true}).catch(()=>{});throw new Error('Esta sala foi encerrada após 30 minutos sem presença.');}
         const playerRef=doc(db,SB_ROOMS_COLLECTION,roomId,'players',player.id);
         const existing=await getDoc(playerRef);
         if(room.status!=='waiting' && !(room.status==='active'&&existing.exists())) throw new Error('Esta sala não está mais aguardando jogadores. Só quem já participava pode retomar uma partida ativa.');
