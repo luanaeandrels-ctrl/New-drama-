@@ -129,14 +129,16 @@ function publicState(game) {
       imageUrl: c.revealed ? c.imageUrl : null, revealed: c.revealed, revealedRole: c.revealedRole,
       active: c.active, marked: p.marked.includes(c.number),
       ownerActedLastRound: (p.lastRoundParticipantIds || []).includes(c.ownerId) })),
-    events: p.events.slice(-8), ranking: p.ranking || null
+    lastActions: (p.lastActions || []).map(a => ({ source: Number(a.source), target: Number(a.target), type: a.type })),
+    roundResults: p.roundResults || [], events: p.events.slice(-8), ranking: p.ranking || null
   };
 }
 function parseActionLine(line) {
-  const m = String(line).trim().match(/^(\d{1,3})\s*(?:>|→|-)\s*(\d{1,3})\s+(ataque|atacar|attack|defesa|defender|defense|den[uú]ncia|denunciar|denunciation)$/i);
+  const m = String(line).trim().match(/^(\d{1,3})\s*(?:>|→|-)\s*(\d{1,3})\s+(ataque|atacar|attack|defesa|defender|defense|den[uú]ncia|denunciar|denunciation|\\*|#|!)$/i);
   if (!m) throw new Error(`Comando inválido: "${line}". Use: 06 > 18 ataque`);
   const kind = m[3].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  return { source: Number(m[1]), target: Number(m[2]), type: kind.startsWith('ata') || kind === 'attack' ? 'attack' : kind.startsWith('def') ? 'defense' : 'denunciation' };
+  const type = kind === '#' || kind.startsWith('ata') || kind === 'attack' ? 'attack' : kind === '*' || kind.startsWith('def') || kind === 'defense' ? 'defense' : 'denunciation';
+  return { source: Number(m[1]), target: Number(m[2]), type };
 }
 function eliminate(card, role) {
   card.active = false; card.revealed = true; card.revealedRole = role;
@@ -421,6 +423,7 @@ async function processRound(game, env, roomId, lines, actorUid) {
   p.round += 1;
   if (game.status === 'waiting') game.status = 'active';
   p.lastActions = actions;
+  p.roundResults = [];
   p.lastRoundParticipantIds = [...new Set(actions.map(a => p.cards.find(c => c.number === Number(a.source))?.ownerId).filter(Boolean))];
   p.pendingActions = {};
   const roles = p.roles;
@@ -434,6 +437,8 @@ async function processRound(game, env, roomId, lines, actorUid) {
     const markCount = p.cards.filter(c => c.active).length === 4 ? 1 : 2;
     const marked = [thiefCard.number, ...otherVictims.slice().sort(() => Math.random() - .5).slice(0, markCount).map(c => c.number)];
     p.marked = [...new Set(marked)];
+    for (const number of p.marked) { const card = p.cards.find(c => c.number === number); if (card) { card.revealed = true; card.revealedRole = null; } }
+    p.roundResults.push({ type: 'denunciation-correct', source: Number(reporter), target: Number(thiefCard.number), marked: p.marked.slice() });
     p.events.push('Uma denúncia correta revelou suspeitos.');
     p.lastCorrectReporter = Number(reporter);
     p.lastCorrectReporterRound = p.round;
@@ -446,13 +451,16 @@ async function processRound(game, env, roomId, lines, actorUid) {
     const target = p.cards.find(c => c.number === Number(thiefAttack.target));
     if (target.number === policeCard.number) {
       eliminate(thiefCard, 'thief'); captured = true;
+      p.roundResults.push({ type: 'police-capture', source: Number(thiefCard.number), target: Number(policeCard.number) });
       p.events.push('O ladrão atacou o policial e foi capturado automaticamente.');
     } else if (protectedNo === target.number) {
+      p.roundResults.push({ type: 'protection', source: Number(policeCard.number), target: Number(target.number) });
       p.events.push(`O número ${target.number} está sob minha proteção.`);
     } else if (roles[target.number] === 'victim') {
       eliminate(target, 'victim'); eliminatedVictim = target.number;
       p.lastThiefEliminatedCard = target.number;
       p.lastThiefEliminatedRound = p.round;
+      p.roundResults.push({ type: 'thief-attack-success', source: Number(thiefCard.number), target: Number(target.number) });
       p.events.push(`A carta ${target.number} foi eliminada.`);
     }
   }
@@ -468,6 +476,7 @@ async function processRound(game, env, roomId, lines, actorUid) {
       recoveredCard.revealed = false;
       recoveredCard.revealedRole = null;
       updateOwners(p);
+      p.roundResults.push({ type: 'denunciation-recovery', source: Number(p.lastCorrectReporter), target: Number(recoveredCard.number) });
       p.events.push('Denúncia certa, recuperou meu Bias.');
       p.lastThiefEliminatedCard = null;
     }
