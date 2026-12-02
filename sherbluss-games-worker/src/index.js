@@ -81,31 +81,21 @@ const safePublicHandle = value => {
   if(!name || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(name)) return '@participante';
   return (name.startsWith('@')?name:'@'+name).slice(0,40);
 };
-function inferArtistCategory(url) {
-  const value=decodeURIComponent(String(url||'')).toLowerCase();
-  if(value.includes('atriz asiatica')||value.includes('atrizes-asiaticas'))return 'atrizes-asiaticas';
-  if(value.includes('atores asiaticos')||value.includes('atores-asiaticos'))return 'atores-asiaticos';
-  if(value.includes('atriz ocidental')||value.includes('atrizes-ocidentais'))return 'atrizes-ocidentais';
-  if(value.includes('ator ocidental')||value.includes('atores-ocidentais'))return 'atores-ocidentais';
-  return null;
-}
 function parseParticipants(chatText, count) {
   const lines = String(chatText || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   if (lines.length < count) throw new Error(`Cole os nomes dos ${count} participantes, um por linha.`);
   return lines.slice(0, count).map((line, i) => {
     const [rawName, rawUrls = ''] = line.split('|');
-    const urls = rawUrls.split(',').map(x => x.trim()).filter(Boolean).slice(0, 10);
+    const urls = rawUrls.split(',').map(x => x.trim()).filter(Boolean).slice(0, 5);
     if (urls.some(u => !/^https:\/\//i.test(u) && !/^\.\.?\//.test(u))) throw new Error(`URL de foto inválida para ${rawName || `participante ${i + 1}`}. Use endereço HTTPS.`);
-    return { id: `p${i + 1}`, name: safeName(rawName) || `Participante ${i + 1}`, photoUrls: urls, photoCategories: urls.map(inferArtistCategory) };
+    return { id: `p${i + 1}`, name: safeName(rawName) || `Participante ${i + 1}`, photoUrls: urls };
   });
 }
-function cardsPerPlayer(count) { return count === 2 ? 10 : count === 3 ? 7 : 5; }
 function makeCards(participants) {
-  const cardCount = cardsPerPlayer(participants.length);
-  return participants.flatMap((p, pi) => Array.from({ length: cardCount }, (_, ci) => ({
-    number: pi * cardCount + ci + 1, ownerId: p.id, ownerName: p.name,
-    imageUrl: p.photoUrls[ci] || null, artistCategory: p.photoCategories?.[ci] || inferArtistCategory(p.photoUrls[ci]),
-    back: `./jogos/jogo-1/verso${((pi * cardCount + ci) % 4) + 1}.png`,
+  return participants.flatMap((p, pi) => Array.from({ length: 5 }, (_, ci) => ({
+    number: pi * 5 + ci + 1, ownerId: p.id, ownerName: p.name,
+    imageUrl: p.photoUrls[ci] || null,
+    back: `./jogos/jogo-1/verso${((pi * 5 + ci) % 4) + 1}.png`,
     active: true, revealed: false, revealedRole: null
   })));
 }
@@ -132,22 +122,20 @@ function publicState(game) {
     roomId: game.roomId, status: game.status, round: p.round, phase: p.phase,
     participantCount: p.participants.length, activeParticipantCount, activeCardCount, submittedCount,
     hostUid: p.hostUid || null,
-    participants: p.participants.map(x => ({ id: x.id, name: publicName(x.name), numbers: p.cards.filter(c => c.ownerId === x.id).map(c => Number(c.number)).sort((a,b)=>a-b), connected: x.connected !== false, active: activeOwnerIds.has(x.id),
+    participants: p.participants.map(x => ({ id: x.id, name: publicName(x.name), active: activeOwnerIds.has(x.id),
       submitted: Boolean(p.pendingActions && p.pendingActions[x.id]),
       actedLastRound: (p.lastRoundParticipantIds || []).includes(x.id) })),
     cards: p.cards.map(c => ({ number: c.number, ownerName: publicName(c.ownerName), back: c.back,
       imageUrl: c.revealed ? c.imageUrl : null, revealed: c.revealed, revealedRole: c.revealedRole,
-      active: c.active, marked: p.marked.includes(c.number), artistCategory: c.artistCategory || null,
+      active: c.active, marked: p.marked.includes(c.number),
       ownerActedLastRound: (p.lastRoundParticipantIds || []).includes(c.ownerId) })),
-    events: p.events.slice(-8), ranking: p.ranking || null,
-    reveals: p.lastRevealAt && Date.now()-Number(p.lastRevealAt)<9000 ? (p.lastReveals||[]).map(r=>{const c=p.cards.find(x=>x.number===Number(r.cardNumber));return {...r,imageUrl:r.showActor&&c?c.imageUrl:null,artistCategory:c?.artistCategory||null};}) : []
+    events: p.events.slice(-8), ranking: p.ranking || null
   };
 }
 function parseActionLine(line) {
-  const m = String(line).trim().match(/^(\d{1,3})\s*(?:>|→|-)\s*(\d{1,3})\s*(\*|#|!|ataque|atacar|attack|defesa|defender|defense|den[uú]ncia|denunciar|denunciation)$/i);
-  if (!m) throw new Error(`Comando inválido: "${line}". Use: 06 > 18 #`);
-  const raw = m[3].toLowerCase();
-  const kind = raw === '*' ? 'defesa' : raw === '#' ? 'ataque' : raw === '!' ? 'denuncia' : raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const m = String(line).trim().match(/^(\d{1,3})\s*(?:>|→|-)\s*(\d{1,3})\s+(ataque|atacar|attack|defesa|defender|defense|den[uú]ncia|denunciar|denunciation)$/i);
+  if (!m) throw new Error(`Comando inválido: "${line}". Use: 06 > 18 ataque`);
+  const kind = m[3].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   return { source: Number(m[1]), target: Number(m[2]), type: kind.startsWith('ata') || kind === 'attack' ? 'attack' : kind.startsWith('def') ? 'defense' : 'denunciation' };
 }
 function eliminate(card, role) {
@@ -200,9 +188,6 @@ function reallocate(p) {
   p.events.push('Ladrão e policial realocados.');
   return true;
 }
-async function ensureRoomPresenceTable(env) {
-  await env.DB.prepare('CREATE TABLE IF NOT EXISTS room_presence (room_id TEXT PRIMARY KEY, last_seen_ms INTEGER NOT NULL, closed INTEGER NOT NULL DEFAULT 0)').run();
-}
 async function loadGame(env, roomId, mode = 'live') {
   const row = await env.DB.prepare('SELECT room_id,status,private_state FROM games WHERE room_id=? AND mode=?').bind(roomId, mode).first();
   if (!row) return null;
@@ -225,7 +210,7 @@ async function createLive(request, env) {
   if (!isAdmin(user)) return fail('Somente a administração principal pode criar uma Live.', 403);
   const b = await request.json().catch(() => ({}));
   const count = Number(b.participantCount);
-  if (!Number.isInteger(count) || count < 2 || count > 20) return fail('Escolha entre 2 e 20 participantes.');
+  if (!Number.isInteger(count) || count < 4 || count > 20) return fail('Escolha entre 4 e 20 participantes.');
   const participants = parseParticipants(b.chatText, count);
   const cards = makeCards(participants);
   const roles = assignRoles(cards);
@@ -270,8 +255,7 @@ function firestoreToken(request) {
 }
 function assetUrl(category, entry) {
   const folder = String(entry.folder || '');
-  const resolvedCategory = String(entry.category || category);
-  const parts = [`jogos/jogo-1/${resolvedCategory}`];
+  const parts = [`jogos/jogo-1/${category}`];
   if (folder) parts.push(folder.replace(/^\/+|\/+$/g, ''));
   parts.push(String(entry.file || entry.src || ''));
   return SITE_ROOT + '/' + parts.join('/').split('/').map((part, i) => i < 3 ? part : encodeURIComponent(part)).join('/');
@@ -296,22 +280,19 @@ async function startFirestoreRoom(request, env, roomId) {
     player.publicHandle = safePublicHandle(profileHandle || player.handle);
     return player;
   }));
-  if (players.length < Number(room.minPlayers || 2)) return fail(`São necessários pelo menos ${Number(room.minPlayers || 2)} participantes.`);
+  if (players.length < Number(room.minPlayers || 4)) return fail(`São necessários pelo menos ${Number(room.minPlayers || 4)} participantes.`);
   if (players.length > Number(room.maxPlayers || 20)) return fail('A sala ultrapassou o limite de participantes.');
-  const cardCount = cardsPerPlayer(players.length);
-  if (players.length !== Number(room.maxPlayers || players.length)) return fail('A sala precisa estar completa antes de iniciar.');
-  if (players.some(p => p.ready !== true || !Array.isArray(p.selectedNumbers) || p.selectedNumbers.length !== cardCount)) return fail(`Todos os participantes precisam confirmar ${cardCount} números.`);
+  if (players.some(p => p.ready !== true || !Array.isArray(p.selectedNumbers) || p.selectedNumbers.length !== 5)) return fail('Todos os participantes precisam confirmar seus cinco números.');
   const allNumbers = players.flatMap(p => p.selectedNumbers.map(Number));
-  const maxNumber = players.length * cardCount;
+  const maxNumber = Number(room.maxPlayers || 20) * 5;
   if (allNumbers.some(n => !Number.isInteger(n) || n < 1 || n > maxNumber) || new Set(allNumbers).size !== allNumbers.length) return fail('Há números inválidos ou repetidos entre os participantes. Atualize a sala e confirme os números novamente.');
   const category = String(room.category || '');
-  if (!['atores-asiaticos','atrizes-asiaticas','atores-ocidentais','atrizes-ocidentais','geral-misto'].includes(category)) return fail('Categoria de artistas da sala inválida.');
+  if (!['atores-asiaticos','atrizes-asiaticas','atores-ocidentais','atrizes-ocidentais'].includes(category)) return fail('Categoria de artistas da sala inválida.');
   const manifestResponse = await fetch(`${SITE_ROOT}/jogos/jogo-1/manifest.json`, { cf: { cacheTtl: 300 } });
   if (!manifestResponse.ok) return fail('Não consegui carregar o manifesto de artistas do SherBluss.');
   const manifest = await manifestResponse.json();
   const includeMini = String(room.gameVersion || '') === '1.0-mini';
-  const categoryKeys = category === 'geral-misto' ? (manifest.generalCategories || ['atrizes-asiaticas','atores-asiaticos','atrizes-ocidentais','atores-ocidentais']) : [category];
-  const pool = categoryKeys.flatMap(key => (manifest.categories?.[key] || []).map(entry => ({...entry, category:key}))).filter(x => includeMini || !x.miniDrama);
+  const pool = (manifest.categories?.[category] || []).filter(x => includeMini || !x.miniDrama);
   if (pool.length < allNumbers.length) return fail(`A categoria ${category} tem ${pool.length} artistas disponíveis, mas esta sala precisa de ${allNumbers.length}. Adicione imagens ao manifesto antes de iniciar.`);
   const shuffled = pool.slice().sort(() => Math.random() - 0.5);
   const cards = [];
@@ -320,7 +301,7 @@ async function startFirestoreRoom(request, env, roomId) {
     const nums = player.selectedNumbers.map(Number);
     for (let i = 0; i < nums.length; i++) {
       const artist = shuffled[cursor++];
-      cards.push({ number: nums[i], ownerId: player.uid, ownerName: player.publicHandle || '@participante', imageUrl: assetUrl(category, artist), artistCategory:artist.category||category, back: `${SITE_ROOT}/jogos/jogo-1/verso${((nums[i]-1)%4)+1}.png`, active: true, revealed: false, revealedRole: null });
+      cards.push({ number: nums[i], ownerId: player.uid, ownerName: player.publicHandle || '@participante', imageUrl: assetUrl(category, artist), back: `${SITE_ROOT}/jogos/jogo-1/verso${((nums[i]-1)%4)+1}.png`, active: true, revealed: false, revealedRole: null });
     }
   }
   cards.sort((a,b) => a.number-b.number);
@@ -340,7 +321,7 @@ async function startFirestoreRoom(request, env, roomId) {
 async function submitRound(request, env, roomId) {
   const game = await adminGame(request, env, roomId);
   const b = await request.json().catch(() => ({}));
-  const lines = Array.isArray(b.actions) ? b.actions : String(b.commands || '').split(/[，,\r\n]+/).map(x => x.trim()).filter(Boolean);
+  const lines = Array.isArray(b.actions) ? b.actions : String(b.commands || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   return processRound(game, env, roomId, lines, ADMIN_UID);
 }
 async function submitMultiplayerActions(request, env, roomId) {
@@ -348,13 +329,11 @@ async function submitMultiplayerActions(request, env, roomId) {
   const game = await loadGame(env, roomId, 'multiplayer');
   if (!game) return fail('Partida multiplayer não encontrada.', 404);
   const p = game.private;
-  const participant=p.participants.find(x=>x.id===user.sub);
-  if (!participant) return fail('Você não participa desta partida.', 403);
-  participant.connected=true;participant.lastSeenAt=Date.now();p.lastAllDisconnectedAt=null;
+  if (!p.participants.some(x => x.id === user.sub)) return fail('Você não participa desta partida.', 403);
   if (game.status === 'finished') return fail('A partida já terminou.');
   if (game.status === 'paused') return fail('A partida está pausada.');
   const b = await request.json().catch(() => ({}));
-  const lines = Array.isArray(b.actions) ? b.actions : String(b.commands || '').split(/[，,\r\n]+/).map(x => x.trim()).filter(Boolean);
+  const lines = Array.isArray(b.actions) ? b.actions : String(b.commands || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   if (!lines.length) return fail('Escreva suas ações antes de enviar.');
   let actions;
   try { actions = lines.map(x => typeof x === 'string' ? parseActionLine(x) : x); }
@@ -366,9 +345,7 @@ async function submitMultiplayerActions(request, env, roomId) {
   if (p.phase === 'normal') {
     if (actions.length !== 3 || types !== 'attack,defense,denunciation') return fail('Envie exatamente três ações: um ataque, uma defesa e uma denúncia.');
   } else {
-    if (actions.length !== ownCards.length) return fail(`Na fase final, envie uma ação para cada uma das suas ${ownCards.length} cartas ativas.`);
-    const finalSources = new Set(actions.map(a => Number(a.source)));
-    if (finalSources.size !== ownCards.length || ownCards.some(c => !finalSources.has(Number(c.number)))) return fail('Na fase final, envie exatamente uma ação usando cada uma das suas cartas ativas.');
+    if (actions.length !== 1) return fail('Na fase pau a pau, envie apenas uma jogada por vez.');
   }
   for (const a of actions) {
     const source = p.cards.find(c => c.number === Number(a.source));
@@ -394,7 +371,7 @@ async function resolveMultiplayerRound(request, env, roomId) {
   if (game.status === 'finished' || game.status === 'paused') return fail('Esta partida não pode avançar agora.');
   const activeParticipants = p.participants.filter(x => p.cards.some(c => c.active && c.ownerId === x.id));
   const pending = p.pendingActions || {};
-  if (activeParticipants.some(x => !Array.isArray(pending[x.id]) || (p.phase === 'final' && pending[x.id].length !== p.cards.filter(c => c.active && c.ownerId === x.id).length))) return fail('Ainda faltam jogadas de todas as cartas ativas.');
+  if (activeParticipants.some(x => !Array.isArray(pending[x.id]) || (p.phase === 'final' && pending[x.id].length !== 1))) return fail('Ainda faltam jogadas de participantes.');
   const actions = activeParticipants.flatMap(x => pending[x.id]);
   if (!actions.length) return fail('Não há jogadas para resolver.');
   return processRound(game, env, roomId, actions, user.sub);
@@ -426,11 +403,10 @@ async function processRound(game, env, roomId, lines, actorUid) {
     if (actions.length !== expectedOwners.length * 3) return fail('A rodada contém ações a mais ou a menos.');
   } else {
     const activeOwners = p.participants.filter(owner => p.cards.some(c => c.active && c.ownerId === owner.id));
-    const activeCards = p.cards.filter(c => c.active);
-    if (actions.length !== activeCards.length) return fail('No mata-mata, cada carta ativa precisa realizar uma ação.');
-    for (const card of activeCards) {
-      const cardActions = actions.filter(a => Number(a.source) === Number(card.number));
-      if (cardActions.length !== 1) return fail(`Carta ${card.number}: envie exatamente uma ação nesta rodada final.`);
+    if (actions.length !== activeOwners.length) return fail('Na fase pau a pau, cada participante ativo deve enviar exatamente uma jogada.');
+    for (const owner of activeOwners) {
+      const ownerActions = actions.filter(a => p.cards.some(c => c.active && c.ownerId === owner.id && c.number === Number(a.source)));
+      if (ownerActions.length !== 1) return fail(`${owner.name}: envie apenas uma jogada usando uma das suas cartas ativas.`);
     }
   }
   p.round += 1;
@@ -442,26 +418,19 @@ async function processRound(game, env, roomId, lines, actorUid) {
   const thiefCard = p.cards.find(c => c.active && roles[c.number] === 'thief');
   const policeCard = p.cards.find(c => c.active && roles[c.number] === 'police');
   if (!thiefCard || !policeCard) return fail('Papéis secretos inconsistentes; a rodada não foi processada.');
-  const reveals=[];
   const correctReports = actions.filter(a => a.type === 'denunciation' && Number(a.target) === thiefCard.number && roles[Number(a.source)] === 'victim');
   if (correctReports.length) {
     const reporter = correctReports[0].source;
     const otherVictims = p.cards.filter(c => c.active && roles[c.number] === 'victim' && c.number !== Number(reporter));
     const markCount = p.cards.filter(c => c.active).length === 4 ? 1 : 2;
-    const marked = [thiefCard.number, ...otherVictims.filter(c => c.number !== Number(reporter)).slice().sort(() => Math.random() - .5).slice(0, markCount).map(c => c.number)];
-    p.marked = [...new Set([...(p.marked || []), ...marked])];
-    p.events.push('Denúncia certa: suspeitos marcados em vermelho.');
+    const marked = [thiefCard.number, ...otherVictims.slice().sort(() => Math.random() - .5).slice(0, markCount).map(c => c.number)];
+    p.marked = [...new Set(marked)];
+    p.events.push('Uma denúncia correta revelou suspeitos.');
     p.lastCorrectReporter = Number(reporter);
-    p.lastCorrectReporterOwner = p.cards.find(c => c.number === Number(reporter))?.ownerId || null;
-    reveals.push({cardNumber:thiefCard.number,resultType:'correctDenunciation',showActor:false,returnFaceDown:true});
   }
   const protection = actions.find(a => a.type === 'defense' && Number(a.source) === policeCard.number);
   const protectedNo = protection ? Number(protection.target) : null;
   const thiefAttack = actions.find(a => a.type === 'attack' && Number(a.source) === thiefCard.number);
-  if(protection && thiefAttack && protectedNo === Number(thiefAttack.target)){
-    p.events.push('Existe uma carta sob defesa.');
-    reveals.push({cardNumber:protectedNo,resultType:'protection',showActor:false,returnFaceDown:true});
-  }
   let captured = false, eliminatedVictim = null;
   if (thiefAttack) {
     const target = p.cards.find(c => c.number === Number(thiefAttack.target));
@@ -469,33 +438,21 @@ async function processRound(game, env, roomId, lines, actorUid) {
       eliminate(thiefCard, 'thief'); captured = true;
       p.events.push('O ladrão atacou o policial e foi capturado automaticamente.');
     } else if (protectedNo === target.number) {
+      p.events.push('Essa carta está sob minha proteção.');
     } else if (roles[target.number] === 'victim') {
-      p.stolenCardsByOwner = p.stolenCardsByOwner || {};
-      p.stolenCardsByOwner[target.ownerId] = target.number;
       eliminate(target, 'victim'); eliminatedVictim = target.number;
-      p.events.push('Bias sequestrado com sucesso.');
-      reveals.push({cardNumber:target.number,resultType:'sequesterSuccess',showActor:true,returnFaceDown:false});
+      p.events.push(`A carta ${target.number} foi eliminada.`);
     }
   }
   updateOwners(p);
   if (captured) {
-    const reporterOwner = p.lastCorrectReporterOwner;
-    const reporterLostNo = reporterOwner ? p.stolenCardsByOwner?.[reporterOwner] : null;
-    let recoveredForReporter=false;
-    if (reporterLostNo) {
-      const recovered = p.cards.find(c => c.number === Number(reporterLostNo));
-      if (recovered) { recovered.active = true; recovered.revealed = true; recovered.revealedRole = 'victim'; p.stolenCardsByOwner[reporterOwner] = null; recoveredForReporter=true; reveals.push({cardNumber:recovered.number,resultType:'recovery',showActor:true,returnFaceDown:false}); }
-    }
-    updateOwners(p);
-    if(recoveredForReporter){p.events.push('Denúncia certa, recuperou meu Bias.');p.lastCorrectReporterOwner=null;}
-    else{p.events.push('Ataque falhou, Bias recuperado.');}
-    reveals.push({cardNumber:thiefCard.number,resultType:'attackFailed',showActor:true,returnFaceDown:false});
+    p.events.push('Ladrão capturado.');
     if (p.cards.filter(c => c.active).length > 4) {
       // Antes da fase final, os papéis são realocados entre as cartas sobreviventes.
       if (!reallocate(p)) game.status = 'paused';
-      else { p.lastCorrectReporter=null; }
+      else { p.lastCorrectReporter = null; }
     } else {
-      const special = Boolean(p.lastCorrectReporter);
+      const special = Boolean(p.lastCorrectReporter && correctReports.length);
       if (special) makeRanking(p, 'special-denunciation', thiefCard.number, policeCard.number, p.lastCorrectReporter, p.marked.find(n => n !== thiefCard.number && n !== policeCard.number));
       else makeRanking(p, 'police-capture', thiefCard.number, policeCard.number, null, eliminatedVictim);
       game.status = 'finished'; p.phase = 'finished'; p.events.push('Partida encerrada.');
@@ -508,7 +465,6 @@ async function processRound(game, env, roomId, lines, actorUid) {
     p.events.push('O ladrão eliminou uma vítima e escapou. Partida encerrada.');
     for (const c of p.cards) if (!c.revealed) { c.revealed = true; c.revealedRole = roles[c.number]; }
   }
-  p.lastReveals=reveals;p.lastRevealAt=Date.now();p.lastRevealRound=p.round;
   const remaining = p.cards.filter(c => c.active).length;
   if (game.status !== 'finished' && remaining === 4) { p.phase = 'final'; p.events.push('Fase final iniciada: restam quatro cartas.'); }
   await saveGame(env, game);
@@ -517,51 +473,12 @@ async function processRound(game, env, roomId, lines, actorUid) {
   return json({ ok: true, round: p.round, phase: p.phase, status: game.status, remainingCards: remaining, public: publicState(game) });
 }
 export default {
-  async scheduled(controller, env, ctx) {
-    await ensureRoomPresenceTable(env);
-    const cutoff=Date.now()-30*60*1000;
-    await env.DB.prepare('UPDATE room_presence SET closed=1 WHERE closed=0 AND last_seen_ms<=?').bind(cutoff).run();
-    const stale=await env.DB.prepare("SELECT room_id,status,private_state FROM games WHERE mode='multiplayer' AND status IN ('active','paused') AND updated_at<=datetime('now','-30 minutes')").all();
-    for(const row of (stale.results||[])){try{const game={roomId:row.room_id,mode:'multiplayer',status:'closed',private:JSON.parse(row.private_state||'{}')};game.private.phase='closed';game.private.events=(game.private.events||[]).concat('Sala encerrada automaticamente após 30 minutos sem presença.');await saveGame(env,game);}catch(e){}}
-  },
   async fetch(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, { headers: CORS });
     const url = new URL(request.url), path = url.pathname;
     try {
       if (path === '/health' && request.method === 'GET') return json({ ok: true, service: 'sherbluss-games', version: '1.0.0' });
       if (path === '/api/sequestro-bias/live/create' && request.method === 'POST') return await createLive(request, env);
-      const roomPresence = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/presence$/i);
-      if (roomPresence && request.method === 'POST') {
-        const user = await authenticate(request), roomId = decodeURIComponent(roomPresence[1]);
-        const b = await request.json().catch(()=>({}));
-        const token=firestoreToken(request);
-        try{await firestoreGet(token,`sequestro_bias_rooms/${encodeURIComponent(roomId)}/players/${encodeURIComponent(user.sub)}`);}catch(e){return fail('Somente participantes desta sala podem atualizar a presença.',403);}
-        await ensureRoomPresenceTable(env);
-        const prior=await env.DB.prepare('SELECT closed FROM room_presence WHERE room_id=?').bind(roomId).first();
-        const game = await loadGame(env,roomId,'multiplayer');
-        if(prior?.closed||game?.status==='closed'||game?.status==='finished')return fail('Esta sala já foi encerrada e não pode ser reaberta.',410);
-        const now = Date.now();
-        await env.DB.prepare('INSERT INTO room_presence(room_id,last_seen_ms,closed) VALUES(?,?,0) ON CONFLICT(room_id) DO UPDATE SET last_seen_ms=excluded.last_seen_ms,closed=0').bind(roomId,now).run();
-        if(game){const p=game.private,participant=p.participants.find(x=>x.id===user.sub);if(participant){participant.connected=b.connected===true;participant.lastSeenAt=now;if(b.connected===true)p.lastAllDisconnectedAt=null;else if(!p.participants.some(x=>x.connected===true))p.lastAllDisconnectedAt=now;if(p.hostUid===user.sub&&b.connected!==true){const next=p.participants.find(x=>x.id!==user.sub&&x.connected===true);if(next)p.hostUid=next.id;}await saveGame(env,game);}}
-        return json({ok:true,connected:b.connected===true});
-      }
-      const roomLifecycle = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/lifecycle$/i);
-      if (roomLifecycle && request.method === 'GET') {
-        await ensureRoomPresenceTable(env);const roomId=decodeURIComponent(roomLifecycle[1]);
-        const row=await env.DB.prepare('SELECT last_seen_ms,closed FROM room_presence WHERE room_id=?').bind(roomId).first();
-        const game=await loadGame(env,roomId,'multiplayer');
-        return json({ok:true,closed:Boolean(row?.closed)||game?.status==='closed'||game?.status==='finished',lastSeenMs:Number(row?.last_seen_ms||0)});
-      }
-      const roomForceClose = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/close$/i);
-      if (roomForceClose && request.method === 'POST') {
-        const user=await authenticate(request);if(user.sub!==ADMIN_UID)return fail('Somente a administração principal pode fechar salas.',403);
-        await ensureRoomPresenceTable(env);const roomId=decodeURIComponent(roomForceClose[1]);
-        const presence=await env.DB.prepare('SELECT last_seen_ms,closed FROM room_presence WHERE room_id=?').bind(roomId).first();
-        if(!presence||Number(presence.last_seen_ms)>Date.now()-10*60*1000)return fail('A sala ainda tem atividade recente; só é possível forçar o fechamento de uma sala inativa há pelo menos 10 minutos.',409);
-        await env.DB.prepare('INSERT INTO room_presence(room_id,last_seen_ms,closed) VALUES(?,?,1) ON CONFLICT(room_id) DO UPDATE SET closed=1').bind(roomId,Date.now()).run();
-        const game=await loadGame(env,roomId,'multiplayer');if(game){game.status='closed';game.private.phase='closed';game.private.events.push('Sala fechada pela administração principal.');await saveGame(env,game);}
-        return json({ok:true,closed:true});
-      }
       const roomActions = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/actions$/i);
       if (roomActions && request.method === 'POST') return await submitMultiplayerActions(request, env, decodeURIComponent(roomActions[1]));
       const roomResolve = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/resolve$/i);
@@ -575,12 +492,19 @@ export default {
         const game = await loadGame(env, roomId, 'multiplayer');
         if (!game) return fail('Partida multiplayer não encontrada.', 404);
         const p = game.private;
-        const participant=p.participants.find(x=>x.id===user.sub);
-        if(!participant)return fail('Você não participa desta partida.',403);
-        participant.connected=false;participant.lastSeenAt=Date.now();
-        if(!p.participants.some(x=>x.connected===true))p.lastAllDisconnectedAt=Date.now();
-        if(p.hostUid===user.sub){const next=p.participants.find(x=>x.id!==user.sub&&x.connected===true);if(next)p.hostUid=next.id;}
-        p.events.push('Um participante desconectou; a sala mantém o estado para reconexão.');
+        if (!p.participants.some(x => x.id === user.sub)) return fail('Você não participa desta partida.', 403);
+        p.cards = p.cards.filter(c => c.ownerId !== user.sub);
+        p.participants = p.participants.filter(x => x.id !== user.sub);
+        p.events.push('Um participante saiu da partida.');
+        if (p.participants.length < 2 || p.cards.filter(c => c.active).length < 4) {
+          game.status = 'paused';
+          p.phase = 'paused';
+          p.events.push('A partida foi pausada após a saída de um participante.');
+        } else if (!reallocate(p)) {
+          game.status = 'paused';
+          p.phase = 'paused';
+        }
+        updateOwners(p);
         await saveGame(env, game);
         return json({ok:true,status:game.status,participantCount:p.participants.length});
       }
@@ -607,7 +531,7 @@ export default {
       if (reset && request.method === 'POST') {
         const game = await adminGame(request, env, reset[1]);
         const p = game.private;
-        p.cards = makeCards(p.participants); p.roles = assignRoles(p.cards); p.round = 0; p.phase = 'normal'; p.marked = []; p.events = ['Partida reiniciada.']; p.ranking = null; p.lastActions = []; p.lastCorrectReporter = null; p.lastCorrectReporterOwner=null;p.lastReveals=[];p.lastRevealAt=0;p.stolenCardsByOwner={};
+        p.cards = makeCards(p.participants); p.roles = assignRoles(p.cards); p.round = 0; p.phase = 'normal'; p.marked = []; p.events = ['Partida reiniciada.']; p.ranking = null; p.lastActions = []; p.lastCorrectReporter = null;
         game.status = 'waiting'; await saveGame(env, game); return json({ ok: true, message: 'Partida reiniciada.' });
       }
       return fail('Rota não encontrada.', 404);
