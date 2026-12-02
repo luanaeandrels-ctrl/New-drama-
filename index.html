@@ -3808,10 +3808,26 @@
           while (stageBody.firstChild) {
             mountEl.appendChild(stageBody.firstChild);
           }
+          if (activeExpandedDayKey === 'segunda') {
+            // Reconstrói o botão original do jogo, mesmo se o conteúdo tiver sido
+            // substituído pelo painel temporário da Live.
+            mountEl.innerHTML = `<button type="button" class="sb-bias-launch" aria-label="Abrir jogo 1" onclick="event.stopPropagation(); openSequestroBias();"><img id="sequestroBiasCover" alt="Capa do jogo 1"></button>`;
+            const restoredCover = document.getElementById('sequestroBiasCover');
+            if (restoredCover) window.setSherBlussImage(restoredCover, './jogos/jogo-1/capa');
+            window.__sbBiasOriginalTileHTML = null;
+          }
         }
       } else if (stageBody) {
         // Fecha o painel temporário sem mover seu conteúdo para o cartão original.
         stageBody.innerHTML = '';
+      }
+      if (!activeExpandedDayKey) {
+        const gameMount = document.getElementById('mount-segunda');
+        if (gameMount && !gameMount.firstChild) {
+          gameMount.innerHTML = `<button type="button" class="sb-bias-launch" aria-label="Abrir jogo 1" onclick="event.stopPropagation(); openSequestroBias();"><img id="sequestroBiasCover" alt="Capa do jogo 1"></button>`;
+          const restoredCover = document.getElementById('sequestroBiasCover');
+          if (restoredCover) window.setSherBlussImage(restoredCover, './jogos/jogo-1/capa');
+        }
       }
       activeExpandedDayKey = null;
       window.__sherBlussActiveModule = null;
@@ -3842,10 +3858,13 @@
     };
 
     window.openSequestroBias = function() {
-      window.expandDayGameToFullTab('segunda');
+      const originalMount = document.getElementById('mount-segunda');
+      if (!window.__sbBiasOriginalTileHTML && originalMount) {
+        window.__sbBiasOriginalTileHTML = originalMount.innerHTML;
+      }
+      if (!activeExpandedDayKey) window.expandDayGameToFullTab('segunda');
       const stage = document.getElementById('fullGameMountBody');
       if (!stage) return;
-      activeExpandedDayKey = null;
       stage.innerHTML = `
         <main class="sb-bias-screen" id="sequestroBiasHome">
           <section class="sb-bias-hero">
@@ -3871,10 +3890,13 @@
 
     window.openSequestroBiasLiveAdmin = function() {
       if (!auth.currentUser || auth.currentUser.uid !== ADMIN_UID) return;
-      window.expandDayGameToFullTab('segunda');
+      const originalMount = document.getElementById('mount-segunda');
+      if (!window.__sbBiasOriginalTileHTML && originalMount) {
+        window.__sbBiasOriginalTileHTML = originalMount.innerHTML;
+      }
+      if (!activeExpandedDayKey) window.expandDayGameToFullTab('segunda');
       const stage = document.getElementById('fullGameMountBody');
       if (!stage) return;
-      activeExpandedDayKey = null;
       stage.innerHTML = `
         <main class="sb-bias-screen" id="sbLiveIndependentScreen">
           <section class="sb-bias-hero">
@@ -3885,11 +3907,22 @@
           <section class="sb-bias-subpanel" id="sbLiveAdminPanel">
             <h3>Preparar partida</h3>
             <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">
-              <label>Quantidade de participantes<br><input id="sbLiveCount" type="number" min="4" max="20" value="4" style="width:100px"></label>
+              <label>Quantidade de participantes<br><input id="sbLiveCount" type="number" min="4" max="20" value="4" style="width:100px" oninput="sbLiveRenderParticipants()"></label>
               <button type="button" class="btn-pill-gold" onclick="sbLiveCreate()">Criar partida</button>
             </div>
-            <label for="sbLiveChatPaste" style="display:block;margin-top:14px">Cole os nomes dos participantes do chat, um por linha. As imagens serão carregadas das pastas do jogo que você enviar ao repositório.</label>
-            <textarea id="sbLiveChatPaste" rows="7" style="width:100%;box-sizing:border-box" placeholder="Nome do participante 1&#10;Nome do participante 2&#10;Nome do participante 3&#10;Nome do participante 4"></textarea>
+            <label style="display:flex;align-items:center;gap:9px;margin:14px 0 8px;color:#f2d9a5">
+              <input type="checkbox" id="sbLiveIncludeMiniDrama" style="width:18px;height:18px">
+              <span>Você deseja incluir atores de minidramas nesta partida?</span>
+            </label>
+            <label for="sbLiveNameInput" style="display:block;margin-top:14px">Digite um nome e aperte Enter para adicionar o próximo participante:</label>
+            <input id="sbLiveNameInput" type="text" autocomplete="off" placeholder="Nome do participante" style="width:100%;box-sizing:border-box;margin-top:6px" onkeydown="if(event.key==='Enter'){event.preventDefault();sbLiveAddParticipant();}">
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;align-items:center">
+              <button type="button" class="btn-pill-gold" onclick="sbLiveAddParticipant()">Adicionar nome</button>
+              <button type="button" class="btn-pill-gold" onclick="sbLiveSaveParticipants()">Salvar participantes</button>
+              <span id="sbLiveParticipantCounter">0 participantes adicionados</span>
+            </div>
+            <ol id="sbLiveParticipantList" style="margin:10px 0;padding-left:24px"></ol>
+            <textarea id="sbLiveChatPaste" rows="1" aria-hidden="true" tabindex="-1" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0"></textarea>
             <div id="sbLiveAdminStatus" role="status" style="margin-top:10px"></div>
             <div id="sbLiveLinks" style="margin-top:10px"></div>
             <div id="sbLiveControls" hidden style="margin-top:18px">
@@ -3911,11 +3944,59 @@
         </main>`;
     };
 
-    async function sbLiveAttachUploadedPhotos(chatText, count) {
+    window.__sbLiveParticipants = window.__sbLiveParticipants || [];
+
+    window.sbLiveAddParticipant = function() {
+      const input = document.getElementById('sbLiveNameInput');
+      const name = (input?.value || '').trim();
+      if (!name) return;
+      const parts = name.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+      const list = window.__sbLiveParticipants;
+      for (const part of parts) {
+        if (list.length >= 20) break;
+        list.push(part);
+      }
+      if (input) { input.value = ''; input.focus(); }
+      window.sbLiveRenderParticipants();
+    };
+
+    window.sbLiveRenderParticipants = function() {
+      const list = window.__sbLiveParticipants || [];
+      const listEl = document.getElementById('sbLiveParticipantList');
+      const counter = document.getElementById('sbLiveParticipantCounter');
+      const count = Number(document.getElementById('sbLiveCount')?.value || 4);
+      if (listEl) listEl.innerHTML = list.map((name, index) => `<li>${sbSafeText(name)} <button type="button" aria-label="Remover ${sbSafeText(name)}" onclick="sbLiveRemoveParticipant(${index})" style="margin-left:6px">×</button></li>`).join('');
+      if (counter) counter.textContent = `${list.length} de ${count} participantes`;
+    };
+
+    window.sbLiveRemoveParticipant = function(index) {
+      window.__sbLiveParticipants.splice(index, 1);
+      window.sbLiveRenderParticipants();
+    };
+
+    window.sbLiveSaveParticipants = function() {
+      const count = Number(document.getElementById('sbLiveCount')?.value || 4);
+      const list = window.__sbLiveParticipants || [];
+      const status = document.getElementById('sbLiveAdminStatus');
+      if (!Number.isInteger(count) || count < 4 || count > 20) {
+        if (status) status.textContent = 'Escolha entre 4 e 20 participantes.';
+        return false;
+      }
+      if (list.length < count) {
+        if (status) status.textContent = `Adicione pelo menos ${count} nomes antes de salvar.`;
+        return false;
+      }
+      const textarea = document.getElementById('sbLiveChatPaste');
+      if (textarea) textarea.value = list.slice(0, count).join('\n');
+      if (status) status.textContent = `${count} participantes salvos. Agora você pode criar a partida.`;
+      return true;
+    };
+
+    async function sbLiveAttachUploadedPhotos(chatText, count, includeMiniDrama = false) {
       const categories = ['atrizes-asiaticas', 'atores-asiaticos', 'atrizes-ocidentais', 'atores-ocidentais'];
       const photos = [];
       for (const category of categories) {
-        const items = await sbLoadCategoryPhotos(category, true);
+        const items = await sbLoadCategoryPhotos(category, includeMiniDrama);
         for (const item of items) {
           const absoluteUrl = new URL(item.src, location.href).href;
           if (absoluteUrl.startsWith('https://')) photos.push(absoluteUrl);
@@ -3941,15 +4022,17 @@
     window.sbLiveCreate = async function() {
       const status = document.getElementById('sbLiveAdminStatus');
       const count = Number(document.getElementById('sbLiveCount')?.value || 4);
-      const chatText = document.getElementById('sbLiveChatPaste')?.value || '';
       if (!status) return;
+      if (!window.sbLiveSaveParticipants()) return;
+      const chatText = document.getElementById('sbLiveChatPaste')?.value || '';
       if (!Number.isInteger(count) || count < 4 || count > 20) {
         status.textContent = 'Escolha entre 4 e 20 participantes.';
         return;
       }
       try {
         status.textContent = 'Carregando as imagens enviadas e criando a partida...';
-        const chatWithPhotos = await sbLiveAttachUploadedPhotos(chatText, count);
+        const includeMiniDrama = !!document.getElementById('sbLiveIncludeMiniDrama')?.checked;
+        const chatWithPhotos = await sbLiveAttachUploadedPhotos(chatText, count, includeMiniDrama);
         const result = await sbCallGameWorker('/api/sequestro-bias/live/create', { participantCount: count, chatText: chatWithPhotos });
         window.__sbLiveRoomId = result.roomId;
         const publicUrl = sbLivePublicUrl(result.roomId, 90);
@@ -4204,10 +4287,11 @@
       if (!entry || typeof entry !== 'object') return false;
       return entry.miniDrama === true || entry.miniDrama === 'true' ||
         entry.type === 'mini-drama' || entry.category === 'mini-drama' ||
-        entry.origin === 'mini-drama' || entry.group === 'mini-drama';
+        entry.origin === 'mini-drama' || entry.group === 'mini-drama' ||
+        String(entry.folder || '').toLowerCase().includes('mini dramas');
     }
     async function sbLoadCategoryPhotos(category, includeMiniDrama = false) {
-      const folder = './jogos/jogo-1/' + (sbCategoryFolders[category] || '');
+      const baseFolder = './jogos/jogo-1/' + (sbCategoryFolders[category] || '');
       try {
         const response = await fetch('./jogos/jogo-1/manifest.json', {cache:'no-store'});
         if (!response.ok) throw new Error('Manifesto não encontrado');
@@ -4218,10 +4302,14 @@
           .map(entry => {
             const file = typeof entry === 'string' ? entry : (entry.file || entry.src || '');
             if (!file) return null;
+            const folder = typeof entry === 'object' && entry.folder
+              ? baseFolder + String(entry.folder).replace(/^\/+|\\/g,'')
+              : baseFolder;
+            const cleanFile = String(file).replace(/^\/+|\\/g,'');
             const name = typeof entry === 'string'
-              ? file.replace(/^.*\//,'').replace(/\.[^.]+$/,'')
-              : (entry.name || file.replace(/^.*\//,'').replace(/\.[^.]+$/,''));
-            return {name,src:folder + file.replace(/^.*\//,''),miniDrama:sbIsMiniDramaEntry(entry)};
+              ? cleanFile.split('/').pop().replace(/\.[^.]+$/,'')
+              : (entry.name || cleanFile.split('/').pop().replace(/\.[^.]+$/,''));
+            return {name,src:folder + cleanFile,miniDrama:sbIsMiniDramaEntry(entry)};
           }).filter(Boolean);
       } catch (error) {
         console.error('Erro ao ler jogos/jogo-1/manifest.json:', error);
@@ -4246,7 +4334,7 @@
         const miniChoice = category === 'atores-asiaticos'
           ? `<label style="display:flex;align-items:center;gap:9px;margin:12px 0;color:#f2d9a5">
                <input type="checkbox" id="sbIncludeMiniDrama" style="width:18px;height:18px">
-               <span>Incluir atores de mini drama?</span>
+               <span>Você deseja incluir atores de minidramas nesta partida?</span>
              </label>` : '';
         result.innerHTML = `<strong>${sbSafeText(label)}</strong>
           <p>Você será o Participante 1. Escolha o total de participantes, incluindo você:</p>
@@ -4263,7 +4351,7 @@
           result.innerHTML = `<strong>${sbSafeText(label)}</strong><p>Salas disponíveis:</p>` +
             (rooms.length ? `<div class="sb-room-list">${rooms.map(r=>`<div class="sb-room-list-item">
               <span><b>Sala ${sbSafeText(r.roomCode || r.id.slice(0,6))}</b><br>
-              <small>Até ${r.maxPlayers} participantes${r.gameVersion==='1.0-mini'?' • inclui mini dramas':''}</small></span>
+              <small>Até ${r.maxPlayers} participantes${r.gameVersion==='1.0-mini'?' • inclui atores de minidramas':''}</small></span>
               <button class="btn-pill-gold" type="button" onclick="joinSequestroBiasLocalRoom('${r.id}')">Entrar</button>
             </div>`).join('')}</div>` :
             '<p class="sb-room-muted">Nenhuma sala aberta nesta categoria. Você pode criar uma.</p>');
@@ -4350,7 +4438,7 @@
           <div class="sb-room-top"><div><strong>${sbSafeText(roomData.category)}</strong>
             <div class="sb-room-muted">Sala Firestore • ${playerDocs.length}/${roomData.maxPlayers} participantes • mínimo 4</div>
           </div><div><div class="sb-room-muted">Código da sala</div><div class="sb-room-code">${sbSafeText(roomData.roomCode)}</div></div></div>
-          <p class="sb-room-muted">${includeMiniDrama?'Inclui atores de mini drama.':'Não inclui atores de mini drama.'} Escolha 5 fotos para suas cartas.</p>
+          <p class="sb-room-muted">${includeMiniDrama?'Inclui atores de minidramas.':'Não inclui atores de minidramas.'} Escolha 5 fotos para suas cartas.</p>
           <div class="sb-room-slots">${Array.from({length:Number(roomData.maxPlayers)||4},(_,i)=>{
             const p=playerDocs[i];
             return `<div class="sb-room-slot"><b>${p?sbSafeText(p.displayName):'Participante '+(i+1)}</b>
@@ -5594,6 +5682,7 @@
 
     function renderWeeklyPodiumCarousel() {
       const topThree = getWeeklyTopThreePhotos();
+      const defaultPodiumImages = ['./1-lugar.png', './2-lugar.png', './3-lugar.png'];
 
       for (let i = 0; i < 3; i++) {
         const rank = i + 1;
@@ -5601,15 +5690,35 @@
         const img = document.getElementById(`podiumImg${rank}`);
         const label = document.getElementById(`podiumLabel${rank}`);
         const biasEl = document.getElementById(`podiumBias${rank}`);
+        if (!img || !label || !biasEl) continue;
 
-        if (winner) {
-          if (winner.media) img.src = winner.media;
+        // A imagem padrão é sempre o primeiro fallback; uma foto vencedora
+        // só a substitui quando existe uma URL válida para exibir.
+        img.onerror = function() {
+          this.onerror = null;
+          this.style.display = '';
+          this.style.objectFit = 'cover';
+          this.style.background = 'rgba(255,255,255,.08)';
+          console.error('Não foi possível carregar a imagem do pódio:', this.src);
+        };
+
+        if (winner && winner.media) {
+          img.style.display = '';
+          img.onerror = function() {
+            this.onerror = function() {
+              this.onerror = null;
+              this.style.display = '';
+              this.style.background = 'rgba(255,255,255,.08)';
+            };
+            this.src = defaultPodiumImages[i];
+          };
+          img.src = winner.media;
           label.textContent = maskHandle(winner.authorHandle, winner.author);
           const challengeScore = Number(winner.challengeLikes) || 0;
           biasEl.textContent = `${challengeScore} ${getSherBlussFlower(challengeScore)} • ${winner.biasName || 'Foto'}`;
         } else {
-          const defaultPodiumImages = ['./primeiro lugar', './segundo lugar', './terceiro lugar'];
-          window.setSherBlussImage(img, defaultPodiumImages[i]);
+          img.style.display = '';
+          img.src = defaultPodiumImages[i];
           label.textContent = `${rank}º Pódio`;
           biasEl.textContent = 'Aguardando';
         }
