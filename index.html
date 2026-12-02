@@ -4837,6 +4837,7 @@
         try{
           const game=await sbFetchMultiplayerPublic(roomId);
           if(!board.isConnected)return;
+          if(game.status==='closed'){setDoc(sbRoomPath(roomId),{status:'closed',closedAt:serverTimestamp()},{merge:true}).catch(()=>{});result.innerHTML='<section class="sb-room-screen"><p class="sb-room-muted">Esta sala foi encerrada após 30 minutos sem presença.</p><button type="button" class="btn-pill-gold" onclick="showSequestroBiasLobby(\'entrar\')">Voltar às salas</button></section>';if(sbMultiplayerGamePollTimer){clearInterval(sbMultiplayerGamePollTimer);sbMultiplayerGamePollTimer=null;}return;}
           const participants=(game.participants||[]);
           const me=participants.find(p=>p.id===player.id);
           const others=participants.filter(p=>p.id!==player.id);
