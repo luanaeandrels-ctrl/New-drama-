@@ -1708,7 +1708,7 @@
     .sb-mp-leave{border:1px solid rgba(255,210,140,.7);border-radius:8px;background:#14264a;color:#fff;padding:8px 14px;font-weight:700}
     .sb-mp-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;max-height:calc(100dvh - 150px);overflow-y:auto;padding:2px;overscroll-behavior:contain}
     .sb-mp-card{position:relative;display:block;min-width:0;aspect-ratio:2/3;border:1px solid rgba(173,204,245,.65);border-radius:8px;overflow:hidden;background:#14264a;transform-style:preserve-3d}
-    .sb-mp-card.is-revealing{animation:sbMpRevealFlip 1.55s cubic-bezier(.2,.72,.22,1) both;z-index:4}
+    .sb-mp-card.is-revealing{animation:sbMpRevealFlip 1.95s cubic-bezier(.2,.72,.22,1) both;z-index:4}
     @keyframes sbMpRevealFlip{0%{transform:translateY(22vh) scale(.48) rotateY(0)}20%{transform:translateY(8vh) scale(1.08) rotateY(180deg)}42%{transform:translateY(0) scale(1.12) rotateY(360deg)}64%{transform:translateY(0) scale(1.1) rotateY(540deg)}82%{transform:translateY(0) scale(1.04) rotateY(720deg)}100%{transform:translateY(0) scale(1) rotateY(1080deg)}}
     .sb-mp-card img{display:block;width:100%;height:100%;object-fit:cover}
     .sb-mp-card b{position:absolute;left:4px;top:4px;padding:2px 5px;border-radius:4px;background:rgba(5,15,35,.8);color:#fff;font-size:11px}
@@ -1727,7 +1727,7 @@
     .sb-mp-leave{border:1px solid rgba(255,210,140,.7);border-radius:8px;background:#14264a;color:#fff;padding:7px 10px;font-weight:700}
     .sb-mp-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;max-height:min(68dvh,680px);overflow-y:auto;overflow-x:hidden;padding:2px;overscroll-behavior:contain;touch-action:pan-y;scrollbar-gutter:stable}
     .sb-mp-card{position:relative;display:block;min-width:0;aspect-ratio:2/3;border:1px solid rgba(173,204,245,.65);border-radius:8px;overflow:hidden;background:#14264a;transform-style:preserve-3d}
-    .sb-mp-card.is-revealing{animation:sbMpRevealFlip 1.55s cubic-bezier(.2,.72,.22,1) both;z-index:4}
+    .sb-mp-card.is-revealing{animation:sbMpRevealFlip 1.95s cubic-bezier(.2,.72,.22,1) both;z-index:4}
     @keyframes sbMpRevealFlip{0%{transform:translateY(22vh) scale(.48) rotateY(0)}20%{transform:translateY(8vh) scale(1.08) rotateY(180deg)}42%{transform:translateY(0) scale(1.12) rotateY(360deg)}64%{transform:translateY(0) scale(1.1) rotateY(540deg)}82%{transform:translateY(0) scale(1.04) rotateY(720deg)}100%{transform:translateY(0) scale(1) rotateY(1080deg)}}
     .sb-mp-card img{display:block;width:100%;height:100%;object-fit:cover}
     .sb-mp-card b{position:absolute;left:4px;top:4px;padding:2px 5px;border-radius:4px;background:rgba(5,15,35,.8);color:#fff;font-size:11px}
@@ -4492,7 +4492,7 @@
             const opacity = card.active ? '1' : '.78';
             return `<div class="sb-live-reveal${justRevealed&&artSrc?' is-revealing':''}" data-sb-live-reveal-card="${card.number}" style="min-width:0;min-height:0;overflow:hidden;border-radius:5px;background:#29293a;${marked}opacity:${opacity};display:grid;place-items:center"><img src="${sbSafeText(source || back)}" alt="Carta ${card.number}" style="width:100%;height:100%;object-fit:contain;display:block"></div>`;
           }).join('');
-          revealQueue.forEach(item=>{const el=box.querySelector('[data-sb-live-reveal-card="'+item.number+'"]');const img=el?.querySelector('img');if(!img)return;window.setTimeout(()=>{if(item.actorSrc)img.src=item.actorSrc;},620);window.setTimeout(()=>{if(!item.keepActor)img.src=item.backSrc;el?.classList.remove('is-revealing');},1550);});
+          revealQueue.forEach(item=>{const el=box.querySelector('[data-sb-live-reveal-card="'+item.number+'"]');const img=el?.querySelector('img');if(!img)return;window.setTimeout(()=>{if(item.actorSrc)img.src=item.actorSrc;},650);window.setTimeout(()=>{if(!item.keepActor)img.src=item.backSrc;if(item.removeAfter)el?.remove();else el?.classList.remove('is-revealing');},1950);});
         } catch (error) {
           const box = document.getElementById('sbLivePublicCards');
           if (box) box.innerHTML = `<div style="grid-column:1/-1;grid-row:1/-1;display:grid;place-items:center;color:#fff;text-align:center">Aguardando conexão com a partida...</div>`;
@@ -4930,7 +4930,7 @@
           const focusInput=board.querySelector('#sbMpActionInput')===document.activeElement;
           const inputValue=board.querySelector('#sbMpActionInput')?.value||'';
           board.innerHTML='<div class="sb-mp-board"><aside class="sb-mp-side">'+left.map(playerHtml).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main><aside class="sb-mp-side">'+right.map(playerHtml).join('')+'</aside></div><div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 #':'3 > 7 *, 2 > 5 #, 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+hostControls;
-          revealQueue.forEach(item=>{const el=board.querySelector('[data-sb-reveal-card="'+item.number+'"]');const img=el?.querySelector('img');if(!img)return;window.setTimeout(()=>{if(item.actorSrc)img.src=item.actorSrc;},620);window.setTimeout(()=>{if(!item.keepActor)img.src=item.backSrc;el?.classList.remove('is-revealing');},1550);});
+          revealQueue.forEach(item=>{const el=board.querySelector('[data-sb-reveal-card="'+item.number+'"]');const img=el?.querySelector('img');if(!img)return;window.setTimeout(()=>{if(item.actorSrc)img.src=item.actorSrc;},650);window.setTimeout(()=>{if(!item.keepActor)img.src=item.backSrc;if(item.removeAfter)el?.remove();else el?.classList.remove('is-revealing');},1950);});
           window.sbMpEnsureNativeLeave(roomId);
           const newCards=board.querySelector('.sb-mp-cards');if(newCards)newCards.scrollTop=scrollTop;
           const newInput=board.querySelector('#sbMpActionInput');if(newInput){newInput.value=inputValue;newInput.dataset.roomId=roomId;const fit=()=>{newInput.style.height='36px';newInput.style.height=Math.min(112,Math.max(36,newInput.scrollHeight))+'px';};fit();newInput.addEventListener('input',fit);newInput.addEventListener('focus',()=>board.classList.add('sb-mp-chat-focused'));newInput.addEventListener('blur',()=>{board.classList.remove('sb-mp-chat-focused');newInput.style.height='36px';});newInput.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();window.sbMpSubmitActions(newInput.dataset.roomId);}});if(focusInput)newInput.focus();}
