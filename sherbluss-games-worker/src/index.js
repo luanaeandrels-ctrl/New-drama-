@@ -124,7 +124,7 @@ function publicState(game) {
     roomId: game.roomId, status: game.status, round: p.round, phase: p.phase,
     participantCount: p.participants.length, activeParticipantCount, activeCardCount, submittedCount,
     hostUid: p.hostUid || null,
-    participants: p.participants.map(x => ({ id: x.id, name: publicName(x.name), active: activeOwnerIds.has(x.id),
+    participants: p.participants.map(x => ({ id: x.id, name: publicName(x.name), connected: x.connected !== false, active: activeOwnerIds.has(x.id),
       submitted: Boolean(p.pendingActions && p.pendingActions[x.id]),
       actedLastRound: (p.lastRoundParticipantIds || []).includes(x.id) })),
     cards: p.cards.map(c => ({ number: c.number, ownerName: publicName(c.ownerName), back: c.back,
@@ -190,6 +190,9 @@ function reallocate(p) {
   p.marked = [];
   p.events.push('Ladrão e policial realocados.');
   return true;
+}
+async function ensureRoomPresenceTable(env) {
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS room_presence (room_id TEXT PRIMARY KEY, last_seen_ms INTEGER NOT NULL, closed INTEGER NOT NULL DEFAULT 0)').run();
 }
 async function loadGame(env, roomId, mode = 'live') {
   const row = await env.DB.prepare('SELECT room_id,status,private_state FROM games WHERE room_id=? AND mode=?').bind(roomId, mode).first();
@@ -336,7 +339,9 @@ async function submitMultiplayerActions(request, env, roomId) {
   const game = await loadGame(env, roomId, 'multiplayer');
   if (!game) return fail('Partida multiplayer não encontrada.', 404);
   const p = game.private;
-  if (!p.participants.some(x => x.id === user.sub)) return fail('Você não participa desta partida.', 403);
+  const participant=p.participants.find(x=>x.id===user.sub);
+  if (!participant) return fail('Você não participa desta partida.', 403);
+  participant.connected=true;participant.lastSeenAt=Date.now();p.lastAllDisconnectedAt=null;
   if (game.status === 'finished') return fail('A partida já terminou.');
   if (game.status === 'paused') return fail('A partida está pausada.');
   const b = await request.json().catch(() => ({}));
@@ -490,6 +495,13 @@ async function processRound(game, env, roomId, lines, actorUid) {
   return json({ ok: true, round: p.round, phase: p.phase, status: game.status, remainingCards: remaining, public: publicState(game) });
 }
 export default {
+  async scheduled(controller, env, ctx) {
+    await ensureRoomPresenceTable(env);
+    const cutoff=Date.now()-30*60*1000;
+    await env.DB.prepare('UPDATE room_presence SET closed=1 WHERE closed=0 AND last_seen_ms<=?').bind(cutoff).run();
+    const stale=await env.DB.prepare("SELECT room_id,status,private_state FROM games WHERE mode='multiplayer' AND status IN ('active','paused') AND updated_at<=datetime('now','-30 minutes')").all();
+    for(const row of (stale.results||[])){try{const game={roomId:row.room_id,mode:'multiplayer',status:'closed',private:JSON.parse(row.private_state||'{}')};game.private.phase='closed';game.private.events=(game.private.events||[]).concat('Sala encerrada automaticamente após 30 minutos sem presença.');await saveGame(env,game);}catch(e){}}
+  },
   async fetch(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, { headers: CORS });
     const url = new URL(request.url), path = url.pathname;
@@ -509,19 +521,12 @@ export default {
         const game = await loadGame(env, roomId, 'multiplayer');
         if (!game) return fail('Partida multiplayer não encontrada.', 404);
         const p = game.private;
-        if (!p.participants.some(x => x.id === user.sub)) return fail('Você não participa desta partida.', 403);
-        p.cards = p.cards.filter(c => c.ownerId !== user.sub);
-        p.participants = p.participants.filter(x => x.id !== user.sub);
-        p.events.push('Um participante saiu da partida.');
-        if (p.participants.length < 2 || p.cards.filter(c => c.active).length < 4) {
-          game.status = 'paused';
-          p.phase = 'paused';
-          p.events.push('A partida foi pausada após a saída de um participante.');
-        } else if (!reallocate(p)) {
-          game.status = 'paused';
-          p.phase = 'paused';
-        }
-        updateOwners(p);
+        const participant=p.participants.find(x=>x.id===user.sub);
+        if(!participant)return fail('Você não participa desta partida.',403);
+        participant.connected=false;participant.lastSeenAt=Date.now();
+        if(!p.participants.some(x=>x.connected===true))p.lastAllDisconnectedAt=Date.now();
+        if(p.hostUid===user.sub){const next=p.participants.find(x=>x.id!==user.sub&&x.connected===true);if(next)p.hostUid=next.id;}
+        p.events.push('Um participante desconectou; a sala mantém o estado para reconexão.');
         await saveGame(env, game);
         return json({ok:true,status:game.status,participantCount:p.participants.length});
       }
