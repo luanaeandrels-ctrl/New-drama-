@@ -4928,7 +4928,7 @@
       const pulsePresence=()=>{setDoc(presenceRef,{uid:presencePlayer.id,handle:presencePlayer.name,displayName:presencePlayer.name,connected:true,lastSeen:serverTimestamp(),lastActivityAt:serverTimestamp()},{merge:true}).catch(e=>console.warn('Presença multiplayer:',e.code||e.message));sbCallGameWorker('/api/sequestro-bias/rooms/'+encodeURIComponent(roomId)+'/presence',{connected:true}).catch(()=>{});};
       await pulsePresence();
       if(window.__sbRoomPagehideHandler)window.removeEventListener('pagehide',window.__sbRoomPagehideHandler);
-      window.__sbRoomPagehideHandler=()=>{setDoc(presenceRef,{connected:false,lastSeen:serverTimestamp(),leftAt:serverTimestamp()},{merge:true}).catch(()=>{});sbCallGameWorker('/api/sequestro-bias/rooms/'+encodeURIComponent(roomId)+'/presence',{connected:false}).catch(()=>{});};
+      window.__sbRoomPagehideHandler=()=>{setDoc(presenceRef,{connected:false,lastSeen:serverTimestamp(),leftAt:serverTimestamp()},{merge:true}).then(async()=>{try{const parent=await getDoc(sbRoomPath(roomId));const rows=await getDocs(sbPlayersPath(roomId));const others=rows.docs.filter(d=>d.id!==presencePlayer.id&&d.data().connected===true).map(d=>({uid:d.id,...d.data()}));if(parent.exists()&&parent.data().hostUid===presencePlayer.id&&others.length){others.sort((a,b)=>(a.joinedAt?.toMillis?.()||0)-(b.joinedAt?.toMillis?.()||0));await updateDoc(sbRoomPath(roomId),{hostUid:others[0].uid,inactiveSince:null,expiresAt:null});}else if(parent.exists()&&!others.length){await updateDoc(sbRoomPath(roomId),{inactiveSince:serverTimestamp(),expiresAt:new Date(Date.now()+30*60*1000)});}}catch(e){}}).catch(()=>{});sbCallGameWorker('/api/sequestro-bias/rooms/'+encodeURIComponent(roomId)+'/presence',{connected:false}).catch(()=>{});};
       window.addEventListener('pagehide',window.__sbRoomPagehideHandler,{once:true});
       sbRoomPresenceTimer=setInterval(pulsePresence,45000);
       document.getElementById('sequestroBiasHome')?.classList.add('sb-multiplayer-in-room');
@@ -5017,7 +5017,7 @@
         </section>`;
       };
       sbRoomUnsubscribers.push(onSnapshot(sbRoomPath(roomId),snap=>{
-        if(!snap.exists()){result.innerHTML='<p class="sb-room-muted">Esta sala foi encerrada.</p>';sbStopRoomListeners();return;}
+        if(!snap.exists()||snap.data().status==='closed'){result.innerHTML='<p class="sb-room-muted">Esta sala foi encerrada.</p>';sbStopRoomListeners();if(sbRoomWaitingPollTimer){clearInterval(sbRoomWaitingPollTimer);sbRoomWaitingPollTimer=null;}return;}
         roomData=snap.data();draw();
       },error=>{console.error(error);result.innerHTML='<p class="sb-room-muted">Erro ao acompanhar a sala no Firestore.</p>';}));
       sbRoomUnsubscribers.push(onSnapshot(sbPlayersPath(roomId),snap=>{
@@ -5029,6 +5029,8 @@
       sbRoomWaitingPollTimer=setInterval(async()=>{
         if(boardStarted)return;
         try{
+          const lifeResponse=await fetch(SB_GAME_WORKER_URL.replace(/\/$/,'')+'/api/sequestro-bias/rooms/'+encodeURIComponent(roomId)+'/lifecycle',{cache:'no-store'});
+          if(lifeResponse.ok){const life=await lifeResponse.json().catch(()=>({}));if(life.closed){await setDoc(sbRoomPath(roomId),{status:'closed',closedAt:serverTimestamp()},{merge:true}).catch(()=>{});result.innerHTML='<p class="sb-room-muted">Sala encerrada após 30 minutos sem presença.</p>';sbStopRoomListeners();clearInterval(sbRoomWaitingPollTimer);sbRoomWaitingPollTimer=null;return;}}
           const game=await sbFetchMultiplayerPublic(roomId);
           if(game.status==='active'||game.status==='paused'||game.status==='finished'){
             roomData={...(roomData||{}),status:game.status};
