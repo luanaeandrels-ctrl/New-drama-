@@ -512,6 +512,8 @@ export default {
       if (roomPresence && request.method === 'POST') {
         const user = await authenticate(request), roomId = decodeURIComponent(roomPresence[1]);
         const b = await request.json().catch(()=>({}));
+        const token=firestoreToken(request);
+        try{await firestoreGet(token,`sequestro_bias_rooms/${encodeURIComponent(roomId)}/players/${encodeURIComponent(user.sub)}`);}catch(e){return fail('Somente participantes desta sala podem atualizar a presença.',403);}
         await ensureRoomPresenceTable(env);
         const now = Date.now();
         await env.DB.prepare('INSERT INTO room_presence(room_id,last_seen_ms,closed) VALUES(?,?,0) ON CONFLICT(room_id) DO UPDATE SET last_seen_ms=excluded.last_seen_ms,closed=0').bind(roomId,now).run();
