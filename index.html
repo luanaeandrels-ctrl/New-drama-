@@ -4090,7 +4090,7 @@
           <section class="sb-bias-subpanel" id="sbLiveAdminPanel">
             <h3>Preparar partida</h3>
             <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">
-              <label>Quantidade de participantes<br><input id="sbLiveCount" type="number" min="4" max="20" value="4" style="width:100px" oninput="sbLiveRenderParticipants()"></label>
+              <label>Quantidade de participantes<br><input id="sbLiveCount" type="number" min="2" max="20" value="2" style="width:100px" oninput="sbLiveRenderParticipants()"></label>
               <button type="button" class="btn-pill-gold" onclick="sbLiveCreate()">Criar partida</button>
             </div>
             <label style="display:flex;align-items:center;gap:9px;margin:14px 0 8px;color:#f2d9a5">
@@ -4105,7 +4105,7 @@
               <button type="button" class="btn-pill-gold" onclick="sbLiveSaveParticipants()">Salvar participantes</button>
               <span id="sbLiveParticipantCounter">0 participantes adicionados</span>
             </div>
-            <span class="sb-live-number-hint">Formato: GPT 1,4,7,8,3 — escolha até cinco números; os que faltarem podem ser distribuídos aleatoriamente.</span>
+            <span class="sb-live-number-hint">Formato: nome + números separados por vírgula. Com 2 participantes, 10 cartas cada; com 3, 7; com 4 ou mais, 5. Os números restantes podem ser distribuídos aleatoriamente.</span>
             <div class="sb-live-admin-columns">
               <section class="sb-live-pocket" aria-label="Prévia pocket da sala">
                 <div class="sb-live-pocket-head"><h4>👀 Prévia pocket da sala</h4><span>Somente no painel admin</span></div>
@@ -4129,8 +4129,8 @@
                 <button type="button" class="btn-pill-gold" onclick="sbLiveRefreshAdmin()">Atualizar estado</button>
                 <button type="button" class="btn-pill-gold" onclick="sbLiveReset()">Reiniciar partida</button>
               </div>
-              <label for="sbLiveCommands" style="display:block;margin-top:14px">Comandos da rodada (um por linha; exemplo: 06 &gt; 18 ataque)</label>
-              <textarea id="sbLiveCommands" rows="8" style="width:100%;box-sizing:border-box" placeholder="06 > 18 ataque&#10;06 > 12 defesa&#10;06 > 09 denúncia"></textarea>
+              <label for="sbLiveCommands" style="display:block;margin-top:14px">Comandos da rodada (ações separadas por vírgula; exemplo: 06 &gt; 18 *, 07 &gt; 11 #, 08 &gt; 20 !)</label>
+              <textarea id="sbLiveCommands" rows="8" style="width:100%;box-sizing:border-box" placeholder="06 > 18 *, 07 > 11 #, 08 > 20 !"></textarea>
               <button type="button" class="btn-pill-gold" onclick="sbLiveSubmitRound()" style="margin-top:10px">Enviar rodada</button>
               <div id="sbLivePrivateDetails" style="margin-top:14px"></div>
             </div>
@@ -4148,7 +4148,7 @@
       const list = window.__sbLiveParticipants;
       for (const part of parts) {
         if (list.length >= 20) break;
-        const match = part.match(/^(.*?)\s+(\d+(?:\s*,\s*\d+){0,4})$/);
+        const match = part.match(/^(.*?)\s+(\d+(?:\s*,\s*\d+){0,9})$/);
         const name = (match ? match[1] : part).trim();
         const numbers = match ? match[2].split(',').map(value => Number(value.trim())) : [];
         if (!name) continue;
@@ -4183,7 +4183,7 @@
 
     window.sbLiveDistributeRemaining = async function() {
       const list=window.__sbLiveParticipants||[];
-      const count=Number(document.getElementById('sbLiveCount')?.value||4);
+      const count=Number(document.getElementById('sbLiveCount')?.value||2);
       const status=document.getElementById('sbLiveAdminStatus');
       if(list.length<count){if(status)status.textContent='Adicione os participantes antes de distribuir as cartas.';return;}
       try{
@@ -4201,7 +4201,8 @@
           if(status)status.textContent='Há números repetidos ou fora da quantidade de cartas disponíveis. Corrija antes de distribuir.';
           return;
         }
-        const missingTotal=participants.reduce((sum,item)=>sum+Math.max(0,5-(typeof item==='string'?0:(item.numbers||[]).length)),0);
+        const cardsEach=sbCardsPerPlayer(count);
+        const missingTotal=participants.reduce((sum,item)=>sum+Math.max(0,cardsEach-(typeof item==='string'?0:(item.numbers||[]).length)),0);
         const remaining=Array.from({length:total},(_,i)=>i+1).filter(n=>!used.includes(n));
         if(remaining.length<missingTotal){if(status)status.textContent='Não há cartas disponíveis suficientes para completar cinco por participante.';return;}
         for(let i=remaining.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[remaining[i],remaining[j]]=[remaining[j],remaining[i]];}
@@ -4210,11 +4211,11 @@
           let item=participants[index];
           if(typeof item==='string'){item={name:item,numbers:[]};participants[index]=item;list[index]=item;}
           item.numbers=item.numbers||[];
-          const missing=5-item.numbers.length;
+          const missing=cardsEach-item.numbers.length;
           if(missing>0){item.numbers.push(...remaining.splice(0,missing));filled++;}
         }
-        if(participants.some(item=>!(item.numbers||[]).length||item.numbers.length!==5)){
-          if(status)status.textContent='Não há cartas suficientes para completar cinco cartas por participante.';
+        if(participants.some(item=>!(item.numbers||[]).length||item.numbers.length!==cardsEach)){
+          if(status)status.textContent='Não há cartas suficientes para completar '+cardsEach+' cartas por participante.';
           return;
         }
         window.sbLiveRenderParticipants();
@@ -4223,11 +4224,11 @@
     };
 
     window.sbLiveSaveParticipants = function() {
-      const count = Number(document.getElementById('sbLiveCount')?.value || 4);
+      const count = Number(document.getElementById('sbLiveCount')?.value || 2);
       const list = window.__sbLiveParticipants || [];
       const status = document.getElementById('sbLiveAdminStatus');
-      if (!Number.isInteger(count) || count < 4 || count > 20) {
-        if (status) status.textContent = 'Escolha entre 4 e 20 participantes.';
+      if (!Number.isInteger(count) || count < 2 || count > 20) {
+        if (status) status.textContent = 'Escolha entre 2 e 20 participantes.';
         return false;
       }
       if (list.length < count) {
@@ -4265,8 +4266,9 @@
           }
         }
       }
-      if (photos.length < count * 5) {
-        throw new Error(`O manifesto do jogo precisa disponibilizar pelo menos ${count * 5} imagens para esta partida. Foram encontradas ${photos.length}.`);
+      const cardsEach=sbCardsPerPlayer(count);
+      if (photos.length < count * cardsEach) {
+        throw new Error(`O manifesto do jogo precisa disponibilizar pelo menos ${count * cardsEach} imagens para esta partida. Foram encontradas ${photos.length}.`);
       }
       // Embaralha sem repetir uma mesma imagem na mesma partida.
       for (let i = photos.length - 1; i > 0; i--) {
@@ -4289,12 +4291,12 @@
         throw new Error('Cada número de carta só pode ser usado uma vez nesta partida.');
       }
       const remaining = photos.map((_,index)=>index+1).filter(number=>!used.includes(number));
-      const missingTotal=parsed.reduce((sum,item)=>sum+Math.max(0,5-item.numbers.length),0);
+      const missingTotal=parsed.reduce((sum,item)=>sum+Math.max(0,cardsEach-item.numbers.length),0);
       if(remaining.length<missingTotal) throw new Error('Não há cartas restantes suficientes para completar cinco por participante.');
       for (let i=remaining.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[remaining[i],remaining[j]]=[remaining[j],remaining[i]];}
       for (const item of parsed) {
-        if (item.numbers.length<5) item.numbers.push(...remaining.splice(0,5-item.numbers.length));
-        if (item.numbers.length !== 5) throw new Error('Cada participante precisa receber cinco cartas.');
+        if (item.numbers.length<cardsEach) item.numbers.push(...remaining.splice(0,cardsEach-item.numbers.length));
+        if (item.numbers.length !== cardsEach) throw new Error('Cada participante precisa receber '+cardsEach+' cartas.');
       }
       return parsed.map(item => {
         const selectedPhotos = item.numbers.map(number => photos[number - 1]);
@@ -4308,8 +4310,8 @@
       if (!status) return;
       if (!window.sbLiveSaveParticipants()) return;
       const chatText = document.getElementById('sbLiveChatPaste')?.value || '';
-      if (!Number.isInteger(count) || count < 4 || count > 20) {
-        status.textContent = 'Escolha entre 4 e 20 participantes.';
+      if (!Number.isInteger(count) || count < 2 || count > 20) {
+        status.textContent = 'Escolha entre 2 e 20 participantes.';
         return;
       }
       try {
