@@ -437,7 +437,7 @@ async function processRound(game, env, roomId, lines, actorUid) {
     const markCount = p.cards.filter(c => c.active).length === 4 ? 1 : 2;
     const marked = [thiefCard.number, ...otherVictims.filter(c => c.number !== Number(reporter)).slice().sort(() => Math.random() - .5).slice(0, markCount).map(c => c.number)];
     p.marked = [...new Set([...(p.marked || []), ...marked])];
-    p.events.push('Uma denúncia correta revelou suspeitos.');
+    p.events.push('Denúncia certa: suspeitos marcados em vermelho.');
     p.lastCorrectReporter = Number(reporter);
     p.lastCorrectReporterOwner = p.cards.find(c => c.number === Number(reporter))?.ownerId || null;
   }
@@ -468,7 +468,8 @@ async function processRound(game, env, roomId, lines, actorUid) {
       if (recovered) { recovered.active = true; recovered.revealed = true; recovered.revealedRole = 'victim'; p.stolenCardsByOwner[reporterOwner] = null; p.events.push('Denúncia certa, recuperou meu Bias.'); }
     }
     updateOwners(p);
-    p.events.push('Ladrão capturado.');
+    if(p.lastCorrectReporterOwner&&reporterLostNo){p.events.push('Denúncia certa, recuperou meu Bias.');}
+    else{p.events.push('Ataque falhou, Bias recuperado.');}
     if (p.cards.filter(c => c.active).length > 4) {
       // Antes da fase final, os papéis são realocados entre as cartas sobreviventes.
       if (!reallocate(p)) game.status = 'paused';
