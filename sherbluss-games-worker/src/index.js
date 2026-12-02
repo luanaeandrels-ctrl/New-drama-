@@ -81,6 +81,14 @@ const safePublicHandle = value => {
   if(!name || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(name)) return '@participante';
   return (name.startsWith('@')?name:'@'+name).slice(0,40);
 };
+function inferArtistCategory(url) {
+  const value=decodeURIComponent(String(url||'')).toLowerCase();
+  if(value.includes('atriz asiatica')||value.includes('atrizes-asiaticas'))return 'atrizes-asiaticas';
+  if(value.includes('atores asiaticos')||value.includes('atores-asiaticos'))return 'atores-asiaticos';
+  if(value.includes('atriz ocidental')||value.includes('atrizes-ocidentais'))return 'atrizes-ocidentais';
+  if(value.includes('ator ocidental')||value.includes('atores-ocidentais'))return 'atores-ocidentais';
+  return null;
+}
 function parseParticipants(chatText, count) {
   const lines = String(chatText || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   if (lines.length < count) throw new Error(`Cole os nomes dos ${count} participantes, um por linha.`);
@@ -88,7 +96,7 @@ function parseParticipants(chatText, count) {
     const [rawName, rawUrls = ''] = line.split('|');
     const urls = rawUrls.split(',').map(x => x.trim()).filter(Boolean).slice(0, 10);
     if (urls.some(u => !/^https:\/\//i.test(u) && !/^\.\.?\//.test(u))) throw new Error(`URL de foto inválida para ${rawName || `participante ${i + 1}`}. Use endereço HTTPS.`);
-    return { id: `p${i + 1}`, name: safeName(rawName) || `Participante ${i + 1}`, photoUrls: urls };
+    return { id: `p${i + 1}`, name: safeName(rawName) || `Participante ${i + 1}`, photoUrls: urls, photoCategories: urls.map(inferArtistCategory) };
   });
 }
 function cardsPerPlayer(count) { return count === 2 ? 10 : count === 3 ? 7 : 5; }
@@ -96,7 +104,7 @@ function makeCards(participants) {
   const cardCount = cardsPerPlayer(participants.length);
   return participants.flatMap((p, pi) => Array.from({ length: cardCount }, (_, ci) => ({
     number: pi * cardCount + ci + 1, ownerId: p.id, ownerName: p.name,
-    imageUrl: p.photoUrls[ci] || null,
+    imageUrl: p.photoUrls[ci] || null, artistCategory: p.photoCategories?.[ci] || inferArtistCategory(p.photoUrls[ci]),
     back: `./jogos/jogo-1/verso${((pi * cardCount + ci) % 4) + 1}.png`,
     active: true, revealed: false, revealedRole: null
   })));
@@ -129,9 +137,10 @@ function publicState(game) {
       actedLastRound: (p.lastRoundParticipantIds || []).includes(x.id) })),
     cards: p.cards.map(c => ({ number: c.number, ownerName: publicName(c.ownerName), back: c.back,
       imageUrl: c.revealed ? c.imageUrl : null, revealed: c.revealed, revealedRole: c.revealedRole,
-      active: c.active, marked: p.marked.includes(c.number),
+      active: c.active, marked: p.marked.includes(c.number), artistCategory: c.artistCategory || null,
       ownerActedLastRound: (p.lastRoundParticipantIds || []).includes(c.ownerId) })),
-    events: p.events.slice(-8), ranking: p.ranking || null
+    events: p.events.slice(-8), ranking: p.ranking || null,
+    reveals: p.lastRevealAt && Date.now()-Number(p.lastRevealAt)<9000 ? (p.lastReveals||[]).map(r=>{const c=p.cards.find(x=>x.number===Number(r.cardNumber));return {...r,imageUrl:r.showActor&&c?c.imageUrl:null,artistCategory:c?.artistCategory||null};}) : []
   };
 }
 function parseActionLine(line) {
@@ -311,7 +320,7 @@ async function startFirestoreRoom(request, env, roomId) {
     const nums = player.selectedNumbers.map(Number);
     for (let i = 0; i < nums.length; i++) {
       const artist = shuffled[cursor++];
-      cards.push({ number: nums[i], ownerId: player.uid, ownerName: player.publicHandle || '@participante', imageUrl: assetUrl(category, artist), back: `${SITE_ROOT}/jogos/jogo-1/verso${((nums[i]-1)%4)+1}.png`, active: true, revealed: false, revealedRole: null });
+      cards.push({ number: nums[i], ownerId: player.uid, ownerName: player.publicHandle || '@participante', imageUrl: assetUrl(category, artist), artistCategory:artist.category||category, back: `${SITE_ROOT}/jogos/jogo-1/verso${((nums[i]-1)%4)+1}.png`, active: true, revealed: false, revealedRole: null });
     }
   }
   cards.sort((a,b) => a.number-b.number);
@@ -430,6 +439,7 @@ async function processRound(game, env, roomId, lines, actorUid) {
   const thiefCard = p.cards.find(c => c.active && roles[c.number] === 'thief');
   const policeCard = p.cards.find(c => c.active && roles[c.number] === 'police');
   if (!thiefCard || !policeCard) return fail('Papéis secretos inconsistentes; a rodada não foi processada.');
+  const reveals=[];
   const correctReports = actions.filter(a => a.type === 'denunciation' && Number(a.target) === thiefCard.number && roles[Number(a.source)] === 'victim');
   if (correctReports.length) {
     const reporter = correctReports[0].source;
@@ -440,9 +450,11 @@ async function processRound(game, env, roomId, lines, actorUid) {
     p.events.push('Denúncia certa: suspeitos marcados em vermelho.');
     p.lastCorrectReporter = Number(reporter);
     p.lastCorrectReporterOwner = p.cards.find(c => c.number === Number(reporter))?.ownerId || null;
+    reveals.push({cardNumber:thiefCard.number,resultType:'correctDenunciation',showActor:false,returnFaceDown:true});
   }
   const protection = actions.find(a => a.type === 'defense' && Number(a.source) === policeCard.number);
   const protectedNo = protection ? Number(protection.target) : null;
+  if(protection){p.events.push('Existe uma carta sob defesa.');reveals.push({cardNumber:protectedNo,resultType:'protection',showActor:true,returnFaceDown:true});}
   const thiefAttack = actions.find(a => a.type === 'attack' && Number(a.source) === thiefCard.number);
   let captured = false, eliminatedVictim = null;
   if (thiefAttack) {
@@ -451,12 +463,12 @@ async function processRound(game, env, roomId, lines, actorUid) {
       eliminate(thiefCard, 'thief'); captured = true;
       p.events.push('O ladrão atacou o policial e foi capturado automaticamente.');
     } else if (protectedNo === target.number) {
-      p.events.push('Existe uma carta sob defesa.');
     } else if (roles[target.number] === 'victim') {
       p.stolenCardsByOwner = p.stolenCardsByOwner || {};
       p.stolenCardsByOwner[target.ownerId] = target.number;
       eliminate(target, 'victim'); eliminatedVictim = target.number;
       p.events.push('Bias sequestrado com sucesso.');
+      reveals.push({cardNumber:target.number,resultType:'sequesterSuccess',showActor:true,returnFaceDown:false});
     }
   }
   updateOwners(p);
@@ -465,11 +477,12 @@ async function processRound(game, env, roomId, lines, actorUid) {
     const reporterLostNo = reporterOwner ? p.stolenCardsByOwner?.[reporterOwner] : null;
     if (reporterLostNo) {
       const recovered = p.cards.find(c => c.number === Number(reporterLostNo));
-      if (recovered) { recovered.active = true; recovered.revealed = true; recovered.revealedRole = 'victim'; p.stolenCardsByOwner[reporterOwner] = null; p.events.push('Denúncia certa, recuperou meu Bias.'); }
+      if (recovered) { recovered.active = true; recovered.revealed = true; recovered.revealedRole = 'victim'; p.stolenCardsByOwner[reporterOwner] = null; reveals.push({cardNumber:recovered.number,resultType:'recovery',showActor:true,returnFaceDown:false}); }
     }
     updateOwners(p);
     if(p.lastCorrectReporterOwner&&reporterLostNo){p.events.push('Denúncia certa, recuperou meu Bias.');}
     else{p.events.push('Ataque falhou, Bias recuperado.');}
+    reveals.push({cardNumber:thiefCard.number,resultType:'attackFailed',showActor:true,returnFaceDown:false});
     if (p.cards.filter(c => c.active).length > 4) {
       // Antes da fase final, os papéis são realocados entre as cartas sobreviventes.
       if (!reallocate(p)) game.status = 'paused';
@@ -488,6 +501,7 @@ async function processRound(game, env, roomId, lines, actorUid) {
     p.events.push('O ladrão eliminou uma vítima e escapou. Partida encerrada.');
     for (const c of p.cards) if (!c.revealed) { c.revealed = true; c.revealedRole = roles[c.number]; }
   }
+  p.lastReveals=reveals;p.lastRevealAt=Date.now();p.lastRevealRound=p.round;
   const remaining = p.cards.filter(c => c.active).length;
   if (game.status !== 'finished' && remaining === 4) { p.phase = 'final'; p.events.push('Fase final iniciada: restam quatro cartas.'); }
   await saveGame(env, game);
@@ -582,7 +596,7 @@ export default {
       if (reset && request.method === 'POST') {
         const game = await adminGame(request, env, reset[1]);
         const p = game.private;
-        p.cards = makeCards(p.participants); p.roles = assignRoles(p.cards); p.round = 0; p.phase = 'normal'; p.marked = []; p.events = ['Partida reiniciada.']; p.ranking = null; p.lastActions = []; p.lastCorrectReporter = null;
+        p.cards = makeCards(p.participants); p.roles = assignRoles(p.cards); p.round = 0; p.phase = 'normal'; p.marked = []; p.events = ['Partida reiniciada.']; p.ranking = null; p.lastActions = []; p.lastCorrectReporter = null; p.lastCorrectReporterOwner=null;p.lastReveals=[];p.lastRevealAt=0;p.stolenCardsByOwner={};
         game.status = 'waiting'; await saveGame(env, game); return json({ ok: true, message: 'Partida reiniciada.' });
       }
       return fail('Rota não encontrada.', 404);
