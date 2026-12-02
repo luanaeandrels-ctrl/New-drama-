@@ -1628,7 +1628,8 @@
     .sb-bias-actions { display:flex; flex-wrap:wrap; gap:9px; margin-top:12px; }
     .sb-bias-actions button { cursor:pointer; }
     .sb-bias-lobby-actions { display:flex; flex-wrap:wrap; gap:10px; margin:14px 0; }
-    .sb-bias-lobby-box { margin-top:14px; padding:14px; border:1px solid rgba(210,177,112,.25); border-radius:13px; background:#111a33; }
+    /* Multiplayer integrado ao layout principal: sem painéis encaixados. */
+    .sb-bias-lobby-box { margin:8px 0 0; padding:0; border:0; border-radius:0; background:transparent; }
     .sb-bias-lobby-box h4 { margin:0 0 8px; color:#f4d28b; font-size:16px; }
     .sb-bias-lobby-box > p { margin:0 0 12px; }
     .sb-bias-category-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
@@ -1636,18 +1637,18 @@
     .sb-bias-category strong,.sb-bias-category span { display:block; }
     .sb-bias-category strong { color:#f4d28b; font-size:13px; margin-bottom:5px; }
     .sb-bias-category span { color:#c4c9da; font-size:11px; }
-    .sb-bias-category-result { margin-top:12px; padding:12px; border-radius:10px; background:#20263b; color:#e3e6f1; font-size:13px; line-height:1.45; }
+    .sb-bias-category-result { margin-top:8px; padding:0; border:0; border-radius:0; background:transparent; color:#e3e6f1; font-size:13px; line-height:1.45; }
     .sb-bias-category-result > strong { color:#f4d28b; }
     .sb-bias-category-result p { margin:7px 0 0; }
     .sb-bias-waiting-note { color:#c4c9da; font-size:12px; }
 
-    .sb-room-screen{margin-top:14px;padding:14px;border:1px solid rgba(111,164,235,.58);border-radius:20px;background:rgba(13,34,76,.80);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#f8fafc;box-shadow:0 8px 24px rgba(0,0,0,.28)}
+    .sb-room-screen{width:100%;max-width:none;margin:0;padding:0;border:0;border-radius:0;background:#0d224c;color:#f8fafc;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
     .sb-room-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
     .sb-room-code{font-size:20px;font-weight:800;letter-spacing:3px;color:#fbbf24}
     .sb-room-screen .sb-room-muted{color:#dbe7fa}
     .sb-room-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
-    .sb-room-slot{min-height:112px;border:1px solid rgba(135,177,235,.48);border-radius:15px;background:#0d224c;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:7px;text-align:center;color:#f8fafc;font-size:11px;overflow:hidden}
-    .sb-room-mini-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;width:100%;margin:7px 0}
+    .sb-room-slot{min-height:104px;border:0;border-radius:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;text-align:center;color:#f8fafc;font-size:11px;overflow:hidden}
+    .sb-room-mini-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;width:100%;margin:7px 0}
     .sb-room-card-back{position:relative;display:block;aspect-ratio:2/3;border-radius:5px;background:#14264a center/cover no-repeat;border:1px solid rgba(173,204,245,.62);overflow:hidden}
     .sb-room-card-back b{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-shadow:0 1px 5px #06152f;font-size:11px}
     .sb-number-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
@@ -4668,7 +4669,7 @@
         if(sbSelectedLocalPhotos.length===0 && Array.isArray(mine.selectedNumbers)) sbSelectedLocalPhotos=mine.selectedNumbers.map(Number).filter(Number.isFinite).slice(0,5);
         const claimedNumbers=new Set(playerDocs.filter(p=>p.uid!==player.id).flatMap(p=>Array.isArray(p.selectedNumbers)?p.selectedNumbers.map(Number):[]));
         const totalNumbers=Math.max(20,Number(roomData.maxPlayers||4)*5);
-        result.innerHTML=`<section class="sb-room-screen" style="background-image:linear-gradient(135deg,rgba(10,34,82,.80),rgba(10,34,82,.80)),url('./jogos/jogo-1/fundo.png');background-size:cover;background-position:center">
+        result.innerHTML=`<section class="sb-room-screen">
           <div class="sb-room-top"><div><strong>${sbSafeText(roomData.category)}</strong>
             <div class="sb-room-muted">Sala • ${playerDocs.length}/${roomData.maxPlayers} participantes • mínimo 4</div>
           </div><div><div class="sb-room-muted">Código da sala</div><div class="sb-room-code">${sbSafeText(roomData.roomCode)}</div><button type="button" class="btn-pill-gold" style="margin-top:6px" onclick="navigator.clipboard.writeText('${sbSafeText(roomData.roomCode)}').then(()=>alert('Código copiado.')).catch(()=>prompt('Copie o código da sala:', '${sbSafeText(roomData.roomCode)}'))">Copiar código</button></div></div>
