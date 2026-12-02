@@ -4585,6 +4585,7 @@
     let sbPhotoCache = [];
     let sbMultiplayerGamePollTimer = null;
     let sbRoomWaitingPollTimer = null;
+    let sbRoomPresenceTimer = null;
 
     function sbSafeText(value) {
       return String(value ?? '').replace(/[&<>"']/g, c => ({
@@ -4609,6 +4610,7 @@
     function sbStopRoomListeners() {
       sbRoomUnsubscribers.forEach(unsub => { try { unsub(); } catch (e) {} });
       sbRoomUnsubscribers = [];
+      if(sbRoomPresenceTimer){clearInterval(sbRoomPresenceTimer);sbRoomPresenceTimer=null;}
     }
     function sbRoomPath(roomId) { return doc(db, SB_ROOMS_COLLECTION, roomId); }
     function sbPlayersPath(roomId) { return collection(db, SB_ROOMS_COLLECTION, roomId, 'players'); }
@@ -4686,7 +4688,11 @@
             // O anfitrião pode encerrá-la pelas regras da sala.
             continue;
           }
-          available.push({id:roomDoc.id,...roomDoc.data(),playerCount:members.size});
+          const memberRows=members.docs.map(d=>d.data());
+          const lastSeenMs=memberRows.map(p=>p.lastSeen?.toMillis?.()||p.lastActivityAt?.toMillis?.()||p.joinedAt?.toMillis?.()||0).filter(Boolean).reduce((a,b)=>Math.max(a,b),0);
+          const fallbackMs=roomDoc.data().lastActivityAt?.toMillis?.()||roomDoc.data().createdAt?.toMillis?.()||0;
+          const activityMs=Math.max(lastSeenMs,fallbackMs);
+          available.push({id:roomDoc.id,...roomDoc.data(),playerCount:members.size,lastActivityMs:activityMs,inactiveForMs:activityMs?Date.now()-activityMs:0});
         } catch (cleanupError) {
           // Se não for possível confirmar os membros, não mexe na sala.
           console.warn('Não foi possível verificar a sala '+roomDoc.id+'; mantendo-a aberta.', cleanupError);
@@ -4696,6 +4702,12 @@
       return available;
     }
 
+    window.sbAdminForceCloseRoom=async function(roomId){
+      if(auth?.currentUser?.uid!==ADMIN_UID){alert('Apenas a administração principal pode fechar salas.');return;}
+      if(!confirm('Fechar esta sala inativa agora? Os participantes não poderão continuar nela.'))return;
+      try{await setDoc(sbRoomPath(roomId),{status:'closed',closedAt:serverTimestamp(),closedBy:auth.currentUser.uid},{merge:true});}
+      catch(error){console.error(error);alert('Não foi possível fechar a sala. Verifique as regras do Firestore.');}
+    };
     window.selectSequestroBiasCategory = async function(intent,category,label) {
       const result = document.getElementById('sequestroBiasCategoryResult');
       if (!result) return;
@@ -4722,11 +4734,11 @@
         try {
           const rooms = await sbGetAvailableRooms(category);
           result.innerHTML = `<strong>${sbSafeText(label)}</strong><p>Salas disponíveis:</p>` +
-            (rooms.length ? `<div class="sb-room-list">${rooms.map(r=>`<div class="sb-room-list-item">
-              <span><b>Sala ${sbSafeText(r.roomCode || r.id.slice(0,6))}</b><br>
+            (rooms.length ? `<div class="sb-room-list">${rooms.map(r=>{const adminView=auth.currentUser?.uid===ADMIN_UID;const inactive=adminView&&Number(r.inactiveForMs||0)>=30*60*1000;return `<div class="sb-room-list-item">
+              <span><b>Sala ${sbSafeText(r.roomCode || r.id.slice(0,6))}</b>${inactive?'<br><small style="display:inline-block;margin-top:4px;padding:3px 7px;border-radius:5px;background:#facc15;color:#382900;font-weight:800">SALA INATIVA</small>':''}<br>
               <small>Até ${r.maxPlayers} participantes${r.gameVersion==='1.0-mini'?' • inclui atores de minidramas':''}</small></span>
-              <button class="btn-pill-gold" type="button" onclick="joinSequestroBiasLocalRoom('${r.id}')">Entrar</button>
-            </div>`).join('')}</div>` :
+              ${inactive?`<button class="btn-pill-gold" type="button" onclick="sbAdminForceCloseRoom('${r.id}')">Fechar sala</button>`:`<button class="btn-pill-gold" type="button" onclick="joinSequestroBiasLocalRoom('${r.id}')">Entrar</button>`}
+            </div>`}).join('')}</div>` :
             '<p class="sb-room-muted">Nenhuma sala aberta nesta categoria. Você pode criar uma.</p>');
         } catch (error) {
           console.error(error);
@@ -4892,6 +4904,11 @@
       sbStopRoomListeners();
       if(sbRoomWaitingPollTimer){clearInterval(sbRoomWaitingPollTimer);sbRoomWaitingPollTimer=null;}
       sbCurrentRoomId=roomId;
+      const presencePlayer=sbRoomPlayer();
+      const presenceRef=doc(db,SB_ROOMS_COLLECTION,roomId,'players',presencePlayer.id);
+      const pulsePresence=()=>setDoc(presenceRef,{uid:presencePlayer.id,handle:presencePlayer.name,displayName:presencePlayer.name,connected:true,lastSeen:serverTimestamp(),lastActivityAt:serverTimestamp()},{merge:true}).catch(e=>console.warn('Presença multiplayer:',e.code||e.message));
+      await pulsePresence();
+      sbRoomPresenceTimer=setInterval(pulsePresence,45000);
       document.getElementById('sequestroBiasHome')?.classList.add('sb-multiplayer-in-room');
       document.getElementById('sbMultiplayerHome')?.classList.add('sb-multiplayer-in-room');
       document.getElementById('sequestroBiasLobbyPanel')?.classList.add('sb-multiplayer-in-room');
