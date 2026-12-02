@@ -4674,14 +4674,18 @@
       }
     }
     async function sbGetAvailableRooms(category) {
-      const q = query(collection(db,SB_ROOMS_COLLECTION),
-        where('category','==',category),where('status','==','waiting'));
+      const q = query(collection(db,SB_ROOMS_COLLECTION),where('category','==',category));
       const snap = await getDocs(q);
       const available = [];
       // Fecha apenas salas antigas que comprovadamente não têm nenhum participante.
       // Salas com jogadores nunca são encerradas por esta verificação.
       for (const roomDoc of snap.docs) {
         try {
+          const roomData=roomDoc.data();
+          if(!['waiting','active'].includes(roomData.status))continue;
+          const lifeResponse=await fetch(SB_GAME_WORKER_URL.replace(/\/$/,'')+'/api/sequestro-bias/rooms/'+encodeURIComponent(roomDoc.id)+'/lifecycle',{cache:'no-store'}).catch(()=>null);
+          const lifecycle=lifeResponse?.ok?await lifeResponse.json().catch(()=>({})):{};
+          if(lifecycle.closed){await setDoc(sbRoomPath(roomDoc.id),{status:'closed',closedAt:serverTimestamp()},{merge:true}).catch(()=>{});continue;}
           const members = await getDocs(sbPlayersPath(roomDoc.id));
           if (members.empty) {
             // Não tenta encerrar a sala de outra pessoa no lobby; apenas não a lista.
@@ -4705,8 +4709,8 @@
     window.sbAdminForceCloseRoom=async function(roomId){
       if(auth?.currentUser?.uid!==ADMIN_UID){alert('Apenas a administração principal pode fechar salas.');return;}
       if(!confirm('Fechar esta sala inativa agora? Os participantes não poderão continuar nela.'))return;
-      try{await setDoc(sbRoomPath(roomId),{status:'closed',closedAt:serverTimestamp(),closedBy:auth.currentUser.uid},{merge:true});}
-      catch(error){console.error(error);alert('Não foi possível fechar a sala. Verifique as regras do Firestore.');}
+      try{await sbCallGameWorker('/api/sequestro-bias/rooms/'+encodeURIComponent(roomId)+'/close',{});await setDoc(sbRoomPath(roomId),{status:'closed',closedAt:serverTimestamp(),closedBy:auth.currentUser.uid},{merge:true});}
+      catch(error){console.error(error);alert('Não foi possível fechar a sala. Verifique a conexão e as permissões.');}
     };
     window.selectSequestroBiasCategory = async function(intent,category,label) {
       const result = document.getElementById('sequestroBiasCategoryResult');
@@ -4785,12 +4789,12 @@
         const roomSnap=await getDoc(sbRoomPath(roomId));
         if(!roomSnap.exists()) throw new Error('Sala não encontrada.');
         const room=roomSnap.data();
-        if(room.status!=='waiting') throw new Error('Esta sala não está mais aguardando jogadores.');
         const playerRef=doc(db,SB_ROOMS_COLLECTION,roomId,'players',player.id);
         const existing=await getDoc(playerRef);
+        if(room.status!=='waiting' && !(room.status==='active'&&existing.exists())) throw new Error('Esta sala não está mais aguardando jogadores. Só quem já participava pode retomar uma partida ativa.');
         if(!existing.exists()) {
-          await setDoc(playerRef,{uid:player.id,displayName:player.name,selectedNumbers:[],ready:false,joinedAt:serverTimestamp()});
-        }
+          await setDoc(playerRef,{uid:player.id,displayName:player.name,selectedNumbers:[],ready:false,joinedAt:serverTimestamp(),connected:true,lastSeen:serverTimestamp()});
+        }else{await setDoc(playerRef,{connected:true,lastSeen:serverTimestamp(),leftAt:null},{merge:true});}
         // Depois de entrar, o próprio jogador já pode consultar a lista de membros.
         const joinedPlayers = await getDocs(sbPlayersPath(roomId));
         if (joinedPlayers.size > Number(room.maxPlayers || 20)) {
@@ -4906,8 +4910,11 @@
       sbCurrentRoomId=roomId;
       const presencePlayer=sbRoomPlayer();
       const presenceRef=doc(db,SB_ROOMS_COLLECTION,roomId,'players',presencePlayer.id);
-      const pulsePresence=()=>setDoc(presenceRef,{uid:presencePlayer.id,handle:presencePlayer.name,displayName:presencePlayer.name,connected:true,lastSeen:serverTimestamp(),lastActivityAt:serverTimestamp()},{merge:true}).catch(e=>console.warn('Presença multiplayer:',e.code||e.message));
+      const pulsePresence=()=>{setDoc(presenceRef,{uid:presencePlayer.id,handle:presencePlayer.name,displayName:presencePlayer.name,connected:true,lastSeen:serverTimestamp(),lastActivityAt:serverTimestamp()},{merge:true}).catch(e=>console.warn('Presença multiplayer:',e.code||e.message));sbCallGameWorker('/api/sequestro-bias/rooms/'+encodeURIComponent(roomId)+'/presence',{connected:true}).catch(()=>{});};
       await pulsePresence();
+      if(window.__sbRoomPagehideHandler)window.removeEventListener('pagehide',window.__sbRoomPagehideHandler);
+      window.__sbRoomPagehideHandler=()=>{setDoc(presenceRef,{connected:false,lastSeen:serverTimestamp(),leftAt:serverTimestamp()},{merge:true}).catch(()=>{});sbCallGameWorker('/api/sequestro-bias/rooms/'+encodeURIComponent(roomId)+'/presence',{connected:false}).catch(()=>{});};
+      window.addEventListener('pagehide',window.__sbRoomPagehideHandler,{once:true});
       sbRoomPresenceTimer=setInterval(pulsePresence,45000);
       document.getElementById('sequestroBiasHome')?.classList.add('sb-multiplayer-in-room');
       document.getElementById('sbMultiplayerHome')?.classList.add('sb-multiplayer-in-room');
