@@ -1607,7 +1607,10 @@
       object-fit: contain;
       background: #0e1222;
     }
-    .sb-bias-screen { max-width: 980px; margin: 0 auto; color: var(--text-main); }
+    .sb-bias-screen { max-width: 980px; margin: 0 auto; color: var(--text-main); position:relative; isolation:isolate; }
+    .sb-bias-screen::before{content:"";position:fixed;inset:-8px;z-index:-2;pointer-events:none;background-image:url("./jogos/jogo-1/fundo.png"),url("./jogos/jogo-1/fundo.png");background-size:50% 100%,50% 100%;background-position:left center,right center;background-repeat:no-repeat;filter:blur(7px)}
+    .sb-bias-screen::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:rgba(65,112,184,.50);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+    .sb-bias-screen>*{position:relative;z-index:1}
     .sb-bias-hero { padding: 20px; border: 1px solid var(--gold-border); border-radius: 18px;
       background: radial-gradient(circle at top right, rgba(171,91,142,.22), transparent 42%), #10162d; }
     .sb-bias-hero h2 { margin: 0 0 8px; color: #f4d28b; font-size: clamp(22px,4vw,32px); }
@@ -1638,7 +1641,7 @@
     .sb-bias-category-result p { margin:7px 0 0; }
     .sb-bias-waiting-note { color:#c4c9da; font-size:12px; }
 
-    .sb-room-screen{margin-top:14px;padding:14px;border:1px solid #efc8df;border-radius:20px;background-image:linear-gradient(rgba(65,112,184,.40),rgba(65,112,184,.40)),url('./jogos/jogo-1/fundo.png');background-position:center;background-size:cover;background-repeat:no-repeat;color:#59465a;box-shadow:0 8px 24px rgba(111,77,120,.12)}
+    .sb-room-screen{margin-top:14px;padding:14px;border:1px solid rgba(239,200,223,.72);border-radius:20px;background:rgba(255,255,255,.14);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#59465a;box-shadow:0 8px 24px rgba(111,77,120,.12)}
     .sb-room-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
     .sb-room-code{font-size:20px;font-weight:800;letter-spacing:3px;color:#a45f8b}
     .sb-room-screen .sb-room-muted{color:#806d82}
@@ -1657,16 +1660,18 @@
     .sb-photo-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
     .sb-room-list{display:grid;gap:8px;margin-top:10px}
     .sb-room-list-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px;border:1px solid rgba(210,177,112,.3);border-radius:9px;background:#131d39}
-    .sb-live-pocket{margin:14px 0 4px;padding:10px;border:1px solid rgba(210,177,112,.4);border-radius:12px;background:rgba(15,21,43,.92);color:#e8eaf4}
-    .sb-live-pocket-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-    .sb-live-pocket-head h4{margin:0;color:#f4d28b;font-size:13px}
-    .sb-live-pocket-head span{font-size:10px;color:#c4c9da}
-    .sb-live-pocket-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
-    .sb-live-pocket-card{position:relative;aspect-ratio:2/3;min-width:0;overflow:hidden;border:1px solid rgba(255,255,255,.24);border-radius:5px;background:#25263a}
-    .sb-live-pocket-card img{display:block;width:100%;height:100%;object-fit:contain}
-    .sb-live-pocket-card b{position:absolute;left:3px;top:3px;padding:1px 4px;border-radius:4px;background:rgba(10,12,25,.78);color:#fff;font-size:9px}
+    .sb-live-pocket{width:min(240px,100%);max-width:240px;box-sizing:border-box;margin:14px 0 4px;padding:7px;border:1px solid rgba(210,177,112,.4);border-radius:12px;background:rgba(15,21,43,.92);color:#e8eaf4}
+    .sb-live-pocket-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
+    .sb-live-pocket-head h4{margin:0;color:#f4d28b;font-size:12px}
+    .sb-live-pocket-head span{font-size:9px;color:#c4c9da}
+    .sb-live-pocket-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+    .sb-live-pocket-card{position:relative;aspect-ratio:2/3;min-width:0;overflow:hidden;border:1px solid rgba(255,255,255,.24);border-radius:4px;background:#25263a;cursor:pointer;padding:0}
+    .sb-live-pocket-card img{display:block;width:100%;height:100%;object-fit:cover}
+    .sb-live-pocket-card b{position:absolute;left:2px;top:2px;padding:1px 3px;border-radius:3px;background:rgba(10,12,25,.78);color:#fff;font-size:8px}
+    .sb-live-pocket-name{display:none;position:absolute;inset:auto 0 0;padding:3px 2px;background:rgba(10,12,25,.88);color:#fff;font-size:8px;line-height:1.15;text-align:center;overflow-wrap:anywhere}
+    .sb-live-pocket-card.show-name .sb-live-pocket-name{display:block}
     .sb-live-pocket-card.is-out{opacity:.45;filter:grayscale(.7)}
-    .sb-live-pocket-empty{padding:12px;text-align:center;font-size:12px;color:#c4c9da}
+    .sb-live-pocket-empty{padding:10px;text-align:center;font-size:10px;color:#c4c9da}
     .sb-room-muted{font-size:12px;color:#c4c9da;line-height:1.45}
     @media(max-width:420px){.sb-room-slots{grid-template-columns:repeat(2,minmax(0,1fr))}.sb-photo-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
@@ -3850,12 +3855,12 @@
     // Caminhos públicos dos arquivos enviados para o repositório do SherBluss.
     window.SEQUESTRO_BIAS_ASSETS = {
       root: './jogos/jogo-1/',
-      cover: './jogos/jogo-1/capa.png',
+      cover: './jogos/jogo-1/capa.jpg',
       folders: {
-        asianActors: 'atores-asiaticos/',
-        asianActresses: 'atrizes-asiaticas/',
-        westernActors: 'atores-ocidentais/',
-        westernActresses: 'atrizes-ocidentais/'
+        asianActors: 'atores asiaticos/',
+        asianActresses: 'atrizes asiaticas/',
+        westernActors: 'atores ocidentais/',
+        westernActresses: 'atrizes ocidentais/'
       },
       background: 'fundo.png',
       cardBacks: ['verso1.png', 'verso2.png', 'verso3.png', 'verso4.png'],
@@ -3878,11 +3883,9 @@
       if (!activeExpandedDayKey) window.expandDayGameToFullTab('segunda');
       const stage = document.getElementById('fullGameMountBody');
       if (!stage) return;
-      stage.style.backgroundImage = "linear-gradient(rgba(255,248,252,.12),rgba(255,248,252,.12)),url('./jogos/jogo-1/fundo.png')";
-      stage.style.backgroundSize = 'cover';
-      stage.style.backgroundPosition = 'center';
-      stage.style.backgroundRepeat = 'no-repeat';
+      stage.style.backgroundImage = 'none';
       stage.style.backgroundColor = 'transparent';
+      stage.style.background = 'transparent';
       stage.innerHTML = `
         <main class="sb-bias-screen" id="sequestroBiasHome" style="min-height:100%;background:transparent">
           <section class="sb-bias-hero">
@@ -4026,14 +4029,26 @@
       return true;
     };
 
+    window.__sbLiveArtistByUrl = window.__sbLiveArtistByUrl || Object.create(null);
+    async function sbLiveBuildArtistNameMap() {
+      const categories = ['atrizes-asiaticas', 'atores-asiaticos', 'atrizes-ocidentais', 'atores-ocidentais'];
+      for (const category of categories) {
+        const items = await sbLoadCategoryPhotos(category,true);
+        for (const item of items) window.__sbLiveArtistByUrl[new URL(item.src,location.href).href] = item.name;
+      }
+    }
     async function sbLiveAttachUploadedPhotos(chatText, count, includeMiniDrama = false) {
       const categories = ['atrizes-asiaticas', 'atores-asiaticos', 'atrizes-ocidentais', 'atores-ocidentais'];
       const photos = [];
+      window.__sbLiveArtistByUrl = window.__sbLiveArtistByUrl || Object.create(null);
       for (const category of categories) {
         const items = await sbLoadCategoryPhotos(category, includeMiniDrama);
         for (const item of items) {
           const absoluteUrl = new URL(item.src, location.href).href;
-          if (absoluteUrl.startsWith('https://')) photos.push(absoluteUrl);
+          if (absoluteUrl.startsWith('https://')) {
+            photos.push(absoluteUrl);
+            window.__sbLiveArtistByUrl[absoluteUrl] = item.name;
+          }
         }
       }
       if (photos.length < count * 5) {
@@ -4125,10 +4140,13 @@
         const pocketCards = data.adminCards || cards;
         const pocket = document.getElementById('sbLivePocketPreview');
         if (pocket) {
+          if (!Object.keys(window.__sbLiveArtistByUrl || {}).length) await sbLiveBuildArtistNameMap();
           pocket.innerHTML = pocketCards.length ? pocketCards.map(card => {
             const source = card.imageUrl || (card.back || './jogos/jogo-1/verso1.png');
+            const artist = window.__sbLiveArtistByUrl?.[card.imageUrl] || (card.imageUrl ? decodeURIComponent(card.imageUrl.split('/').pop()).replace(/\.(?:jpe?g|png|webp)$/i,'').replace(/[_-]+/g,' ') : 'Nome não disponível');
             const out = card.active ? '' : ' is-out';
-            return `<div class="sb-live-pocket-card${out}" title="Carta ${card.number}${card.active ? '' : ' — eliminada'}"><img src="${sbSafeText(source)}" alt="Carta ${card.number}"><b>${String(card.number).padStart(2,'0')}</b></div>`;
+            const safeArtist = sbSafeText(artist);
+            return `<button type="button" class="sb-live-pocket-card${out}" title="Carta ${card.number} — ${safeArtist}" aria-label="Carta ${card.number}, clique para ver o artista" onclick="this.classList.toggle('show-name')"><img src="${sbSafeText(source)}" alt="Carta ${card.number}"><b>${String(card.number).padStart(2,'0')}</b><span class="sb-live-pocket-name">${safeArtist}</span></button>`;
           }).join('') : '<div class="sb-live-pocket-empty">A sala ainda não tem cartinhas.</div>';
         }
         const roleNames = { thief: 'Ladrão', police: 'Policial', victim: 'Vítima' };
@@ -4298,10 +4316,10 @@
     if (new URLSearchParams(location.search).has('sb-live')) { sbRenderLivePublicBoard(); }
 
     const sbCategoryFolders = {
-      'atrizes-asiaticas': 'atrizes-asiaticas/',
-      'atores-asiaticos': 'atores-asiaticos/',
-      'atrizes-ocidentais': 'atrizes-ocidentais/',
-      'atores-ocidentais': 'atores-ocidentais/'
+      'atrizes-asiaticas': 'atrizes asiaticas/',
+      'atores-asiaticos': 'atores asiaticos/',
+      'atrizes-ocidentais': 'atrizes ocidentais/',
+      'atores-ocidentais': 'atores ocidentais/'
     };
     let sbSelectedLocalPhotos = [];
     let sbCurrentRoomId = null;
@@ -4336,6 +4354,29 @@
         entry.origin === 'mini-drama' || entry.group === 'mini-drama' ||
         String(entry.folder || '').toLowerCase().includes('mini dramas');
     }
+    const sbPhotoExtensionCache = new Map();
+    async function sbResolvePhotoPath(folder, file) {
+      const clean = String(file || '').replace(/^\/+|\\/g,'');
+      const stem = clean.replace(/\.(?:jpe?g|png|webp)$/i,'');
+      const candidates = /\.(?:jpe?g|png|webp)$/i.test(clean)
+        ? [clean, ...['jpg','jpeg','png','webp'].map(ext => stem + '.' + ext)]
+        : ['jpg','jpeg','png','webp'].map(ext => stem + '.' + ext);
+      for (const candidate of [...new Set(candidates)]) {
+        const url = folder + candidate;
+        if (sbPhotoExtensionCache.has(url)) {
+          if (sbPhotoExtensionCache.get(url)) return url;
+          continue;
+        }
+        try {
+          let response = await fetch(url,{method:'HEAD',cache:'no-store'});
+          if (response.status === 405 || response.status === 501) response = await fetch(url,{cache:'no-store'});
+          const exists = response.ok && (!response.headers.get('content-type') || response.headers.get('content-type').toLowerCase().startsWith('image/'));
+          sbPhotoExtensionCache.set(url,exists);
+          if (exists) return url;
+        } catch (error) { sbPhotoExtensionCache.set(url,false); }
+      }
+      return null;
+    }
     async function sbLoadCategoryPhotos(category, includeMiniDrama = false) {
       const baseFolder = './jogos/jogo-1/' + (sbCategoryFolders[category] || '');
       try {
@@ -4344,8 +4385,8 @@
         const manifest = await response.json();
         const entries = Array.isArray(manifest) ? manifest :
           (manifest.categories?.[category] || manifest[category] || []);
-        return entries.filter(entry => includeMiniDrama || !sbIsMiniDramaEntry(entry))
-          .map(entry => {
+        const loaded = await Promise.all(entries.filter(entry => includeMiniDrama || !sbIsMiniDramaEntry(entry))
+          .map(async entry => {
             const file = typeof entry === 'string' ? entry : (entry.file || entry.src || '');
             if (!file) return null;
             const folder = typeof entry === 'object' && entry.folder
@@ -4355,8 +4396,10 @@
             const name = typeof entry === 'string'
               ? cleanFile.split('/').pop().replace(/\.[^.]+$/,'')
               : (entry.name || cleanFile.split('/').pop().replace(/\.[^.]+$/,''));
-            return {name,src:folder + cleanFile,miniDrama:sbIsMiniDramaEntry(entry)};
-          }).filter(Boolean);
+            const src = await sbResolvePhotoPath(folder,cleanFile);
+            return src ? {name,src,miniDrama:sbIsMiniDramaEntry(entry)} : null;
+          }));
+        return loaded.filter(Boolean);
       } catch (error) {
         console.error('Erro ao ler jogos/jogo-1/manifest.json:', error);
         return [];
