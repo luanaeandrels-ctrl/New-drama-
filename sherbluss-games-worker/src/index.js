@@ -112,7 +112,7 @@ function assignRoles(cards) {
 }
 function publicState(game) {
   const p = game.private;
-  const isMultiplayer = p.publicHandleMode === true;
+  const isMultiplayer = p.publicHandleMode === true || game.mode === 'multiplayer';
   const publicName = value => isMultiplayer ? safePublicHandle(value) : safeName(value);
   return {
     roomId: game.roomId, status: game.status, round: p.round, phase: p.phase,
@@ -187,7 +187,7 @@ function reallocate(p) {
 async function loadGame(env, roomId, mode = 'live') {
   const row = await env.DB.prepare('SELECT room_id,status,private_state FROM games WHERE room_id=? AND mode=?').bind(roomId, mode).first();
   if (!row) return null;
-  return { roomId: row.room_id, status: row.status, private: JSON.parse(row.private_state || '{}') };
+  return { roomId: row.room_id, mode, status: row.status, private: JSON.parse(row.private_state || '{}') };
 }
 async function saveGame(env, game) {
   const pub = publicState(game);
