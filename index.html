@@ -4475,7 +4475,7 @@
         result.innerHTML=`<section class="sb-room-screen">
           <div class="sb-room-top"><div><strong>${sbSafeText(roomData.category)}</strong>
             <div class="sb-room-muted">Sala Firestore • ${playerDocs.length}/${roomData.maxPlayers} participantes • mínimo 4</div>
-          </div><div><div class="sb-room-muted">Código da sala</div><div class="sb-room-code">${sbSafeText(roomData.roomCode)}</div></div></div>
+          </div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px"><div><div class="sb-room-muted">Código da sala</div><div class="sb-room-code">${sbSafeText(roomData.roomCode)}</div></div><button class="btn-pill-gold" type="button" style="background:#b4233c;border:1px solid #ff8b9b;color:#fff;font-weight:800;padding:10px 16px" onclick="leaveSequestroBiasLocalRoom('${roomId}')">SAIR DA SALA</button></div></div>
           <p class="sb-room-muted">${includeMiniDrama?'Inclui atores de minidramas.':'Não inclui atores de minidramas.'} Escolha 5 fotos para suas cartas.</p>
           <div class="sb-room-slots">${Array.from({length:Number(roomData.maxPlayers)||4},(_,i)=>{
             const p=playerDocs[i];
@@ -4548,37 +4548,41 @@
     };
 
     window.leaveSequestroBiasLocalRoom=async function(roomId){
+      const player=sbRoomPlayer();
+      if(!confirm('Deseja sair desta sala?')) return;
+      const roomRef=sbRoomPath(roomId);
+      const ownPlayerRef=doc(db,SB_ROOMS_COLLECTION,roomId,'players',player.id);
+      let leaveError=null;
       try{
-        const player=sbRoomPlayer();
-        const roomRef=sbRoomPath(roomId);
-        const ownPlayerRef=doc(db,SB_ROOMS_COLLECTION,roomId,'players',player.id);
-        await deleteDoc(ownPlayerRef);
+        // Leia a lista enquanto ainda é membro; após apagar o próprio documento,
+        // as regras deixam de permitir que um participante comum consulte a lista.
         const roomSnap=await getDoc(roomRef);
-        if(roomSnap.exists()){
-          const room=roomSnap.data();
-          const remainingSnap=await getDocs(sbPlayersPath(roomId));
-          const remaining=remainingSnap.docs.map(d=>({uid:d.id,...d.data()}));
-          if(remaining.length===0){
-            // A sala fica marcada como encerrada para não deixar documentos órfãos.
-            await updateDoc(roomRef,{status:'closed',playerCount:0,closedAt:serverTimestamp()});
-          }else if(room.hostUid===player.id){
-            // O anfitrião saiu, mas a partida/sala continua com os demais.
-            const nextHost=remaining.slice().sort((a,b)=>{
-              const ta=a.joinedAt?.toMillis?.()||0;
-              const tb=b.joinedAt?.toMillis?.()||0;
-              return ta-tb || String(a.uid).localeCompare(String(b.uid));
-            })[0];
-            await updateDoc(roomRef,{hostUid:nextHost.uid,playerCount:remaining.length});
-          }else{
-            await updateDoc(roomRef,{playerCount:remaining.length});
-          }
+        let room=roomSnap.exists()?roomSnap.data():null;
+        let remaining=[];
+        try{
+          const rosterSnap=await getDocs(sbPlayersPath(roomId));
+          remaining=rosterSnap.docs.map(d=>({uid:d.id,...d.data()})).filter(p=>p.uid!==player.id);
+        }catch(rosterError){
+          console.warn('Não foi possível ler a lista antes da saída:',rosterError);
+        }
+        await deleteDoc(ownPlayerRef);
+        // Se era o último jogador e também anfitrião, a regra atual permite
+        // atualizar somente status; não tente gravar campos extras aqui.
+        if(room && room.hostUid===player.id && remaining.length===0){
+          try{ await updateDoc(roomRef,{status:'closed'}); }
+          catch(closeError){ console.warn('A sala foi abandonada, mas não pôde ser encerrada:',closeError); }
         }
       }catch(error){
-        console.error('Não foi possível concluir a saída da sala:',error);
-        alert('Sua saída foi iniciada, mas o Firestore não confirmou todas as atualizações. Confira a conexão e as regras publicadas.');
+        leaveError=error;
+        console.error('Erro ao sair da sala:',error);
+      }finally{
+        sbStopRoomListeners();
+        sbCurrentRoomId=null;sbCurrentRoomData=null;sbCurrentRoomPlayers=[];sbSelectedLocalPhotos=[];
+        window.showSequestroBiasLobby('entrar');
       }
-      sbStopRoomListeners();sbCurrentRoomId=null;sbCurrentRoomData=null;sbCurrentRoomPlayers=[];sbSelectedLocalPhotos=[];
-      window.showSequestroBiasLobby('entrar');
+      if(leaveError){
+        alert('Não consegui confirmar a saída no Firestore. Verifique a conexão e as regras publicadas. Detalhe: '+(leaveError.message||leaveError));
+      }
     };
 
     window.showSequestroBiasNotice = function(message) {
