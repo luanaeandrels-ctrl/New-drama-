@@ -258,10 +258,16 @@ function firestoreToken(request) {
 function assetUrl(category, entry) {
   const folder = String(entry.folder || '');
   const assetCategory = String(entry.sourceCategory || category);
-  const parts = [`jogos/jogo-1/${assetCategory}`];
+  const categoryFolders = {
+    'atrizes-asiaticas': 'atriz asiatica',
+    'atores-asiaticos': 'atores asiaticos',
+    'atrizes-ocidentais': 'atriz ocidental',
+    'atores-ocidentais': 'ator ocidental'
+  };
+  const parts = ['jogos', 'jogo-1', categoryFolders[assetCategory] || assetCategory];
   if (folder) parts.push(folder.replace(/^\/+|\/+$/g, ''));
   parts.push(String(entry.file || entry.src || ''));
-  return SITE_ROOT + '/' + parts.join('/').split('/').map((part, i) => i < 3 ? part : encodeURIComponent(part)).join('/');
+  return SITE_ROOT + '/' + parts.map(part => String(part).split('/').map(encodeURIComponent).join('/')).join('/');
 }
 async function startFirestoreRoom(request, env, roomId) {
   const user = await authenticate(request);
