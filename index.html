@@ -1673,6 +1673,21 @@
     .sb-live-pocket-card.is-out{opacity:.45;filter:grayscale(.7)}
     .sb-live-pocket-empty{padding:10px;text-align:center;font-size:10px;color:#c4c9da}
     .sb-room-muted{font-size:12px;color:#dbe7fa;line-height:1.45}
+
+    .sb-mp-board{display:grid;grid-template-columns:minmax(64px,1fr) minmax(0,3fr) minmax(64px,1fr);gap:8px;align-items:start;margin-top:12px}
+    .sb-mp-side{display:grid;grid-template-columns:1fr;gap:6px;min-width:0}
+    .sb-mp-player{min-width:0;padding:7px 3px;border:1px solid rgba(173,204,245,.5);border-radius:7px;background:#0d224c;color:#f8fafc;text-align:center;font-size:clamp(9px,2.4vw,12px);line-height:1.2;overflow-wrap:anywhere}
+    .sb-mp-center{min-width:0}
+    .sb-mp-top{display:flex;justify-content:center;align-items:center;margin-bottom:8px}
+    .sb-mp-leave{border:1px solid rgba(255,210,140,.7);border-radius:8px;background:#14264a;color:#fff;padding:8px 14px;font-weight:700}
+    .sb-mp-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;max-height:calc(100dvh - 150px);overflow-y:auto;padding:2px;overscroll-behavior:contain}
+    .sb-mp-card{position:relative;display:block;min-width:0;aspect-ratio:2/3;border:1px solid rgba(173,204,245,.65);border-radius:8px;overflow:hidden;background:#14264a}
+    .sb-mp-card img{display:block;width:100%;height:100%;object-fit:cover}
+    .sb-mp-card b{position:absolute;left:4px;top:4px;padding:2px 5px;border-radius:4px;background:rgba(5,15,35,.8);color:#fff;font-size:11px}
+    .sb-mp-card.is-out{opacity:.55;filter:grayscale(.75)}
+    .sb-mp-status{grid-column:1/-1;text-align:center;color:#dbe7fa;font-size:12px;margin:4px 0}
+    @media(max-width:520px){.sb-mp-board{grid-template-columns:minmax(46px,.8fr) minmax(0,3fr) minmax(46px,.8fr);gap:5px}.sb-mp-side{gap:4px}.sb-mp-player{padding:6px 2px;font-size:9px}.sb-mp-cards{gap:5px;max-height:calc(100dvh - 130px)}}
+
     .sb-live-admin-columns{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:18px;align-items:start;margin:14px 0}
     .sb-live-participants-column{min-width:0;padding:12px;border:1px solid rgba(120,169,232,.38);border-radius:14px;background:rgba(9,24,56,.72);color:#f8fafc}
     .sb-live-participants-column h4{margin:0 0 8px;color:#fbbf24}
@@ -4395,6 +4410,7 @@
     let sbCurrentRoomData = null;
     let sbCurrentRoomPlayers = [];
     let sbPhotoCache = [];
+    let sbMultiplayerGamePollTimer = null;
 
     function sbSafeText(value) {
       return String(value ?? '').replace(/[&<>"']/g, c => ({
@@ -4597,6 +4613,36 @@
       }
     };
 
+    async function sbFetchMultiplayerPublic(roomId) {
+      const response = await fetch(SB_GAME_WORKER_URL.replace(/\/$/, '') + '/api/sequestro-bias/rooms/' + encodeURIComponent(roomId) + '/public', {cache:'no-store'});
+      const data = await response.json().catch(()=>({}));
+      if(!response.ok) throw new Error(data.error || 'Não foi possível carregar a partida.');
+      return data;
+    }
+    window.sbRenderMultiplayerBoard = async function(roomId, player) {
+      const result=document.getElementById('sequestroBiasCategoryResult');
+      if(!result) return;
+      if(sbMultiplayerGamePollTimer){clearInterval(sbMultiplayerGamePollTimer);sbMultiplayerGamePollTimer=null;}
+      const draw=async()=>{
+        try{
+          const game=await sbFetchMultiplayerPublic(roomId);
+          if(!result.isConnected && !document.getElementById('sbMpBoard')) return;
+          const others=(game.participants||[]).filter(p=>p.id!==player.id);
+          const split=Math.ceil(others.length/2);
+          const left=others.slice(0,split),right=others.slice(split);
+          const cardBacks=window.SEQUESTRO_BIAS_ASSETS?.cardBacks||['verso1.png','verso2.png','verso3.png','verso4.png'];
+          const cards=(game.cards||[]).slice().sort((a,b)=>a.number-b.number);
+          const cardHtml=cards.map(c=>{
+            const src=c.imageUrl || './jogos/jogo-1/'+cardBacks[(Number(c.number||1)-1)%cardBacks.length];
+            return '<div class="sb-mp-card'+(c.active?'':' is-out')+'"><img loading="lazy" src="'+sbSafeText(src)+'" alt="Carta '+c.number+'"><b>'+String(c.number).padStart(2,'0')+'</b></div>';
+          }).join('');
+          result.innerHTML='<section class="sb-room-screen" id="sbMpBoard"><div class="sb-mp-top"><button type="button" class="sb-mp-leave" onclick="leaveSequestroBiasLocalRoom(\''+sbSafeText(roomId)+'\')">Sair da sala</button></div><div class="sb-mp-board"><aside class="sb-mp-side">'+left.map(p=>'<div class="sb-mp-player">'+sbSafeText(p.name)+'</div>').join('')+'</aside><main class="sb-mp-center"><div class="sb-room-muted" style="text-align:center;margin-bottom:7px">Rodada '+Number(game.round||0)+' • '+sbSafeText(game.status)+'</div><div class="sb-mp-cards">'+cardHtml+'</div></main><aside class="sb-mp-side">'+right.map(p=>'<div class="sb-mp-player">'+sbSafeText(p.name)+'</div>').join('')+'</aside><p class="sb-mp-status">'+(game.status==='finished'?'Partida encerrada.':game.status==='paused'?'Partida pausada.':'Cartas e participantes atualizados automaticamente.')+'</p></div></section>';
+        }catch(error){const board=document.getElementById('sbMpBoard');if(board){const status=board.querySelector('.sb-mp-status');if(status)status.textContent=error.message||'Falha ao atualizar a partida.';}}
+      };
+      await draw();
+      sbMultiplayerGamePollTimer=setInterval(draw,2500);
+    };
+
     window.renderSequestroBiasLocalRoom = async function(roomId) {
       const result=document.getElementById('sequestroBiasCategoryResult');
       if(!result) return;
@@ -4611,6 +4657,7 @@
         const player=sbRoomPlayer();
         const mine=playerDocs.find(p=>p.uid===player.id);
         if(!mine){result.innerHTML='<p class="sb-room-muted">Seu acesso a esta sala não está registrado.</p>';return;}
+        if(roomData.status==='active') { window.sbRenderMultiplayerBoard(roomId,player); return; }
         const includeMiniDrama=roomData.gameVersion==='1.0-mini';
         const cardBacks=window.SEQUESTRO_BIAS_ASSETS?.cardBacks||['verso1.png','verso2.png','verso3.png','verso4.png'];
         const backFor=n=>`./jogos/jogo-1/${cardBacks[(Number(n||1)-1)%cardBacks.length]}`;
@@ -4685,7 +4732,8 @@
         if(players.length>room.maxPlayers)throw new Error('A sala atingiu o limite de participantes.');
         if(players.some(p=>!Array.isArray(p.selectedNumbers)||p.selectedNumbers.length!==5))throw new Error('Todos precisam confirmar exatamente 5 números.');
         const result=await sbCallGameWorker('/api/sequestro-bias/rooms/'+encodeURIComponent(roomId)+'/start',{});
-        alert(result.message||'Solicitação enviada ao motor do Sequestro de BIAS.');
+        await updateDoc(sbRoomPath(roomId),{status:'active',startedAt:serverTimestamp()});
+        alert(result.message||'Partida iniciada.');
         await window.renderSequestroBiasLocalRoom(roomId);
       }catch(error){console.error(error);alert(error.message||'Não foi possível iniciar a partida.');}
     };
@@ -4695,6 +4743,10 @@
         const player=sbRoomPlayer();
         const roomRef=sbRoomPath(roomId);
         const ownPlayerRef=doc(db,SB_ROOMS_COLLECTION,roomId,'players',player.id);
+        const currentRoomSnap=await getDoc(roomRef);
+        if(currentRoomSnap.exists() && currentRoomSnap.data().status==='active') {
+          await sbCallGameWorker('/api/sequestro-bias/rooms/'+encodeURIComponent(roomId)+'/leave',{});
+        }
         await deleteDoc(ownPlayerRef);
         const roomSnap=await getDoc(roomRef);
         if(roomSnap.exists()){
@@ -4722,6 +4774,7 @@
         console.error('Não foi possível concluir a saída da sala:',error);
         alert('Sua saída foi iniciada, mas o Firestore não confirmou todas as atualizações. Confira a conexão e as regras publicadas.');
       }
+      if(sbMultiplayerGamePollTimer){clearInterval(sbMultiplayerGamePollTimer);sbMultiplayerGamePollTimer=null;}
       sbStopRoomListeners();sbCurrentRoomId=null;sbCurrentRoomData=null;sbCurrentRoomPlayers=[];sbSelectedLocalPhotos=[];
       window.showSequestroBiasLobby('entrar');
     };
