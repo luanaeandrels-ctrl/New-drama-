@@ -1700,7 +1700,7 @@
     .sb-live-pocket-empty{padding:10px;text-align:center;font-size:10px;color:#c4c9da}
     .sb-room-muted{font-size:12px;color:#dbe7fa;line-height:1.45}
 
-    .sb-mp-board{display:grid;grid-template-columns:minmax(64px,1fr) minmax(0,3fr) minmax(64px,1fr);gap:8px;align-items:start;margin-top:12px}
+    .sb-mp-board{display:grid;grid-template-columns:minmax(62px,1fr) minmax(0,3.2fr) minmax(62px,1fr);gap:6px;align-items:start;margin-top:12px}
     .sb-mp-side{display:grid;grid-template-columns:1fr;gap:6px;min-width:0}
     .sb-mp-player{min-width:0;padding:7px 3px;border:1px solid rgba(173,204,245,.5);border-radius:7px;background:#0d224c;color:#f8fafc;text-align:center;font-size:clamp(9px,2.4vw,12px);line-height:1.2;overflow-wrap:anywhere}
     .sb-mp-center{min-width:0}
@@ -4707,14 +4707,17 @@
           if(lifecycle.closed){await setDoc(sbRoomPath(roomDoc.id),{status:'closed',closedAt:serverTimestamp()},{merge:true}).catch(()=>{});continue;}
           const members = await getDocs(sbPlayersPath(roomDoc.id));
           if (members.empty) {
-            if(auth.currentUser?.uid===ADMIN_UID){const activity=roomData.lastActivityAt?.toMillis?.()||roomData.createdAt?.toMillis?.()||0;available.push({id:roomDoc.id,...roomData,playerCount:0,lastActivityMs:activity,inactiveForMs:activity?Date.now()-activity:0});}
+            if(auth.currentUser?.uid===ADMIN_UID){const activity=roomData.lastActivityAt?.toMillis?.()||0;available.push({id:roomDoc.id,...roomData,playerCount:0,lastActivityMs:activity,inactiveForMs:activity?Date.now()-activity:0,allDisconnected:true});}
             continue;
           }
           const memberRows=members.docs.map(d=>d.data());
-          const lastSeenMs=memberRows.map(p=>p.lastSeen?.toMillis?.()||p.lastActivityAt?.toMillis?.()||p.joinedAt?.toMillis?.()||0).filter(Boolean).reduce((a,b)=>Math.max(a,b),0);
-          const fallbackMs=roomDoc.data().lastActivityAt?.toMillis?.()||roomDoc.data().createdAt?.toMillis?.()||0;
-          const activityMs=Math.max(lastSeenMs,fallbackMs);
-          available.push({id:roomDoc.id,...roomDoc.data(),playerCount:members.size,lastActivityMs:activityMs,inactiveForMs:activityMs?Date.now()-activityMs:0});
+          const connectedCount=memberRows.filter(p=>p.connected===true).length;
+          const lastSeenMs=memberRows.map(p=>p.lastSeen?.toMillis?.()||p.lastActivityAt?.toMillis?.()||0).filter(Boolean).reduce((a,b)=>Math.max(a,b),0);
+          const roomInactiveSince=roomData.inactiveSince?.toMillis?.()||0;
+          const activityMs=roomInactiveSince||lastSeenMs||roomData.lastActivityAt?.toMillis?.()||0;
+          const allDisconnected=connectedCount===0;
+          const inactiveForMs=allDisconnected&&activityMs?Date.now()-activityMs:0;
+          available.push({id:roomDoc.id,...roomData,playerCount:members.size,lastActivityMs:activityMs,inactiveForMs,allDisconnected});
         } catch (cleanupError) {
           // Se não for possível confirmar os membros, não mexe na sala.
           console.warn('Não foi possível verificar a sala '+roomDoc.id+'; mantendo-a aberta.', cleanupError);
@@ -4756,7 +4759,7 @@
         try {
           const rooms = await sbGetAvailableRooms(category);
           result.innerHTML = `<strong>${sbSafeText(label)}</strong><p>Salas disponíveis:</p>` +
-            (rooms.length ? `<div class="sb-room-list">${rooms.map(r=>{const adminView=auth.currentUser?.uid===ADMIN_UID;const inactive=adminView&&Number(r.inactiveForMs||0)>=10*60*1000;return `<div class="sb-room-list-item">
+            (rooms.length ? `<div class="sb-room-list">${rooms.map(r=>{const adminView=auth.currentUser?.uid===ADMIN_UID;const inactive=adminView&&r.allDisconnected===true&&Number(r.inactiveForMs||0)>=10*60*1000;return `<div class="sb-room-list-item">
               <span><b>Sala ${sbSafeText(r.roomCode || r.id.slice(0,6))}</b>${inactive?'<br><small style="display:inline-block;margin-top:4px;padding:3px 7px;border-radius:5px;background:#facc15;color:#382900;font-weight:800">SALA INATIVA</small>':''}<br>
               <small>Até ${r.maxPlayers} participantes${r.gameVersion==='1.0-mini'?' • inclui atores de minidramas':''}</small></span>
               ${inactive?`<button class="btn-pill-gold" type="button" onclick="sbAdminForceCloseRoom('${r.id}')">Fechar sala</button>`:`<button class="btn-pill-gold" type="button" onclick="joinSequestroBiasLocalRoom('${r.id}')">Entrar</button>`}
