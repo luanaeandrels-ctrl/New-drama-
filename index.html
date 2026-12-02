@@ -4171,7 +4171,9 @@
           if(status)status.textContent='Há números repetidos ou fora da quantidade de cartas disponíveis. Corrija antes de distribuir.';
           return;
         }
+        const missingTotal=participants.reduce((sum,item)=>sum+Math.max(0,5-(typeof item==='string'?0:(item.numbers||[]).length)),0);
         const remaining=Array.from({length:total},(_,i)=>i+1).filter(n=>!used.includes(n));
+        if(remaining.length<missingTotal){if(status)status.textContent='Não há cartas disponíveis suficientes para completar cinco por participante.';return;}
         for(let i=remaining.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[remaining[i],remaining[j]]=[remaining[j],remaining[i]];}
         let filled=0;
         for(let index=0;index<participants.length;index++){
@@ -4257,9 +4259,11 @@
         throw new Error('Cada número de carta só pode ser usado uma vez nesta partida.');
       }
       const remaining = photos.map((_,index)=>index+1).filter(number=>!used.includes(number));
+      const missingTotal=parsed.reduce((sum,item)=>sum+Math.max(0,5-item.numbers.length),0);
+      if(remaining.length<missingTotal) throw new Error('Não há cartas restantes suficientes para completar cinco por participante.');
       for (let i=remaining.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[remaining[i],remaining[j]]=[remaining[j],remaining[i]];}
       for (const item of parsed) {
-        if (!item.numbers.length) item.numbers = remaining.splice(0,5);
+        if (item.numbers.length<5) item.numbers.push(...remaining.splice(0,5-item.numbers.length));
         if (item.numbers.length !== 5) throw new Error('Cada participante precisa receber cinco cartas.');
       }
       return parsed.map(item => {
@@ -4801,6 +4805,7 @@
           const actionPanel=me&&me.submitted
             ? '<div class="sb-mp-action-panel">'+finalNotice+'<p class="sb-mp-action-status">Sua jogada foi enviada. Aguardando os outros participantes.</p><button type="button" onclick="sbMpEditActions()">Editar jogada</button></div>'
             : '<div class="sb-mp-action-panel">'+finalNotice+'<strong>Enviar sua jogada</strong><p class="sb-mp-action-status">'+(isFinal?'Na fase pau a pau, escreva apenas uma ação. Ex.: 06 > 18 ataque':'Na rodada normal, escreva três linhas: ataque, defesa e denúncia. Ex.: 06 > 18 ataque')+'</p><textarea id="sbMpActionInput" placeholder="'+(isFinal?'06 > 18 ataque':'06 > 18 ataque&#10;07 > 11 defesa&#10;08 > 20 denúncia')+'"></textarea><div class="sb-mp-action-status" id="sbMpActionStatus"></div><button type="button" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">Enviar jogada</button></div>';
+          const isHost=game.hostUid===player.id;
           const allSent=Number(game.submittedCount||0)>=activeParticipantCount;
           const bottomName=me?'<div class="sb-mp-bottom-name'+(me.submitted?' is-submitted':'')+'">'+esc(handle(me.name))+'</div>':'';
           const hostControls=isHost?'<button type="button" '+(allSent?'':'disabled')+' onclick="sbMpResolveRound(\''+esc(roomId)+'\')">'+(allSent?'Resolver rodada':'Aguardando jogadas')+'</button>':'';
@@ -4815,7 +4820,7 @@
           const newInput=board.querySelector('#sbMpActionInput');if(focusInput&&newInput){newInput.value=inputValue;newInput.focus();}
         }catch(error){const status=board.querySelector('.sb-mp-status');if(status)status.textContent=error.message||'Falha ao atualizar a partida.';}
       };
-      window.sbMpEditActions=function(){const panel=document.querySelector('#sbMpBoard .sb-mp-action-panel');if(panel)panel.innerHTML='<strong>Editar sua jogada</strong><textarea id="sbMpActionInput" placeholder="06 > 18 ataque\n07 > 11 defesa\n08 > 20 denúncia"></textarea><button type="button" onclick="sbMpSubmitActions(\''+String(roomId)+'\')">Enviar jogada</button>';};
+      window.sbMpEditActions=function(){const panel=document.querySelector('#sbMpBoard .sb-mp-action-panel');if(panel){const finalPhase=panel.textContent.includes('Apenas');const notice=finalPhase?'<div class="sb-mp-final-notice"><strong>Apenas quatro cartas na mesa.</strong><br>Só será possível enviar uma jogada por vez. Capriche na escolha e tente virar o jogo!</div>':'';panel.innerHTML=notice+'<strong>Editar sua jogada</strong><textarea id="sbMpActionInput" placeholder="'+(finalPhase?'06 > 18 ataque':'06 > 18 ataque\n07 > 11 defesa\n08 > 20 denúncia')+'"></textarea><button type="button" onclick="sbMpSubmitActions(\''+String(roomId)+'\')">Enviar jogada</button>';}};
       window.sbMpSubmitActions=async function(id){
         const input=document.getElementById('sbMpActionInput'),status=document.getElementById('sbMpActionStatus');
         const lines=String(input?.value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
