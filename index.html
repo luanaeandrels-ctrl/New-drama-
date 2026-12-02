@@ -1618,6 +1618,11 @@
     .sb-bias-mode-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 16px; }
     .sb-bias-mode { min-height: 112px; padding: 16px; border: 1px solid var(--gold-border); border-radius: 15px;
       background: #121a34; color: var(--text-main); text-align: left; cursor: pointer; }
+    .sb-bias-instructions{margin:14px 0 0;padding:0 2px;color:var(--text-main)}
+    .sb-bias-instructions h3{font-size:16px;font-weight:800;color:var(--gold-accent);margin:0 0 7px}
+    .sb-bias-instructions ol{margin:0;padding-left:19px;font-size:12.5px;line-height:1.45}
+    .sb-bias-instructions li{margin:0 0 5px}
+    .sb-bias-instructions .sb-bias-tech-footer{margin:12px 0 0;padding-top:7px;border-top:1px solid var(--gold-border);font-size:10px;color:var(--text-muted)}
     .sb-bias-mode strong { display:block; color:#f4d28b; font-size:16px; margin-bottom:7px; }
     .sb-bias-mode span { color:#c4c9da; font-size:12px; line-height:1.45; }
     .sb-bias-note { margin-top:14px; padding:12px 14px; border-radius:12px; background:#20263b;
@@ -4027,12 +4032,13 @@
         <main class="sb-bias-screen" id="sequestroBiasHome" style="min-height:100%;background:transparent">
           <section class="sb-bias-hero">
             <h2>Sequestro de BIAS</h2>
-            <p>Escolha como deseja organizar a partida. Os papéis secretos são processados no motor do jogo.</p>
+            <p>Escolha como deseja organizar a partida.</p>
           </section>
           <div class="sb-bias-mode-grid">
             <button type="button" class="sb-bias-mode" onclick="showSequestroBiasPanel('multiplayer')"><strong>🎮 Multiplayer SherBluss</strong></button>
             ${auth.currentUser && auth.currentUser.uid === ADMIN_UID ? `<button type="button" class="sb-bias-mode" onclick="openSequestroBiasLiveAdmin()"><strong>📺 Painel independente da Live</strong><span>Organize participantes, controle a partida e abra o quadro quadrado para transmissão.</span></button>` : ''}
           </div>
+          <section class="sb-bias-instructions"><h3>INSTRUÇÕES</h3><ol><li>Com 2 participantes, cada pessoa escolhe de 5 a 10 cartas; com 3, de 5 a 7; com 4 ou mais, 5 cartas por pessoa. Todos escolhem a mesma quantidade.</li><li>Há 1 ladrão e 1 policial, em participantes diferentes; as demais cartas são vítimas. Os papéis são secretos.</li><li>Na rodada normal, cada participante envia um ataque, uma defesa e uma denúncia. Pode usar a mesma carta como origem nas três ações; perder cartas não reduz suas ações.</li><li>Formato: sua carta ativa &gt; carta-alvo + ação. Use qualquer uma das suas cartas ativas como origem. Separe ações por vírgulas ou linhas.</li><li>Atalhos: # ataque, * defesa, ! denúncia. Também pode escrever as palavras.</li><li>Se o policial defender uma carta e o ladrão atacar essa mesma carta na rodada, a defesa prevalece. Aparece a animação “Existe uma carta sob defesa”, sem revelar o número protegido ou a identidade do policial.</li><li>Denúncia correta de vítima marca 3 cartas: ladrão e 2 vítimas. Com 4 cartas restantes, marca 2: ladrão e 1 vítima. O policial nunca fica vermelho; quem denunciou permanece oculto. Denunciar não captura automaticamente.</li><li>A fase final começa quando restarem exatamente 4 cartas, mesmo que distribuídas entre 2, 3 ou 4 participantes — por exemplo, 2 participantes com 2 cartas cada.</li><li>Na fase final, cada carta ativa envia uma ação por rodada: ataque, defesa ou denúncia. A fase continua até um resultado decisivo.</li><li>Se o ladrão atacar o policial, será capturado. Se atacar uma vítima sem proteção, ela é eliminada; na fase final isso pode dar a vitória ao ladrão. A defesa do policial protege o alvo naquela rodada.</li></ol><p class="sb-bias-tech-footer">Os papéis secretos são processados no motor do jogo.</p></section>
           <div id="sequestroBiasModePanel"></div>
         </main>`;
     };
@@ -4474,7 +4480,8 @@
         ['atrizes-asiaticas', 'Atriz asiática'],
         ['atores-asiaticos', 'Ator asiático'],
         ['atrizes-ocidentais', 'Atriz ocidental'],
-        ['atores-ocidentais', 'Ator ocidental']
+        ['atores-ocidentais', 'Ator ocidental'],
+        ['geral', 'Geral / misto']
       ];
       panel.innerHTML = `
         <div class="sb-bias-lobby-box">
@@ -4562,7 +4569,8 @@
       'atrizes-asiaticas': 'atrizes asiaticas/',
       'atores-asiaticos': 'atores asiaticos/',
       'atrizes-ocidentais': 'atrizes ocidentais/',
-      'atores-ocidentais': 'atores ocidentais/'
+      'atores-ocidentais': 'atores ocidentais/',
+      'geral': 'geral/'
     };
     let sbSelectedLocalPhotos = [];
     let sbCurrentRoomId = null;
@@ -4635,8 +4643,19 @@
         const response = await fetch('./jogos/jogo-1/manifest.json', {cache:'no-store'});
         if (!response.ok) throw new Error('Manifesto não encontrado');
         const manifest = await response.json();
-        const entries = Array.isArray(manifest) ? manifest :
+        let entries = Array.isArray(manifest) ? manifest :
           (manifest.categories?.[category] || manifest[category] || []);
+        if (category === 'geral' && manifest.categories) {
+          const folders = {'atrizes-asiaticas':'atrizes asiaticas/','atores-asiaticos':'atores asiaticos/','atrizes-ocidentais':'atrizes ocidentais/','atores-ocidentais':'atores ocidentais/'};
+          entries = [...(manifest.categories.geral || [])];
+          for (const [sourceCategory, sourceFolder] of Object.entries(folders)) {
+            entries.push(...(manifest.categories[sourceCategory] || []).map(entry => {
+              const item = typeof entry === 'string' ? {file:entry} : {...entry};
+              item.folder = '../' + sourceFolder + String(item.folder || '');
+              return item;
+            }));
+          }
+        }
         const loaded = await Promise.all(entries.filter(entry => includeMiniDrama || !sbIsMiniDramaEntry(entry))
           .map(async entry => {
             const file = typeof entry === 'string' ? entry : (entry.file || entry.src || '');
