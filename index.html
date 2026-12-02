@@ -3845,23 +3845,16 @@
       window.expandDayGameToFullTab('segunda');
       const stage = document.getElementById('fullGameMountBody');
       if (!stage) return;
-      // O cartão original permanece no catálogo; a tela do jogo é apenas temporária.
-      // Assim, ao voltar, a capa não é substituída pela tela Multiplayer.
       activeExpandedDayKey = null;
       stage.innerHTML = `
         <main class="sb-bias-screen" id="sequestroBiasHome">
           <section class="sb-bias-hero">
             <h2>Sequestro de BIAS</h2>
-            <p>Escolha como deseja organizar a partida. O jogo mantém as cartas e os papéis secretos durante a rodada.</p>
+            <p>Escolha como deseja organizar a partida. Os papéis secretos são processados no motor do jogo.</p>
           </section>
           <div class="sb-bias-mode-grid">
-            <button type="button" class="sb-bias-mode" onclick="showSequestroBiasPanel('multiplayer')">
-              <strong>🎮 Multiplayer SherBluss</strong>
-            </button>
-            ${auth.currentUser && auth.currentUser.uid === ADMIN_UID ? `
-              <button type="button" class="sb-bias-mode" onclick="showSequestroBiasPanel('live')">
-                <strong>📺 Modo Live</strong>
-              </button>` : ''}
+            <button type="button" class="sb-bias-mode" onclick="showSequestroBiasPanel('multiplayer')"><strong>🎮 Multiplayer SherBluss</strong></button>
+            ${auth.currentUser && auth.currentUser.uid === ADMIN_UID ? `<button type="button" class="sb-bias-mode" onclick="showSequestroBiasPanel('live')"><strong>📺 Modo Live</strong></button>` : ''}
           </div>
           <div id="sequestroBiasModePanel"></div>
         </main>`;
@@ -3878,118 +3871,198 @@
         panel.innerHTML = `
           <section class="sb-bias-subpanel">
             <h3>Multiplayer SherBluss</h3>
-            
             <div class="sb-bias-lobby-actions">
               <button type="button" class="btn-pill-gold" onclick="showSequestroBiasLobby('entrar')">Entrar em uma sala</button>
               <button type="button" class="btn-pill-gold" onclick="showSequestroBiasLobby('criar')">Criar uma sala</button>
             </div>
             <div id="sequestroBiasLobbyPanel"></div>
           </section>`;
-      } else {
-        panel.innerHTML = `
-          <section class="sb-bias-subpanel" id="sbLiveAdminPanel">
-            <h3>Modo Live — Administração privada</h3>
-            <p>Este painel é exclusivo da administração. A transmissão usa uma página pública separada, sem controles nem papéis secretos.</p>
-            <div class="sb-bias-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">
-              <button type="button" class="btn-pill-gold" onclick="sbLiveShowTab('config')">Participantes e chat</button>
-              <button type="button" class="btn-pill-gold" onclick="sbLiveShowTab('round')">Controle das rodadas</button>
+        return;
+      }
+      panel.innerHTML = `
+        <section class="sb-bias-subpanel" id="sbLiveAdminPanel">
+          <h3>Modo Live — Administração privada</h3>
+          <p>Esta área é exclusiva da administração. O quadro público abre em outro link e mostra somente as cartas.</p>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">
+            <label>Quantidade de participantes<br><input id="sbLiveCount" type="number" min="4" max="20" value="4" style="width:100px"></label>
+            <button type="button" class="btn-pill-gold" onclick="sbLiveCreate()">Criar partida</button>
+          </div>
+          <label for="sbLiveChatPaste" style="display:block;margin-top:14px">Cole os participantes do chat (um por linha). Se tiver fotos, use: Nome | URL1,URL2,URL3,URL4,URL5</label>
+          <textarea id="sbLiveChatPaste" rows="7" style="width:100%;box-sizing:border-box" placeholder="Nome do participante 1&#10;Nome do participante 2&#10;Nome do participante 3&#10;Nome do participante 4"></textarea>
+          <div id="sbLiveAdminStatus" role="status" style="margin-top:10px"></div>
+          <div id="sbLiveLinks" style="margin-top:10px"></div>
+          <div id="sbLiveControls" hidden style="margin-top:18px">
+            <hr>
+            <h4>Controle da partida</h4>
+            <p id="sbLiveSummary">Carregando partida...</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+              <label for="sbLiveBoardSize">Tamanho do quadro público <strong id="sbLiveBoardSizeValue">90%</strong></label>
+              <input id="sbLiveBoardSize" type="range" min="40" max="100" value="90" oninput="sbLiveUpdateBoardSize(this.value)" style="min-width:180px;max-width:320px">
+              <button type="button" class="btn-pill-gold" onclick="sbLiveRefreshAdmin()">Atualizar estado</button>
+              <button type="button" class="btn-pill-gold" onclick="sbLiveReset()">Reiniciar partida</button>
             </div>
-            <div id="sbLiveConfigTab">
-            <div class="sb-bias-actions" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-              <label>Participantes <input id="sbLiveCount" type="number" min="4" max="20" value="4" style="width:76px"></label>
-              <label>Tamanho do quadro <input id="sbLiveScale" type="range" min="50" max="100" value="90" oninput="sbLiveUpdatePublicSize()"></label>
-              <button type="button" class="btn-pill-gold" onclick="sbLiveCreate()">Criar painel da Live</button>
-            </div>
-            <label for="sbLiveChatPaste" style="display:block;margin-top:14px">Participantes — um por linha</label>
-            <textarea id="sbLiveChatPaste" rows="7" style="width:100%;box-sizing:border-box" placeholder="Participante 1&#10;Participante 2&#10;Participante 3&#10;Participante 4&#10;&#10;Opcional: Nome | URL_foto1, URL_foto2, URL_foto3, URL_foto4, URL_foto5"></textarea>
-            <div id="sbLiveAdminStatus" role="status" style="margin-top:10px"></div>
-            <div id="sbLiveLinks" style="margin-top:10px"></div>
-            </div>
-            <section id="sbLiveRoundControls" hidden style="margin-top:18px;border-top:1px solid #777;padding-top:14px">
-              <h4>Comandos da rodada</h4>
-              <p>Formato: <code>06 &gt; 18 ataque</code>. Na rodada normal, cada participante ativo envia um ataque, uma defesa e uma denúncia. Na fase final, cada carta ativa envia uma ação.</p>
-              <textarea id="sbLiveCommands" rows="9" style="width:100%;box-sizing:border-box" placeholder="06 > 18 ataque&#10;06 > 12 defesa&#10;06 > 07 denúncia"></textarea>
-              <div class="sb-bias-actions"><button type="button" class="btn-pill-gold" onclick="sbLiveSubmitRound()">Processar rodada</button><button type="button" class="btn-pill-gold" onclick="sbLiveReset()">Reiniciar partida</button></div>
-              <pre id="sbLivePrivateStatus" style="white-space:pre-wrap;overflow:auto"></pre>
-            </section>
-          </section>`;
+            <label for="sbLiveCommands" style="display:block;margin-top:14px">Comandos da rodada (um por linha; exemplo: 06 &gt; 18 ataque)</label>
+            <textarea id="sbLiveCommands" rows="8" style="width:100%;box-sizing:border-box" placeholder="06 > 18 ataque&#10;06 > 12 defesa&#10;06 > 09 denúncia"></textarea>
+            <button type="button" class="btn-pill-gold" onclick="sbLiveSubmitRound()" style="margin-top:10px">Enviar rodada</button>
+            <div id="sbLivePrivateDetails" style="margin-top:14px"></div>
+          </div>
+        </section>`;
+    };
+
+    window.sbLiveCreate = async function() {
+      const status = document.getElementById('sbLiveAdminStatus');
+      const count = Number(document.getElementById('sbLiveCount')?.value || 4);
+      const chatText = document.getElementById('sbLiveChatPaste')?.value || '';
+      if (!status) return;
+      if (!Number.isInteger(count) || count < 4 || count > 20) {
+        status.textContent = 'Escolha entre 4 e 20 participantes.';
+        return;
+      }
+      try {
+        status.textContent = 'Criando partida...';
+        const result = await sbCallGameWorker('/api/sequestro-bias/live/create', { participantCount: count, chatText });
+        window.__sbLiveRoomId = result.roomId;
+        const publicUrl = sbLivePublicUrl(result.roomId, 90);
+        const links = document.getElementById('sbLiveLinks');
+        links.innerHTML = `<p><strong>Partida criada:</strong> ${sbSafeText(result.roomId)}</p><p><a href="${sbSafeText(publicUrl)}" target="_blank" rel="noopener">Abrir quadro público da transmissão</a></p><p><button type="button" class="btn-pill-gold" onclick="sbLiveCopyPublicLink()">Copiar link público</button></p>`;
+        document.getElementById('sbLiveControls').hidden = false;
+        status.textContent = `Partida criada com ${result.participantCount} participantes e ${result.cards} cartas.`;
+        await sbLiveRefreshAdmin();
+      } catch (error) {
+        status.textContent = error.message || 'Não foi possível criar a partida.';
       }
     };
 
-    // Live: painel privado autenticado e quadro público independente.
-    window.sbLiveCreate = async function(){
-      const status=document.getElementById('sbLiveAdminStatus');
-      const count=Number(document.getElementById('sbLiveCount')?.value||4);
-      const pasted=document.getElementById('sbLiveChatPaste')?.value||'';
-      if(!Number.isInteger(count)||count<4||count>20){status.textContent='Escolha entre 4 e 20 participantes.';return;}
-      try{
-        status.textContent='Criando partida e distribuindo os papéis secretos no servidor...';
-        const result=await sbCallGameWorker('/api/sequestro-bias/live/create',{participantCount:count,chatText:pasted});
-        window.SB_CURRENT_LIVE_ID=result.roomId;
-        const scale=Number(document.getElementById('sbLiveScale')?.value||90);
-        const publicUrl=location.origin+location.pathname+'?sb-live='+encodeURIComponent(result.roomId)+'&scale='+scale;
-        document.getElementById('sbLiveLinks').innerHTML=`<p><strong>Painel público da transmissão</strong></p><a id="sbLivePublicLink" href="${publicUrl}" target="_blank" rel="noopener">Abrir quadro público (TikTok)</a><p><button type="button" onclick="navigator.clipboard.writeText(document.getElementById('sbLivePublicLink').href)">Copiar link público</button></p><p>Código da Live: <strong>${sbSafeText(result.roomId)}</strong></p><p>${result.cards} cartas criadas. Os papéis permanecem somente no servidor.</p>`;
-        document.getElementById('sbLiveRoundControls').hidden=false;
-        sbLiveShowTab('config');
-        status.textContent='Painel criado. A tela pública já pode ser aberta em outra janela ou no TikTok Studio.';
-        await sbLiveRefreshPrivate();
-      }catch(e){status.textContent=e.message||'Não foi possível criar o painel.';}
-    };
-    window.sbLiveShowTab = function(which){
-      const config=document.getElementById('sbLiveConfigTab'),round=document.getElementById('sbLiveRoundControls');
-      if(which==='round'&&!window.SB_CURRENT_LIVE_ID){const status=document.getElementById('sbLiveAdminStatus');if(status)status.textContent='Crie a Live primeiro para liberar o controle das rodadas.';return;}
-      if(config)config.hidden=which!=='config';
-      if(round)round.hidden=which!=='round';
-    };
-    window.sbLiveUpdatePublicSize = function(){
-      const a=document.getElementById('sbLivePublicLink'),room=window.SB_CURRENT_LIVE_ID;
-      if(!a||!room)return;
-      const scale=Number(document.getElementById('sbLiveScale')?.value||90);
-      a.href=location.origin+location.pathname+'?sb-live='+encodeURIComponent(room)+'&scale='+scale;
-    };
-    window.sbLiveSubmitRound = async function(){
-      const out=document.getElementById('sbLivePrivateStatus');
-      const room=window.SB_CURRENT_LIVE_ID;
-      if(!room){out.textContent='Crie uma Live primeiro.';return;}
-      try{
-        out.textContent='Validando e processando as ações no servidor...';
-        const commands=document.getElementById('sbLiveCommands').value;
-        const result=await sbCallGameWorker('/api/sequestro-bias/live/'+encodeURIComponent(room)+'/round',{commands});
-        out.textContent=`Rodada ${result.round} processada. Fase: ${result.phase}. Cartas ativas: ${result.remainingCards}.\n${(result.public.events||[]).slice(-5).join('\n')}`;
-        document.getElementById('sbLiveCommands').value='';
-      }catch(e){out.textContent=e.message||'Não foi possível processar a rodada.';}
-    };
-    window.sbLiveReset = async function(){
-      const room=window.SB_CURRENT_LIVE_ID; if(!room)return;
-      if(!confirm('Reiniciar esta partida e sortear novamente os papéis secretos?'))return;
-      const out=document.getElementById('sbLivePrivateStatus');
-      try{await sbCallGameWorker('/api/sequestro-bias/live/'+encodeURIComponent(room)+'/reset',{});out.textContent='Partida reiniciada.';}
-      catch(e){out.textContent=e.message||'Não foi possível reiniciar.';}
-    };
-    async function sbLiveRefreshPrivate(){
-      const room=window.SB_CURRENT_LIVE_ID;if(!room)return;
-      try{const data=await sbCallGameWorker('/api/sequestro-bias/live/'+encodeURIComponent(room)+'/admin',{});const out=document.getElementById('sbLivePrivateStatus');if(out)out.textContent='Painel privado conectado. Participantes: '+data.participants.length+'. Cartas: '+data.cards.length+'. Papéis secretos permanecem no servidor.';}
-      catch(e){const out=document.getElementById('sbLivePrivateStatus');if(out)out.textContent=e.message;}
-    }
-    async function sbRenderLivePublicBoard(){
-      const params=new URLSearchParams(location.search),roomId=params.get('sb-live');if(!roomId)return false;
-      const scale=Math.max(50,Math.min(100,Number(params.get('scale')||90)))/100;
-      document.body.innerHTML=`<main id="sbLivePublicRoot" style="margin:0;min-height:100vh;background:transparent;display:grid;place-items:center;overflow:hidden"><section id="sbLiveSquare" style="width:min(${scale*100}vw,${scale*100}vh);height:min(${scale*100}vw,${scale*100}vh);aspect-ratio:1/1;box-sizing:border-box;padding:1%;display:grid;background:url('./jogos/jogo-1/fundo.png') center/cover no-repeat"><div id="sbLivePublicCards" style="display:grid;gap:.6%;align-content:center;justify-content:center;overflow:hidden"></div></section></main>`;
-      const render=async()=>{try{
-        const data=await sbFetchPublicLive(roomId),box=document.getElementById('sbLivePublicCards');if(!box)return;
-        const cards=data.cards||[],n=cards.length;let cols=1;while(cols<n && Math.ceil(n/cols)*16/(9*cols)>.86)cols++;
-        box.style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;
-        box.innerHTML=cards.map(c=>{const src=c.revealed&&c.imageUrl?c.imageUrl:c.back;const mark=c.marked?'outline:3px solid #e33;':'';return `<div style="position:relative;aspect-ratio:9/16;overflow:hidden;border-radius:5px;background:#29293a;${mark}"><img src="${sbSafeText(src)}" alt="Carta ${c.number}" style="width:100%;height:100%;object-fit:cover">${c.revealedRole?`<span style="position:absolute;bottom:0;left:0;right:0;background:#111d;color:#fff;text-align:center;font-size:clamp(6px,.8vw,10px)">${sbSafeText(c.revealedRole==='thief'?'LADRÃO':c.revealedRole==='police'?'POLICIAL':'VÍTIMA')}</span>`:''}</div>`;}).join('');
-
-      }catch(e){const b=document.getElementById('sbLivePublicCards');if(b)b.textContent='Aguardando atualização da partida...';}};
-      await render();window.setInterval(render,3000);return true;
-    }
-    async function sbFetchPublicLive(roomId){
-      if(!SB_GAME_WORKER_URL)throw new Error('Motor da Live ainda não conectado.');
-      const r=await fetch(SB_GAME_WORKER_URL.replace(/\/$/,'')+'/api/sequestro-bias/live/'+encodeURIComponent(roomId)+'/public');
-      if(!r.ok)throw new Error('Painel indisponível');return r.json();
+    function sbLivePublicUrl(roomId, size) {
+      const url = new URL(location.href);
+      url.search = '';
+      url.hash = '';
+      url.searchParams.set('sb-live', roomId);
+      url.searchParams.set('size', String(size || 90));
+      return url.toString();
     }
 
+    window.sbLiveCopyPublicLink = async function() {
+      const roomId = window.__sbLiveRoomId;
+      if (!roomId) return;
+      const size = Number(document.getElementById('sbLiveBoardSize')?.value || 90);
+      const link = sbLivePublicUrl(roomId, size);
+      try {
+        await navigator.clipboard.writeText(link);
+        const status = document.getElementById('sbLiveAdminStatus');
+        if (status) status.textContent = 'Link público copiado.';
+      } catch (error) {
+        window.prompt('Copie o link público:', link);
+      }
+    };
+
+    window.sbLiveUpdateBoardSize = function(value) {
+      const label = document.getElementById('sbLiveBoardSizeValue');
+      if (label) label.textContent = `${value}%`;
+      const link = document.querySelector('#sbLiveLinks a');
+      if (link && window.__sbLiveRoomId) link.href = sbLivePublicUrl(window.__sbLiveRoomId, value);
+    };
+
+    window.sbLiveRefreshAdmin = async function() {
+      const roomId = window.__sbLiveRoomId;
+      if (!roomId) return;
+      const summary = document.getElementById('sbLiveSummary');
+      const details = document.getElementById('sbLivePrivateDetails');
+      try {
+        const data = await sbGetGameWorker(`/api/sequestro-bias/live/${encodeURIComponent(roomId)}/admin`);
+        summary.textContent = `Estado: ${data.status} • Rodada: ${data.round} • Fase: ${data.phase} • Participantes: ${data.participantCount}`;
+        const roles = data.privateRoles || {};
+        const participants = data.privateParticipants || [];
+        const cards = data.cards || [];
+        const roleNames = { thief: 'Ladrão', police: 'Policial', victim: 'Vítima' };
+        const privateCards = cards.map(card => {
+          const role = roles[card.number] || '—';
+          return `<li>Carta ${card.number} — ${sbSafeText(card.ownerName)} — <strong>${roleNames[role] || role}</strong>${card.active ? '' : ' — eliminada'}</li>`;
+        }).join('');
+        const events = (data.privateEvents || []).slice(-10).map(event => `<li>${sbSafeText(event)}</li>`).join('');
+        details.innerHTML = `<h4>Papéis e cartas — somente administração</h4><ul>${privateCards}</ul><h4>Histórico</h4><ul>${events || '<li>Sem eventos ainda.</li>'}</ul>`;
+      } catch (error) {
+        if (summary) summary.textContent = error.message || 'Não foi possível atualizar a partida.';
+      }
+    };
+
+    window.sbLiveSubmitRound = async function() {
+      const roomId = window.__sbLiveRoomId;
+      const commands = document.getElementById('sbLiveCommands')?.value || '';
+      const status = document.getElementById('sbLiveAdminStatus');
+      if (!roomId || !commands.trim()) {
+        if (status) status.textContent = 'Cole os comandos da rodada antes de enviar.';
+        return;
+      }
+      try {
+        if (status) status.textContent = 'Processando rodada...';
+        const result = await sbCallGameWorker(`/api/sequestro-bias/live/${encodeURIComponent(roomId)}/round`, { commands });
+        if (status) status.textContent = `Rodada ${result.round} processada. Cartas ativas: ${result.remainingCards}.`;
+        document.getElementById('sbLiveCommands').value = '';
+        await sbLiveRefreshAdmin();
+      } catch (error) {
+        if (status) status.textContent = error.message || 'Não foi possível processar a rodada.';
+      }
+    };
+
+    window.sbLiveReset = async function() {
+      const roomId = window.__sbLiveRoomId;
+      if (!roomId || !confirm('Tem certeza de que deseja reiniciar esta partida? Os resultados atuais serão substituídos.')) return;
+      const status = document.getElementById('sbLiveAdminStatus');
+      try {
+        await sbCallGameWorker(`/api/sequestro-bias/live/${encodeURIComponent(roomId)}/reset`, {});
+        if (status) status.textContent = 'Partida reiniciada.';
+        await sbLiveRefreshAdmin();
+      } catch (error) {
+        if (status) status.textContent = error.message || 'Não foi possível reiniciar a partida.';
+      }
+    };
+
+    async function sbRenderLivePublicBoard() {
+      const params = new URLSearchParams(location.search);
+      const roomId = params.get('sb-live');
+      if (!roomId) return false;
+      const requestedSize = Math.max(40, Math.min(100, Number(params.get('size') || 90)));
+      document.documentElement.style.cssText = 'margin:0;width:100%;height:100%;background:transparent;overflow:hidden';
+      document.body.style.cssText = 'margin:0;width:100%;height:100%;min-height:100vh;background:transparent;overflow:hidden;display:grid;place-items:center';
+      document.body.innerHTML = `
+        <main id="sbLivePublicRoot" style="--sb-live-size:${requestedSize}vmin;width:min(var(--sb-live-size),100vw,100vh);height:min(var(--sb-live-size),100vw,100vh);aspect-ratio:1/1;box-sizing:border-box;background:#171725;padding:1.5%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:1%;overflow:hidden">
+          <div id="sbLivePublicCards" style="display:contents"></div>
+        </main>`;
+      const render = async () => {
+        try {
+          const data = await sbFetchPublicLive(roomId);
+          const box = document.getElementById('sbLivePublicCards');
+          const root = document.getElementById('sbLivePublicRoot');
+          if (!box || !root) return;
+          const liveCards = data.cards || [];
+          const columns = Math.max(1, Math.ceil(Math.sqrt(liveCards.length)));
+          const rows = Math.max(1, Math.ceil(liveCards.length / columns));
+          root.style.gridTemplateColumns = `repeat(${columns},minmax(0,1fr))`;
+          root.style.gridTemplateRows = `repeat(${rows},minmax(0,1fr))`;
+          box.innerHTML = liveCards.map(card => {
+            const source = card.revealed && card.imageUrl ? card.imageUrl : card.back;
+            const marked = card.marked ? 'border:2px solid #e34d61;' : 'border:1px solid rgba(255,255,255,.18);';
+            const opacity = card.active ? '1' : '.78';
+            return `<div style="min-width:0;min-height:0;overflow:hidden;border-radius:5px;background:#29293a;${marked}opacity:${opacity};display:grid;place-items:center"><img src="${sbSafeText(source || './jogos/jogo-1/verso1.png')}" alt="Carta ${card.number}" style="width:100%;height:100%;object-fit:contain;display:block"></div>`;
+          }).join('');
+        } catch (error) {
+          const box = document.getElementById('sbLivePublicCards');
+          if (box) box.innerHTML = `<div style="grid-column:1/-1;grid-row:1/-1;display:grid;place-items:center;color:#fff;text-align:center">Aguardando conexão com a partida...</div>`;
+        }
+      };
+      await render();
+      window.setInterval(render, 2500);
+      return true;
+    }
+
+    async function sbFetchPublicLive(roomId) {
+      if (!SB_GAME_WORKER_URL) throw new Error('O endereço do motor ainda não foi configurado.');
+      const response = await fetch(SB_GAME_WORKER_URL.replace(/\/$/, '') + '/api/sequestro-bias/live/' + encodeURIComponent(roomId) + '/public', { cache: 'no-store' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Painel público indisponível.');
+      return data;
+    }
 
     window.showSequestroBiasLobby = function(intent) {
       const panel = document.getElementById('sequestroBiasLobbyPanel');
@@ -4022,7 +4095,6 @@
     // URL do Cloudflare Worker que será preenchida após a publicação.
     // O motor e os papéis secretos ficam no Worker; o HTML nunca recebe a distribuição completa.
     const SB_GAME_WORKER_URL = '';
-    if (new URLSearchParams(location.search).has('sb-live')) { sbRenderLivePublicBoard(); }
 
     async function sbCallGameWorker(path, payload = {}) {
       const user = auth?.currentUser;
@@ -4046,6 +4118,24 @@
       }
       return data;
     }
+
+    async function sbGetGameWorker(path) {
+      const user = auth?.currentUser;
+      if (!user) throw new Error('Entre na conta administradora para continuar.');
+      if (!SB_GAME_WORKER_URL) throw new Error('O endereço do motor do jogo ainda não foi configurado.');
+      const token = await user.getIdToken();
+      const response = await fetch(SB_GAME_WORKER_URL.replace(/\/$/, '') + path, {
+        method: 'GET',
+        headers: { 'Authorization': 'Bearer ' + token },
+        cache: 'no-store'
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || `O motor do jogo respondeu com erro (${response.status}).`);
+      return data;
+    }
+
+    if (new URLSearchParams(location.search).has('sb-live')) { sbRenderLivePublicBoard(); }
+
     const sbCategoryFolders = {
       'atrizes-asiaticas': 'atrizes-asiaticas/',
       'atores-asiaticos': 'atores-asiaticos/',
