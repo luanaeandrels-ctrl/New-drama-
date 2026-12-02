@@ -81,21 +81,21 @@ const safePublicHandle = value => {
   if(!name || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(name)) return '@participante';
   return (name.startsWith('@')?name:'@'+name).slice(0,40);
 };
-function parseParticipants(chatText, count) {
+function parseParticipants(chatText, count, cardsPerPlayer = 5) {
   const lines = String(chatText || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   if (lines.length < count) throw new Error(`Cole os nomes dos ${count} participantes, um por linha.`);
   return lines.slice(0, count).map((line, i) => {
     const [rawName, rawUrls = ''] = line.split('|');
-    const urls = rawUrls.split(',').map(x => x.trim()).filter(Boolean).slice(0, 5);
+    const urls = rawUrls.split(',').map(x => x.trim()).filter(Boolean).slice(0, cardsPerPlayer);
     if (urls.some(u => !/^https:\/\//i.test(u) && !/^\.\.?\//.test(u))) throw new Error(`URL de foto inválida para ${rawName || `participante ${i + 1}`}. Use endereço HTTPS.`);
     return { id: `p${i + 1}`, name: safeName(rawName) || `Participante ${i + 1}`, photoUrls: urls };
   });
 }
-function makeCards(participants) {
-  return participants.flatMap((p, pi) => Array.from({ length: 5 }, (_, ci) => ({
-    number: pi * 5 + ci + 1, ownerId: p.id, ownerName: p.name,
+function makeCards(participants, cardsPerPlayer = 5) {
+  return participants.flatMap((p, pi) => Array.from({ length: cardsPerPlayer }, (_, ci) => ({
+    number: pi * cardsPerPlayer + ci + 1, ownerId: p.id, ownerName: p.name,
     imageUrl: p.photoUrls[ci] || null,
-    back: `./jogos/jogo-1/verso${((pi * 5 + ci) % 4) + 1}.png`,
+    back: `./jogos/jogo-1/verso${((pi * cardsPerPlayer + ci) % 4) + 1}.png`,
     active: true, revealed: false, revealedRole: null
   })));
 }
@@ -212,9 +212,12 @@ async function createLive(request, env) {
   if (!isAdmin(user)) return fail('Somente a administração principal pode criar uma Live.', 403);
   const b = await request.json().catch(() => ({}));
   const count = Number(b.participantCount);
-  if (!Number.isInteger(count) || count < 4 || count > 20) return fail('Escolha entre 4 e 20 participantes.');
-  const participants = parseParticipants(b.chatText, count);
-  const cards = makeCards(participants);
+  const cardsPerPlayer = Number(b.cardsPerPlayer || 5);
+  if (!Number.isInteger(count) || count < 2 || count > 15) return fail('Escolha entre 2 e 15 participantes.');
+  const allowedCards = count === 2 ? [5,10] : count === 3 ? [5,7] : [5];
+  if (!allowedCards.includes(cardsPerPlayer)) return fail(count === 2 ? 'Com 2 participantes, escolha 5 ou 10 cartas cada.' : count === 3 ? 'Com 3 participantes, escolha 5 ou 7 cartas cada.' : 'Com 4 ou mais participantes, escolha 5 cartas cada.');
+  const participants = parseParticipants(b.chatText, count, cardsPerPlayer);
+  const cards = makeCards(participants, cardsPerPlayer);
   const roles = assignRoles(cards);
   const roomId = id();
   const priv = { participants, cards, roles, round: 0, phase: 'normal', marked: [], events: ['Painel da Live criado.'], ranking: null, lastActions: [] };
