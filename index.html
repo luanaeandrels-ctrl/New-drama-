@@ -4380,6 +4380,7 @@
     window.createSequestroBiasLocalRoom = async function(category,label) {
       const maxPlayers = Math.max(4,Math.min(20,Number(document.getElementById('sbRoomMaxPlayers')?.value)||4));
       const includeMiniDrama = category==='atores-asiaticos' && !!document.getElementById('sbIncludeMiniDrama')?.checked;
+      let creationStage = 'validar participante';
       try {
         const player = sbRoomPlayer();
         const code = String(Math.floor(100000+Math.random()*900000));
@@ -4389,17 +4390,22 @@
           createdAt:serverTimestamp(), minPlayers:4, maxPlayers,
           playerCount:1, gameVersion:includeMiniDrama?'1.0-mini':'1.0'
         };
+        creationStage = 'gravar documento da sala';
         await setDoc(roomRef,roomData);
+        creationStage = 'gravar participante na subcoleção players';
         await setDoc(doc(db,SB_ROOMS_COLLECTION,roomRef.id,'players',player.id),{
           uid:player.id, displayName:player.name, photoUrls:[], ready:false, joinedAt:serverTimestamp()
         });
         sbCurrentRoomData={id:roomRef.id,...roomData};
         sbCurrentRoomId=roomRef.id;
         sbSelectedLocalPhotos=[];
+        creationStage = 'abrir a sala criada';
         await window.renderSequestroBiasLocalRoom(roomRef.id);
       } catch(error) {
-        console.error(error);
-        alert('Não foi possível criar a sala no Firestore. Confira seu login e as regras publicadas.');
+        console.error('Erro ao criar sala multiplayer — etapa:', creationStage, error);
+        const errorCode = error?.code || 'sem código Firebase';
+        const errorMessage = error?.message || String(error) || 'sem mensagem detalhada';
+        alert('Não foi possível criar a sala.\nEtapa: ' + creationStage + '\nCódigo: ' + errorCode + '\nDetalhe: ' + errorMessage);
       }
     };
 
