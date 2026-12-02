@@ -114,13 +114,17 @@ function publicState(game) {
   const p = game.private;
   const isMultiplayer = p.publicHandleMode === true || game.mode === 'multiplayer';
   const publicName = value => isMultiplayer ? safePublicHandle(value) : safeName(value);
+  const activeOwnerIds = new Set(p.cards.filter(c => c.active).map(c => c.ownerId).filter(Boolean));
+  const activeCardCount = p.cards.filter(c => c.active).length;
+  const activeParticipantCount = p.participants.filter(x => activeOwnerIds.has(x.id)).length;
+  const submittedCount = p.participants.filter(x => activeOwnerIds.has(x.id) && Array.isArray(p.pendingActions && p.pendingActions[x.id])).length;
   return {
     roomId: game.roomId, status: game.status, round: p.round, phase: p.phase,
-    participantCount: p.participants.length, hostUid: p.hostUid || null,
-    participants: p.participants.map(x => ({ id: x.id, name: publicName(x.name), active: x.active,
+    participantCount: p.participants.length, activeParticipantCount, activeCardCount, submittedCount,
+    hostUid: p.hostUid || null,
+    participants: p.participants.map(x => ({ id: x.id, name: publicName(x.name), active: activeOwnerIds.has(x.id),
       submitted: Boolean(p.pendingActions && p.pendingActions[x.id]),
       actedLastRound: (p.lastRoundParticipantIds || []).includes(x.id) })),
-    submittedCount: Object.keys(p.pendingActions || {}).length,
     cards: p.cards.map(c => ({ number: c.number, ownerName: publicName(c.ownerName), back: c.back,
       imageUrl: c.revealed ? c.imageUrl : null, revealed: c.revealed, revealedRole: c.revealedRole,
       active: c.active, marked: p.marked.includes(c.number),
