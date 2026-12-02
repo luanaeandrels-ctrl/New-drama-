@@ -409,7 +409,7 @@ export default {
       const admin = path.match(/^\/api\/sequestro-bias\/live\/([A-Z0-9]+)\/admin$/i);
       if (admin && (request.method === 'GET' || request.method === 'POST')) {
         const game = await adminGame(request, env, admin[1]);
-        return json({ ok: true, ...publicState(game), participants: game.private.participants, roles: game.private.roles, events: game.private.events, lastActions: game.private.lastActions });
+        return json({ ok: true, ...publicState(game), participants: game.private.participants, roles: game.private.roles, events: game.private.events, lastActions: game.private.lastActions, adminCards: game.private.cards.map(c => ({ number: c.number, ownerName: c.ownerName, imageUrl: c.imageUrl, back: c.back, active: c.active, revealed: c.revealed, revealedRole: c.revealedRole })) });
       }
       const round = path.match(/^\/api\/sequestro-bias\/live\/([A-Z0-9]+)\/round$/i);
       if (round && request.method === 'POST') return await submitRound(request, env, round[1]);
