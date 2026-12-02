@@ -1638,7 +1638,7 @@
     .sb-bias-category-result p { margin:7px 0 0; }
     .sb-bias-waiting-note { color:#c4c9da; font-size:12px; }
 
-    .sb-room-screen{margin-top:14px;padding:14px;border:1px solid #efc8df;border-radius:20px;background:linear-gradient(135deg,rgba(255,250,253,.94),rgba(245,239,255,.92)),url('./jogos/jogo-1/fundo.png') center/cover;color:#59465a;box-shadow:0 8px 24px rgba(111,77,120,.12)}
+    .sb-room-screen{margin-top:14px;padding:14px;border:1px solid #efc8df;border-radius:20px;background:linear-gradient(135deg,rgba(255,250,253,.22),rgba(245,239,255,.18)),url('./jogos/jogo-1/fundo.png') center/cover;color:#59465a;box-shadow:0 8px 24px rgba(111,77,120,.12)}
     .sb-room-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
     .sb-room-code{font-size:20px;font-weight:800;letter-spacing:3px;color:#a45f8b}
     .sb-room-screen .sb-room-muted{color:#806d82}
@@ -3868,8 +3868,13 @@
       if (!activeExpandedDayKey) window.expandDayGameToFullTab('segunda');
       const stage = document.getElementById('fullGameMountBody');
       if (!stage) return;
+      stage.style.backgroundImage = "linear-gradient(rgba(255,248,252,.12),rgba(255,248,252,.12)),url('./jogos/jogo-1/fundo.png')";
+      stage.style.backgroundSize = 'cover';
+      stage.style.backgroundPosition = 'center';
+      stage.style.backgroundRepeat = 'no-repeat';
+      stage.style.backgroundColor = 'transparent';
       stage.innerHTML = `
-        <main class="sb-bias-screen" id="sequestroBiasHome">
+        <main class="sb-bias-screen" id="sequestroBiasHome" style="min-height:100%;background:transparent">
           <section class="sb-bias-hero">
             <h2>Sequestro de BIAS</h2>
             <p>Escolha como deseja organizar a partida. Os papéis secretos são processados no motor do jogo.</p>
@@ -4345,7 +4350,8 @@
         try {
           const members = await getDocs(sbPlayersPath(roomDoc.id));
           if (members.empty) {
-            await updateDoc(sbRoomPath(roomDoc.id), {status:'closed', playerCount:0, closedAt:serverTimestamp()});
+            // Não tenta encerrar a sala de outra pessoa no lobby; apenas não a lista.
+            // O anfitrião pode encerrá-la pelas regras da sala.
             continue;
           }
           available.push({id:roomDoc.id,...roomDoc.data(),playerCount:members.size});
@@ -4481,7 +4487,7 @@
         if(sbSelectedLocalPhotos.length===0 && Array.isArray(mine.selectedNumbers)) sbSelectedLocalPhotos=mine.selectedNumbers.map(Number).filter(Number.isFinite).slice(0,5);
         const claimedNumbers=new Set(playerDocs.filter(p=>p.uid!==player.id).flatMap(p=>Array.isArray(p.selectedNumbers)?p.selectedNumbers.map(Number):[]));
         const totalNumbers=Math.max(20,Number(roomData.maxPlayers||4)*5);
-        result.innerHTML=`<section class="sb-room-screen" style="background-image:linear-gradient(135deg,rgba(255,250,253,.93),rgba(245,239,255,.91)),url('./jogos/jogo-1/fundo.png');background-size:cover;background-position:center">
+        result.innerHTML=`<section class="sb-room-screen" style="background-image:linear-gradient(135deg,rgba(255,250,253,.22),rgba(245,239,255,.18)),url('./jogos/jogo-1/fundo.png');background-size:cover;background-position:center">
           <div class="sb-room-top"><div><strong>${sbSafeText(roomData.category)}</strong>
             <div class="sb-room-muted">Sala • ${playerDocs.length}/${roomData.maxPlayers} participantes • mínimo 4</div>
           </div><div><div class="sb-room-muted">Código da sala</div><div class="sb-room-code">${sbSafeText(roomData.roomCode)}</div></div></div>
@@ -4573,7 +4579,9 @@
             })[0];
             await updateDoc(roomRef,{hostUid:nextHost.uid,playerCount:remaining.length});
           }else{
-            await updateDoc(roomRef,{playerCount:remaining.length});
+            // A saída de um participante comum não altera o documento da sala.
+            // A lista real é a subcoleção players; assim evitamos uma gravação
+            // no documento pai que as regras não precisam autorizar.
           }
         }
       }catch(error){
