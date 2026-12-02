@@ -1726,7 +1726,8 @@
     .sb-mp-card b{position:absolute;left:4px;top:4px;padding:2px 5px;border-radius:4px;background:rgba(5,15,35,.8);color:#fff;font-size:11px}
     .sb-mp-card.is-out{opacity:.55;filter:grayscale(.75)}
     .sb-mp-status{grid-column:1/-1;text-align:center;color:#dbe7fa;font-size:12px;margin:4px 0}
-    .sb-mp-action-panel{margin:10px 0 0;padding:10px;border:1px solid rgba(173,204,245,.38);border-radius:12px;background:rgba(7,20,48,.92);color:#f8fafc}\n    .sb-mp-final-notice{margin:0 0 10px;padding:9px;border:1px solid rgba(250,204,21,.65);border-radius:9px;background:rgba(92,65,8,.28);color:#fde68a;font-size:12px;line-height:1.45}
+    .sb-mp-action-panel{margin:10px 0 0;padding:10px;border:1px solid rgba(173,204,245,.38);border-radius:12px;background:rgba(7,20,48,.92);color:#f8fafc}
+    .sb-mp-final-notice{margin:0 0 10px;padding:9px;border:1px solid rgba(250,204,21,.65);border-radius:9px;background:rgba(92,65,8,.28);color:#fde68a;font-size:12px;line-height:1.45}
     .sb-mp-action-panel textarea{display:block;width:100%;min-height:88px;resize:vertical;padding:9px;border:1px solid rgba(173,204,245,.55);border-radius:8px;background:#0c1b3b;color:#fff;font:12px/1.5 system-ui,sans-serif}
     .sb-mp-action-panel button{border:1px solid rgba(255,210,140,.7);border-radius:8px;background:#14264a;color:#fff;padding:8px 12px;font-weight:700}
     .sb-mp-action-panel .sb-mp-action-status{font-size:12px;color:#dbe7fa;margin:7px 0}
@@ -4178,7 +4179,7 @@
         let filled=0;
         for(let index=0;index<participants.length;index++){
           let item=participants[index];
-          if(typeof item==='string'){item={name:item,numbers:[]};list[index]=item;}
+          if(typeof item==='string'){item={name:item,numbers:[]};participants[index]=item;list[index]=item;}
           item.numbers=item.numbers||[];
           const missing=5-item.numbers.length;
           if(missing>0){item.numbers.push(...remaining.splice(0,missing));filled++;}
@@ -4820,7 +4821,7 @@
           const newInput=board.querySelector('#sbMpActionInput');if(focusInput&&newInput){newInput.value=inputValue;newInput.focus();}
         }catch(error){const status=board.querySelector('.sb-mp-status');if(status)status.textContent=error.message||'Falha ao atualizar a partida.';}
       };
-      window.sbMpEditActions=function(){const panel=document.querySelector('#sbMpBoard .sb-mp-action-panel');if(panel){const finalPhase=panel.textContent.includes('Apenas');const notice=finalPhase?'<div class="sb-mp-final-notice"><strong>Apenas quatro cartas na mesa.</strong><br>Só será possível enviar uma jogada por vez. Capriche na escolha e tente virar o jogo!</div>':'';panel.innerHTML=notice+'<strong>Editar sua jogada</strong><textarea id="sbMpActionInput" placeholder="'+(finalPhase?'06 > 18 ataque':'06 > 18 ataque\n07 > 11 defesa\n08 > 20 denúncia')+'"></textarea><button type="button" onclick="sbMpSubmitActions(\''+String(roomId)+'\')">Enviar jogada</button>';}};
+      window.sbMpEditActions=function(){const panel=document.querySelector('#sbMpBoard .sb-mp-action-panel');if(panel){const finalPhase=panel.textContent.includes('Apenas');const notice=finalPhase?'<div class="sb-mp-final-notice"><strong>Apenas quatro cartas na mesa.</strong><br>Só será possível enviar uma jogada por vez. Capriche na escolha e tente virar o jogo!</div>':'';panel.innerHTML=notice+'<strong>Editar sua jogada</strong><textarea id="sbMpActionInput" placeholder="'+(finalPhase?'06 > 18 ataque':'06 > 18 ataque\n07 > 11 defesa\n08 > 20 denúncia')+'"></textarea><div class="sb-mp-action-status" id="sbMpActionStatus"></div><button type="button" onclick="sbMpSubmitActions(\''+String(roomId)+'\')">Enviar jogada</button>';}};
       window.sbMpSubmitActions=async function(id){
         const input=document.getElementById('sbMpActionInput'),status=document.getElementById('sbMpActionStatus');
         const lines=String(input?.value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
