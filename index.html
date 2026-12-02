@@ -1708,6 +1708,13 @@
     .sb-mp-card img{display:block;width:100%;height:100%;object-fit:cover}
     .sb-mp-card b{position:absolute;left:4px;top:4px;padding:2px 5px;border-radius:4px;background:rgba(5,15,35,.8);color:#fff;font-size:11px}
     .sb-mp-card.is-out{opacity:.55;filter:grayscale(.75)}
+    .sb-mp-action-flight{position:fixed;z-index:999999;left:0;top:0;width:var(--flight-w,80px);height:var(--flight-h,120px);transform-origin:center center;pointer-events:none;border-radius:12px;overflow:hidden;border:2px solid rgba(245,205,112,.9);box-shadow:0 16px 55px rgba(0,0,0,.55);perspective:1000px;transition:transform .78s cubic-bezier(.2,.78,.2,1),left .78s cubic-bezier(.2,.78,.2,1),top .78s cubic-bezier(.2,.78,.2,1),width .78s,height .78s}
+    .sb-mp-action-flight img{width:100%;height:100%;object-fit:cover;display:block;backface-visibility:hidden}
+    .sb-mp-action-flight .sb-flight-face{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;background:linear-gradient(145deg,#182342,#080d1e);color:#f8e5b2;text-align:center;font-weight:800;font-size:clamp(12px,3vw,18px);backface-visibility:hidden;transform:rotateY(180deg)}
+    .sb-mp-action-flight.is-flipped{transform:rotateY(180deg)}
+    .sb-mp-action-flight .sb-flight-face small{font-size:11px;font-weight:600;color:#fff}
+    @keyframes sbMpFlightGlow{0%,100%{box-shadow:0 16px 55px rgba(0,0,0,.55)}50%{box-shadow:0 0 32px rgba(245,205,112,.9),0 16px 55px rgba(0,0,0,.55)}}
+    .sb-mp-action-flight.is-center{animation:sbMpFlightGlow 1s ease-in-out 1}
     .sb-mp-status{grid-column:1/-1;text-align:center;color:#dbe7fa;font-size:12px;margin:4px 0}
     @media(max-width:520px){.sb-mp-board{grid-template-columns:minmax(46px,.8fr) minmax(0,3fr) minmax(46px,.8fr);gap:5px}.sb-mp-side{gap:4px}.sb-mp-player{padding:6px 2px;font-size:9px}.sb-mp-cards{gap:5px;max-height:calc(100dvh - 130px)}}
 
@@ -4830,7 +4837,7 @@
           const cardBacks=window.SEQUESTRO_BIAS_ASSETS?.cardBacks||['verso1.png','verso2.png','verso3.png','verso4.png'];
           const cardHtml=cards.map(c=>{
             const src=c.imageUrl||'./jogos/jogo-1/'+cardBacks[(Number(c.number||1)-1)%cardBacks.length];
-            return '<div class="sb-mp-card'+(c.active?'':' is-out')+'"><img loading="lazy" src="'+esc(src)+'" alt="Carta '+c.number+'"><b>'+String(c.number).padStart(2,'0')+'</b></div>';
+            return '<div class="sb-mp-card'+(c.active?'':' is-out')+'" data-card-number="'+Number(c.number)+'"><img loading="lazy" src="'+esc(src)+'" alt="Carta '+c.number+'"><b>'+String(c.number).padStart(2,'0')+'</b></div>';
           }).join('');
           const playerColors=['#f472b6','#60a5fa','#a78bfa','#34d399','#fbbf24','#fb7185','#22d3ee','#c084fc','#a3e635','#f97316','#818cf8','#2dd4bf'];
           const colorFor=p=>playerColors[Math.max(0,participants.findIndex(x=>x.id===p.id))%playerColors.length];
@@ -4846,7 +4853,7 @@
           const allSent=Number(game.submittedCount||0)>=activeParticipantCount;
           const bottomName=me?'<span class="sb-mp-chatbar-name" style="--mp-player-color:'+colorFor(me)+'"><span class="sb-mp-player-dot"></span>'+esc(handle(me.name))+'</span>':'';
           const hostControls=isHost?'<button type="button" '+(allSent?'':'disabled')+' onclick="sbMpResolveRound(\''+esc(roomId)+'\')">'+(allSent?'Resolver rodada':'Aguardando jogadas')+'</button>':'';
-          const signature=JSON.stringify({status:game.status,round:game.round,phase:game.phase,cards:cards.map(c=>[c.number,c.active,c.revealed,c.imageUrl]),participants:participants.map(p=>[p.id,p.name,p.active,p.submitted,p.actedLastRound]),submitted:game.submittedCount});
+          const signature=JSON.stringify({status:game.status,round:game.round,phase:game.phase,roundResults:game.roundResults,cards:cards.map(c=>[c.number,c.active,c.revealed,c.imageUrl]),participants:participants.map(p=>[p.id,p.name,p.active,p.submitted,p.actedLastRound]),submitted:game.submittedCount});
           if(signature===lastSignature)return;
           lastSignature=signature;
           const scrollTop=board.querySelector('.sb-mp-cards')?.scrollTop||0;
@@ -4855,6 +4862,28 @@
           board.innerHTML='<div class="sb-mp-board"><aside class="sb-mp-side">'+left.map(playerHtml).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main><aside class="sb-mp-side">'+right.map(playerHtml).join('')+'</aside></div><div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 ataque':'3 > 7 defesa, 2 > 5 ataque, 9 > 12 denúncia')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+hostControls;
           window.sbMpEnsureNativeLeave(roomId);
           const newCards=board.querySelector('.sb-mp-cards');if(newCards)newCards.scrollTop=scrollTop;
+          if(Number(game.round||0)>0 && Array.isArray(game.roundResults) && game.roundResults.length){
+            const result=game.roundResults.find(x=>['police-capture','protection','thief-attack-success','denunciation-recovery','denunciation-correct'].includes(x.type));
+            const sourceCard=board.querySelector('[data-card-number="'+Number(result?.source||result?.target)+'"]');
+            const targetCard=board.querySelector('[data-card-number="'+Number(result?.target||result?.source)+'"]');
+            const origin=sourceCard||targetCard;
+            if(result&&origin&&!board.dataset.animatedRound || (result&&origin&&board.dataset.animatedRound!==String(game.round))){
+              board.dataset.animatedRound=String(game.round);
+              const rect=origin.getBoundingClientRect();
+              const flight=document.createElement('div');flight.className='sb-mp-action-flight';
+              flight.style.left=rect.left+'px';flight.style.top=rect.top+'px';flight.style.setProperty('--flight-w',rect.width+'px');flight.style.setProperty('--flight-h',rect.height+'px');
+              const img=origin.querySelector('img');
+              const safeImg=img?img.src:'';
+              const labels={'police-capture':'Ataque falhou','protection':'Está sob minha proteção','thief-attack-success':'Bias sequestrado com sucesso','denunciation-recovery':'Denúncia certa, Bias recuperado','denunciation-correct':'Denúncia certa'};
+              const label=labels[result.type]||'Ação resolvida';
+              flight.innerHTML='<img src="'+esc(safeImg)+'" alt=""><div class="sb-flight-face"><span>'+esc(label)+'</span><small>Nº '+String(result.target||result.source).padStart(2,'0')+'</small></div>';
+              document.body.appendChild(flight);
+              requestAnimationFrame(()=>{flight.style.left=(window.innerWidth/2-rect.width*1.1)+'px';flight.style.top=(window.innerHeight/2-rect.height*1.1)+'px';flight.style.width=(rect.width*2.2)+'px';flight.style.height=(rect.height*2.2)+'px';flight.classList.add('is-center');});
+              setTimeout(()=>flight.classList.add('is-flipped'),820);
+              setTimeout(()=>{flight.classList.remove('is-flipped');flight.style.left=rect.left+'px';flight.style.top=rect.top+'px';flight.style.width=rect.width+'px';flight.style.height=rect.height+'px';},2100);
+              setTimeout(()=>flight.remove(),2920);
+            }
+          }
           const newInput=board.querySelector('#sbMpActionInput');if(newInput){newInput.value=inputValue;newInput.dataset.roomId=roomId;const fit=()=>{newInput.style.height='36px';newInput.style.height=Math.min(112,Math.max(36,newInput.scrollHeight))+'px';};fit();newInput.addEventListener('input',fit);newInput.addEventListener('focus',()=>board.classList.add('sb-mp-chat-focused'));newInput.addEventListener('blur',()=>{board.classList.remove('sb-mp-chat-focused');newInput.style.height='36px';});newInput.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();window.sbMpSubmitActions(newInput.dataset.roomId);}});if(focusInput)newInput.focus();}
         }catch(error){const status=board.querySelector('.sb-mp-status');if(status)status.textContent=error.message||'Falha ao atualizar a partida.';}
       };
