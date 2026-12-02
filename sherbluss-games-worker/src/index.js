@@ -338,10 +338,10 @@ async function submitMultiplayerActions(request, env, roomId) {
   const ownNumbers = new Set(ownCards.map(c => Number(c.number)));
   const types = actions.map(a => a.type).sort().join(',');
   const sourceNumbers = actions.map(a => Number(a.source));
-  if (new Set(sourceNumbers).size !== actions.length) return fail('Cada carta sua só pode ser usada uma vez no envio.');
   if (p.phase === 'normal') {
     if (actions.length !== 3 || types !== 'attack,defense,denunciation') return fail('Envie exatamente três ações: um ataque, uma defesa e uma denúncia.');
   } else {
+    if (new Set(sourceNumbers).size !== actions.length) return fail('Cada carta ativa só pode receber uma ação na fase final.');
     if (actions.length !== ownCards.length || ownCards.some(c => !sourceNumbers.includes(Number(c.number)))) return fail('Na fase final, envie uma ação para cada uma das suas cartas ativas.');
   }
   for (const a of actions) {
