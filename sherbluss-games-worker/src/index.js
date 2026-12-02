@@ -132,7 +132,7 @@ function publicState(game) {
     roomId: game.roomId, status: game.status, round: p.round, phase: p.phase,
     participantCount: p.participants.length, activeParticipantCount, activeCardCount, submittedCount,
     hostUid: p.hostUid || null,
-    participants: p.participants.map(x => ({ id: x.id, name: publicName(x.name), connected: x.connected !== false, active: activeOwnerIds.has(x.id),
+    participants: p.participants.map(x => ({ id: x.id, name: publicName(x.name), numbers: p.cards.filter(c => c.ownerId === x.id).map(c => Number(c.number)).sort((a,b)=>a-b), connected: x.connected !== false, active: activeOwnerIds.has(x.id),
       submitted: Boolean(p.pendingActions && p.pendingActions[x.id]),
       actedLastRound: (p.lastRoundParticipantIds || []).includes(x.id) })),
     cards: p.cards.map(c => ({ number: c.number, ownerName: publicName(c.ownerName), back: c.back,
@@ -366,7 +366,9 @@ async function submitMultiplayerActions(request, env, roomId) {
   if (p.phase === 'normal') {
     if (actions.length !== 3 || types !== 'attack,defense,denunciation') return fail('Envie exatamente três ações: um ataque, uma defesa e uma denúncia.');
   } else {
-    if (actions.length !== 1) return fail('Na fase pau a pau, envie apenas uma jogada por vez.');
+    if (actions.length !== ownCards.length) return fail(`Na fase final, envie uma ação para cada uma das suas ${ownCards.length} cartas ativas.`);
+    const finalSources = new Set(actions.map(a => Number(a.source)));
+    if (finalSources.size !== ownCards.length || ownCards.some(c => !finalSources.has(Number(c.number)))) return fail('Na fase final, envie exatamente uma ação usando cada uma das suas cartas ativas.');
   }
   for (const a of actions) {
     const source = p.cards.find(c => c.number === Number(a.source));
@@ -392,7 +394,7 @@ async function resolveMultiplayerRound(request, env, roomId) {
   if (game.status === 'finished' || game.status === 'paused') return fail('Esta partida não pode avançar agora.');
   const activeParticipants = p.participants.filter(x => p.cards.some(c => c.active && c.ownerId === x.id));
   const pending = p.pendingActions || {};
-  if (activeParticipants.some(x => !Array.isArray(pending[x.id]) || (p.phase === 'final' && pending[x.id].length !== 1))) return fail('Ainda faltam jogadas de participantes.');
+  if (activeParticipants.some(x => !Array.isArray(pending[x.id]) || (p.phase === 'final' && pending[x.id].length !== p.cards.filter(c => c.active && c.ownerId === x.id).length))) return fail('Ainda faltam jogadas de todas as cartas ativas.');
   const actions = activeParticipants.flatMap(x => pending[x.id]);
   if (!actions.length) return fail('Não há jogadas para resolver.');
   return processRound(game, env, roomId, actions, user.sub);
@@ -424,10 +426,11 @@ async function processRound(game, env, roomId, lines, actorUid) {
     if (actions.length !== expectedOwners.length * 3) return fail('A rodada contém ações a mais ou a menos.');
   } else {
     const activeOwners = p.participants.filter(owner => p.cards.some(c => c.active && c.ownerId === owner.id));
-    if (actions.length !== activeOwners.length) return fail('Na fase pau a pau, cada participante ativo deve enviar exatamente uma jogada.');
-    for (const owner of activeOwners) {
-      const ownerActions = actions.filter(a => p.cards.some(c => c.active && c.ownerId === owner.id && c.number === Number(a.source)));
-      if (ownerActions.length !== 1) return fail(`${owner.name}: envie apenas uma jogada usando uma das suas cartas ativas.`);
+    const activeCards = p.cards.filter(c => c.active);
+    if (actions.length !== activeCards.length) return fail('No mata-mata, cada carta ativa precisa realizar uma ação.');
+    for (const card of activeCards) {
+      const cardActions = actions.filter(a => Number(a.source) === Number(card.number));
+      if (cardActions.length !== 1) return fail(`Carta ${card.number}: envie exatamente uma ação nesta rodada final.`);
     }
   }
   p.round += 1;
@@ -454,8 +457,11 @@ async function processRound(game, env, roomId, lines, actorUid) {
   }
   const protection = actions.find(a => a.type === 'defense' && Number(a.source) === policeCard.number);
   const protectedNo = protection ? Number(protection.target) : null;
-  if(protection){p.events.push('Existe uma carta sob defesa.');}
   const thiefAttack = actions.find(a => a.type === 'attack' && Number(a.source) === thiefCard.number);
+  if(protection && thiefAttack && protectedNo === Number(thiefAttack.target)){
+    p.events.push('Existe uma carta sob defesa.');
+    reveals.push({cardNumber:protectedNo,resultType:'protection',showActor:false,returnFaceDown:true});
+  }
   let captured = false, eliminatedVictim = null;
   if (thiefAttack) {
     const target = p.cards.find(c => c.number === Number(thiefAttack.target));
