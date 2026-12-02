@@ -4838,10 +4838,10 @@
           const isFinal=game.phase==='final';
           const activeCardCount=Number(game.activeCardCount||cards.filter(c=>c.active).length);
           const activeParticipantCount=Number(game.activeParticipantCount||participants.filter(p=>p.active!==false).length);
-          const finalNotice=isFinal?'<div class="sb-mp-final-notice"><strong>Apenas '+activeCardCount+' cartas na mesa ('+activeParticipantCount+' participantes ativos).</strong><br>Só será possível enviar uma jogada por vez. Capriche na sua escolha e tente virar o jogo!</div>':'';
+          const finalNotice=isFinal?'<div class="sb-mp-final-notice"><strong>Apenas '+activeCardCount+' cartas na mesa ('+activeParticipantCount+' participantes ativos).</strong><br>Cada carta ativa deve enviar exatamente uma ação nesta rodada. Use uma linha para cada número ativo.</div>':'';
           const actionPanel=me&&me.submitted
             ? '<div class="sb-mp-action-panel">'+finalNotice+'<p class="sb-mp-action-status">Sua jogada foi enviada. Aguardando os outros participantes.</p><button type="button" onclick="sbMpEditActions()">Editar jogada</button></div>'
-            : '<div class="sb-mp-action-panel">'+finalNotice+'<strong>Enviar sua jogada</strong><p class="sb-mp-action-status">'+(isFinal?'Na fase pau a pau, escreva apenas uma ação. Ex.: 06 > 18 ataque':'Na rodada normal, escreva três linhas: ataque, defesa e denúncia. Ex.: 06 > 18 ataque')+'</p><textarea id="sbMpActionInput" placeholder="'+(isFinal?'06 > 18 ataque':'06 > 18 ataque&#10;07 > 11 defesa&#10;08 > 20 denúncia')+'"></textarea><div class="sb-mp-action-status" id="sbMpActionStatus"></div><button type="button" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">Enviar jogada</button></div>';
+            : '<div class="sb-mp-action-panel">'+finalNotice+'<strong>Enviar sua jogada</strong><p class="sb-mp-action-status">'+(isFinal?'Na fase final, escreva uma ação para cada carta ativa, uma por linha. Ex.: 06 > 18 ataque\\n07 > 11 defesa\\n08 > 20 denúncia':'Na rodada normal, escreva ataque, defesa e denúncia, uma por linha. Ex.: 06 > 18 ataque\\n07 > 11 defesa\\n08 > 20 denúncia')+'</p><textarea id="sbMpActionInput" placeholder="'+(isFinal?'06 > 18 ataque':'06 > 18 ataque&#10;07 > 11 defesa&#10;08 > 20 denúncia')+'"></textarea><div class="sb-mp-action-status" id="sbMpActionStatus"></div><button type="button" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">Enviar jogada</button></div>';
           const isHost=game.hostUid===player.id;
           const allSent=Number(game.submittedCount||0)>=activeParticipantCount;
           const bottomName=me?'<span class="sb-mp-chatbar-name" style="--mp-player-color:'+colorFor(me)+'"><span class="sb-mp-player-dot"></span>'+esc(handle(me.name))+'</span>':'';
@@ -4967,13 +4967,13 @@
           <p class="sb-room-muted">${includeMiniDrama?'Inclui atores de mini dramas.':'Sem atores de mini dramas.'} Escolha cinco números. Os atores ficam secretos até a carta ser eliminada.</p>
           <div class="sb-room-slots">${Array.from({length:Number(roomData.maxPlayers)||4},(_,i)=>{
             const p=playerDocs[i];
-            return `<div class="sb-room-slot"><b>${p?sbSafeText(p.handle||'@participante'):'Aguardando jogador'}</b><div class="sb-room-mini-cards">${cardHtml(p)}</div><span>${p?(p.selectedNumbers||[]).length+'/5 números'+(p.ready?' • pronto':''):'Vaga '+(i+1)}</span></div>`;
+            return `<div class="sb-room-slot"><b>${p?sbSafeText(p.handle||'@participante'):'Aguardando jogador'}</b><div class="sb-room-mini-cards">${cardHtml(p)}</div><span>${p?(p.selectedNumbers||[]).length+'/'+Number(roomData.cardsPerPlayer||5)+' números'+(p.ready?' • pronto':''):'Vaga '+(i+1)}</span></div>`;
           }).join('')}</div>
-          <div class="sb-number-selection">Seus números: ${sbSelectedLocalPhotos.length}/5</div>
+          <div class="sb-number-selection">Seus números: ${sbSelectedLocalPhotos.length}/${Number(roomData.cardsPerPlayer||5)}</div>
           <div id="sbLocalNumberGrid" class="sb-number-grid">${Array.from({length:totalNumbers},(_,i)=>{
             const n=i+1;const claimed=claimedNumbers.has(n);return `<button type="button" aria-label="Número ${n}${claimed?' ocupado':''}" class="sb-number-choice ${sbSelectedLocalPhotos.includes(n)?'selected':''} ${claimed?'claimed':''}" ${claimed?'disabled':''} style="background-image:url('${backFor(n)}');${claimed?'opacity:.38;filter:grayscale(.65);':''}" onclick="toggleSequestroBiasLocalPhoto('${roomId}',${n})"><span>${n}</span></button>`;
           }).join('')}</div>
-          <div class="sb-bias-actions"><button class="btn-pill-gold" type="button" onclick="saveSequestroBiasLocalCards('${roomId}')">Confirmar meus 5 números</button><button class="btn-pill-gold" type="button" onclick="leaveSequestroBiasLocalRoom('${roomId}')">Sair da sala</button></div>
+          <div class="sb-bias-actions"><button class="btn-pill-gold" type="button" onclick="saveSequestroBiasLocalCards('${roomId}')">Confirmar meus ${Number(roomData.cardsPerPlayer||5)} números</button><button class="btn-pill-gold" type="button" onclick="leaveSequestroBiasLocalRoom('${roomId}')">Sair da sala</button></div>
           <p class="sb-room-muted" style="margin-top:10px">As cartas usam seus versos fofinhos. O rosto do ator não aparece durante a escolha.</p>
         </section>`;
       };
@@ -5007,7 +5007,7 @@
       const i=sbSelectedLocalPhotos.indexOf(n);
       if(i>=0)sbSelectedLocalPhotos.splice(i,1);
       else if(sbSelectedLocalPhotos.length<Number(sbCurrentRoomData?.cardsPerPlayer||5))sbSelectedLocalPhotos.push(n);
-      else{alert('Você pode escolher exatamente cinco números.');return;}
+      else{alert('Você pode escolher até ${Number(sbCurrentRoomData?.cardsPerPlayer||5)} números nesta sala.');return;}
       const grid=document.getElementById('sbLocalNumberGrid');
       if(grid)grid.querySelectorAll('.sb-number-choice').forEach((el,index)=>el.classList.toggle('selected',sbSelectedLocalPhotos.includes(index+1)));
       const count=document.querySelector('.sb-number-selection');if(count)count.textContent='Seus números: '+sbSelectedLocalPhotos.length+'/'+Number(sbCurrentRoomData?.cardsPerPlayer||5);
