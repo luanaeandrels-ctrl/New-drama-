@@ -4648,15 +4648,16 @@
         const response = await fetch('./jogos/jogo-1/manifest.json', {cache:'no-store'});
         if (!response.ok) throw new Error('Manifesto não encontrado');
         const manifest = await response.json();
-        const entries = Array.isArray(manifest) ? manifest :
-          (manifest.categories?.[category] || manifest[category] || []);
+        const categoryKeys = category === 'geral-misto' ? (manifest.generalCategories || ['atrizes-asiaticas','atores-asiaticos','atrizes-ocidentais','atores-ocidentais']) : [category];
+        const entries = Array.isArray(manifest) ? manifest : categoryKeys.flatMap(key => (manifest.categories?.[key] || manifest[key] || []).map(entry => ({...entry,_category:key})));
         const loaded = await Promise.all(entries.filter(entry => includeMiniDrama || !sbIsMiniDramaEntry(entry))
           .map(async entry => {
             const file = typeof entry === 'string' ? entry : (entry.file || entry.src || '');
             if (!file) return null;
+            const entryBaseFolder = './jogos/jogo-1/' + (sbCategoryFolders[entry._category || category] || '');
             const folder = typeof entry === 'object' && entry.folder
-              ? baseFolder + String(entry.folder).replace(/^\/+|\\/g,'')
-              : baseFolder;
+              ? entryBaseFolder + String(entry.folder).replace(/^\/+|\\/g,'')
+              : entryBaseFolder;
             const cleanFile = String(file).replace(/^\/+|\\/g,'');
             const name = typeof entry === 'string'
               ? cleanFile.split('/').pop().replace(/\.[^.]+$/,'')
@@ -4715,7 +4716,7 @@
             ${Array.from({length:19},(_,i)=>`<option value="${i+2}" ${i===0?'selected':''}>${i+2} participantes</option>`).join('')}
           </select>${miniChoice}
           <div class="sb-bias-actions"><button type="button" class="btn-pill-gold" onclick="createSequestroBiasLocalRoom('${category}','${sbSafeText(label)}')">Criar sala</button></div>
-          <p class="sb-room-muted">A sala terá de 4 a 20 participantes, contando com você.</p>`;
+          <p class="sb-room-muted">A sala terá de 2 a 20 participantes. Com 2, são 10 cartas por pessoa; com 3, 7 cartas; com 4 ou mais, 5 cartas.</p>`;
       } else {
         result.innerHTML = `<strong>${sbSafeText(label)}</strong><p>Buscando salas no Firestore...</p>`;
         try {
@@ -4839,7 +4840,7 @@
           const finalNotice=isFinal?'<div class="sb-mp-final-notice"><strong>Apenas '+activeCardCount+' cartas na mesa ('+activeParticipantCount+' participantes ativos).</strong><br>Só será possível enviar uma jogada por vez. Capriche na sua escolha e tente virar o jogo!</div>':'';
           const actionPanel=me&&me.submitted
             ? '<div class="sb-mp-action-panel">'+finalNotice+'<p class="sb-mp-action-status">Sua jogada foi enviada. Aguardando os outros participantes.</p><button type="button" onclick="sbMpEditActions()">Editar jogada</button></div>'
-            : '<div class="sb-mp-action-panel">'+finalNotice+'<strong>Enviar sua jogada</strong><p class="sb-mp-action-status">'+(isFinal?'Na fase pau a pau, escreva apenas uma ação. Ex.: 06 > 18 ataque':'Na rodada normal, escreva três linhas: ataque, defesa e denúncia. Ex.: 06 > 18 ataque')+'</p><textarea id="sbMpActionInput" placeholder="'+(isFinal?'06 > 18 ataque':'06 > 18 ataque&#10;07 > 11 defesa&#10;08 > 20 denúncia')+'"></textarea><div class="sb-mp-action-status" id="sbMpActionStatus"></div><button type="button" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">Enviar jogada</button></div>';
+            : '<div class="sb-mp-action-panel">'+finalNotice+'<strong>Enviar sua jogada</strong><p class="sb-mp-action-status">'+(isFinal?'Na fase pau a pau, escreva apenas uma ação. Ex.: 06 > 18 ataque':'Na rodada normal, escreva três linhas: ataque, defesa e denúncia. Ex.: 06 > 18 ataque')+'</p><textarea id="sbMpActionInput" placeholder="'+(isFinal?'06 > 18 #':'06 > 18 *, 07 > 11 #, 08 > 20 !')+'"></textarea><div class="sb-mp-action-status" id="sbMpActionStatus"></div><button type="button" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">Enviar jogada</button></div>';
           const isHost=game.hostUid===player.id;
           const allSent=Number(game.submittedCount||0)>=activeParticipantCount;
           const bottomName=me?'<span class="sb-mp-chatbar-name" style="--mp-player-color:'+colorFor(me)+'"><span class="sb-mp-player-dot"></span>'+esc(handle(me.name))+'</span>':'';
@@ -4850,7 +4851,7 @@
           const scrollTop=board.querySelector('.sb-mp-cards')?.scrollTop||0;
           const focusInput=board.querySelector('#sbMpActionInput')===document.activeElement;
           const inputValue=board.querySelector('#sbMpActionInput')?.value||'';
-          board.innerHTML='<div class="sb-mp-board"><aside class="sb-mp-side">'+left.map(playerHtml).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main><aside class="sb-mp-side">'+right.map(playerHtml).join('')+'</aside></div><div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 ataque':'3 > 7 defesa, 2 > 5 ataque, 9 > 12 denúncia')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+hostControls;
+          board.innerHTML='<div class="sb-mp-board"><aside class="sb-mp-side">'+left.map(playerHtml).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main><aside class="sb-mp-side">'+right.map(playerHtml).join('')+'</aside></div><div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 #':'3 > 7 *, 2 > 5 #, 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+hostControls;
           window.sbMpEnsureNativeLeave(roomId);
           const newCards=board.querySelector('.sb-mp-cards');if(newCards)newCards.scrollTop=scrollTop;
           const newInput=board.querySelector('#sbMpActionInput');if(newInput){newInput.value=inputValue;newInput.dataset.roomId=roomId;const fit=()=>{newInput.style.height='36px';newInput.style.height=Math.min(112,Math.max(36,newInput.scrollHeight))+'px';};fit();newInput.addEventListener('input',fit);newInput.addEventListener('focus',()=>board.classList.add('sb-mp-chat-focused'));newInput.addEventListener('blur',()=>{board.classList.remove('sb-mp-chat-focused');newInput.style.height='36px';});newInput.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();window.sbMpSubmitActions(newInput.dataset.roomId);}});if(focusInput)newInput.focus();}
@@ -4966,13 +4967,13 @@
           <p class="sb-room-muted">${includeMiniDrama?'Inclui atores de mini dramas.':'Sem atores de mini dramas.'} Escolha ${cardsEach} números. Os atores ficam secretos até a carta ser eliminada.</p>
           <div class="sb-room-slots">${Array.from({length:Number(roomData.maxPlayers)||4},(_,i)=>{
             const p=playerDocs[i];
-            return `<div class="sb-room-slot"><b>${p?sbSafeText(p.handle||'@participante'):'Aguardando jogador'}</b><div class="sb-room-mini-cards">${cardHtml(p)}</div><span>${p?(p.selectedNumbers||[]).length+'/5 números'+(p.ready?' • pronto':''):'Vaga '+(i+1)}</span></div>`;
+            return `<div class="sb-room-slot"><b>${p?sbSafeText(p.handle||'@participante'):'Aguardando jogador'}</b><div class="sb-room-mini-cards">${cardHtml(p)}</div><span>${p?(p.selectedNumbers||[]).length+'/'+cardsEach+' números'+(p.ready?' • pronto':''):'Vaga '+(i+1)}</span></div>`;
           }).join('')}</div>
-          <div class="sb-number-selection">Seus números: ${sbSelectedLocalPhotos.length}/5</div>
+          <div class="sb-number-selection">Seus números: ${sbSelectedLocalPhotos.length}/${cardsEach}</div>
           <div id="sbLocalNumberGrid" class="sb-number-grid">${Array.from({length:totalNumbers},(_,i)=>{
             const n=i+1;const claimed=claimedNumbers.has(n);return `<button type="button" aria-label="Número ${n}${claimed?' ocupado':''}" class="sb-number-choice ${sbSelectedLocalPhotos.includes(n)?'selected':''} ${claimed?'claimed':''}" ${claimed?'disabled':''} style="background-image:url('${backFor(n)}');${claimed?'opacity:.38;filter:grayscale(.65);':''}" onclick="toggleSequestroBiasLocalPhoto('${roomId}',${n})"><span>${n}</span></button>`;
           }).join('')}</div>
-          <div class="sb-bias-actions"><button class="btn-pill-gold" type="button" onclick="saveSequestroBiasLocalCards('${roomId}')">Confirmar meus 5 números</button><button class="btn-pill-gold" type="button" onclick="leaveSequestroBiasLocalRoom('${roomId}')">Sair da sala</button></div>
+          <div class="sb-bias-actions"><button class="btn-pill-gold" type="button" onclick="saveSequestroBiasLocalCards('${roomId}')">Confirmar minhas ${cardsEach} cartas</button><button class="btn-pill-gold" type="button" onclick="leaveSequestroBiasLocalRoom('${roomId}')">Sair da sala</button></div>
           <p class="sb-room-muted" style="margin-top:10px">As cartas usam seus versos fofinhos. O rosto do ator não aparece durante a escolha.</p>
         </section>`;
       };
@@ -5009,7 +5010,7 @@
       else{alert('Você pode escolher exatamente '+sbCardsPerPlayer(sbCurrentRoomData?.maxPlayers||2)+' números.');return;}
       const grid=document.getElementById('sbLocalNumberGrid');
       if(grid)grid.querySelectorAll('.sb-number-choice').forEach((el,index)=>el.classList.toggle('selected',sbSelectedLocalPhotos.includes(index+1)));
-      const count=document.querySelector('.sb-number-selection');if(count)count.textContent='Seus números: '+sbSelectedLocalPhotos.length+'/5';
+      const count=document.querySelector('.sb-number-selection');if(count)count.textContent='Seus números: '+sbSelectedLocalPhotos.length+'/'+sbCardsPerPlayer(sbCurrentRoomData?.maxPlayers||2);
     };
 
     window.saveSequestroBiasLocalCards=async function(roomId){
