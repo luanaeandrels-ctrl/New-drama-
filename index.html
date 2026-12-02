@@ -4481,7 +4481,8 @@
         ['atrizes-asiaticas', 'Atriz asiática'],
         ['atores-asiaticos', 'Ator asiático'],
         ['atrizes-ocidentais', 'Atriz ocidental'],
-        ['atores-ocidentais', 'Ator ocidental']
+        ['atores-ocidentais', 'Ator ocidental'],
+        ['geral-misto', 'Geral / Misto']
       ];
       panel.innerHTML = `
         <div class="sb-bias-lobby-box">
@@ -4637,6 +4638,11 @@
       return null;
     }
     async function sbLoadCategoryPhotos(category, includeMiniDrama = false) {
+      if (category === 'geral-misto') {
+        const mixedCategories = ['atrizes-asiaticas','atores-asiaticos','atrizes-ocidentais','atores-ocidentais'];
+        const mixed = await Promise.all(mixedCategories.map(key => sbLoadCategoryPhotos(key,includeMiniDrama)));
+        return mixed.flat();
+      }
       const baseFolder = './jogos/jogo-1/' + (sbCategoryFolders[category] || '');
       try {
         const response = await fetch('./jogos/jogo-1/manifest.json', {cache:'no-store'});
@@ -4697,10 +4703,10 @@
         return;
       }
       if (intent === 'criar') {
-        const miniChoice = (category === 'atores-asiaticos' || category === 'atrizes-asiaticas')
+        const miniChoice = (category === 'atores-asiaticos' || category === 'atrizes-asiaticas' || category === 'geral-misto')
           ? `<label style="display:flex;align-items:center;gap:9px;margin:12px 0;color:#f2d9a5">
                <input type="checkbox" id="sbIncludeMiniDrama" style="width:18px;height:18px">
-               <span>Você deseja incluir artistas de mini dramas asiáticos nesta partida?</span>
+               <span>Incluir artistas de mini dramas asiáticos nesta partida?</span>
              </label>` : '';
         result.innerHTML = `<strong>${sbSafeText(label)}</strong>
           <p>Você será o Participante 1. Escolha o total de participantes, incluindo você:</p>
@@ -4745,7 +4751,7 @@
       const maxPlayers = Math.max(2,Math.min(15,Number(document.getElementById('sbRoomMaxPlayers')?.value)||2));
       const cardsPerPlayer = Number(document.getElementById('sbRoomCardsPerPlayer')?.value)||5;
       if ((maxPlayers===2 && ![5,10].includes(cardsPerPlayer)) || (maxPlayers===3 && ![5,7].includes(cardsPerPlayer)) || (maxPlayers>=4 && cardsPerPlayer!==5)) { alert('Quantidade de cartas inválida para esse número de participantes.'); return; }
-      const includeMiniDrama = (category==='atores-asiaticos' || category==='atrizes-asiaticas') && !!document.getElementById('sbIncludeMiniDrama')?.checked;
+      const includeMiniDrama = (category==='atores-asiaticos' || category==='atrizes-asiaticas' || category==='geral-misto') && !!document.getElementById('sbIncludeMiniDrama')?.checked;
       let creationStage = 'validar participante';
       try {
         const player = sbRoomPlayer();
