@@ -112,17 +112,19 @@ function assignRoles(cards) {
 }
 function publicState(game) {
   const p = game.private;
+  const isMultiplayer = p.publicHandleMode === true;
+  const publicName = value => isMultiplayer ? safePublicHandle(value) : safeName(value);
   return {
     roomId: game.roomId, status: game.status, round: p.round, phase: p.phase,
-    participantCount: p.participants.length,
-    participants: p.participants.map(x => ({ id: x.id, name: safePublicHandle(x.name), active: x.active,
+    participantCount: p.participants.length, hostUid: p.hostUid || null,
+    participants: p.participants.map(x => ({ id: x.id, name: publicName(x.name), active: x.active,
       submitted: Boolean(p.pendingActions && p.pendingActions[x.id]),
       actedLastRound: (p.lastRoundParticipantIds || []).includes(x.id) })),
-    cards: p.cards.map(c => ({ number: c.number, ownerName: safePublicHandle(c.ownerName), back: c.back,
+    submittedCount: Object.keys(p.pendingActions || {}).length,
+    cards: p.cards.map(c => ({ number: c.number, ownerName: publicName(c.ownerName), back: c.back,
       imageUrl: c.revealed ? c.imageUrl : null, revealed: c.revealed, revealedRole: c.revealedRole,
       active: c.active, marked: p.marked.includes(c.number),
       ownerActedLastRound: (p.lastRoundParticipantIds || []).includes(c.ownerId) })),
-    submittedCount: Object.keys(p.pendingActions || {}).length,
     events: p.events.slice(-8), ranking: p.ranking || null
   };
 }
@@ -271,7 +273,7 @@ async function startFirestoreRoom(request, env, roomId) {
     } catch (profileError) {
       // O perfil pode ter regras de leitura restritas; nunca mostramos email como fallback.
     }
-    player.publicHandle = safePublicHandle(profileHandle || player.handle || player.displayName);
+    player.publicHandle = safePublicHandle(profileHandle || player.handle);
     return player;
   }));
   if (players.length < Number(room.minPlayers || 4)) return fail(`São necessários pelo menos ${Number(room.minPlayers || 4)} participantes.`);
@@ -300,7 +302,7 @@ async function startFirestoreRoom(request, env, roomId) {
   }
   cards.sort((a,b) => a.number-b.number);
   const roles = assignRoles(cards);
-  const priv = { participants: players.map(p => ({ id:p.uid, name:p.publicHandle||'@participante', active:true })), cards, roles, round:0, phase:'normal', marked:[], events:['Partida multiplayer iniciada.'], ranking:null, lastActions:[], pendingActions:{}, lastRoundParticipantIds:[], hostUid:user.sub };
+  const priv = { participants: players.map(p => ({ id:p.uid, name:p.publicHandle||'@participante', active:true })), cards, roles, round:0, phase:'normal', marked:[], events:['Partida multiplayer iniciada.'], ranking:null, lastActions:[], pendingActions:{}, lastRoundParticipantIds:[], hostUid:user.sub, publicHandleMode:true };
   const game = { roomId, status:'active', private:priv };
   const pub = publicState(game);
   try {
@@ -335,11 +337,12 @@ async function submitMultiplayerActions(request, env, roomId) {
   const ownCards = p.cards.filter(c => c.active && c.ownerId === user.sub);
   const ownNumbers = new Set(ownCards.map(c => Number(c.number)));
   const types = actions.map(a => a.type).sort().join(',');
+  const sourceNumbers = actions.map(a => Number(a.source));
+  if (new Set(sourceNumbers).size !== actions.length) return fail('Cada carta sua só pode ser usada uma vez no envio.');
   if (p.phase === 'normal') {
     if (actions.length !== 3 || types !== 'attack,defense,denunciation') return fail('Envie exatamente três ações: um ataque, uma defesa e uma denúncia.');
   } else {
-    if (actions.length !== ownCards.length) return fail('Na fase final, envie uma ação para cada uma das suas cartas ativas.');
-    if (new Set(actions.map(a => Number(a.source))).size !== actions.length) return fail('Use cada uma das suas cartas ativas uma vez na fase final.');
+    if (actions.length !== ownCards.length || ownCards.some(c => !sourceNumbers.includes(Number(c.number)))) return fail('Na fase final, envie uma ação para cada uma das suas cartas ativas.');
   }
   for (const a of actions) {
     const source = p.cards.find(c => c.number === Number(a.source));
