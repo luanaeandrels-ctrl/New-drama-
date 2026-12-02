@@ -394,6 +394,29 @@ export default {
       if (path === '/api/sequestro-bias/live/create' && request.method === 'POST') return await createLive(request, env);
       const roomStart = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/start$/i);
       if (roomStart && request.method === 'POST') return await startFirestoreRoom(request, env, decodeURIComponent(roomStart[1]));
+      const roomLeave = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/leave$/i);
+      if (roomLeave && request.method === 'POST') {
+        const user = await authenticate(request);
+        const roomId = decodeURIComponent(roomLeave[1]);
+        const game = await loadGame(env, roomId, 'multiplayer');
+        if (!game) return fail('Partida multiplayer não encontrada.', 404);
+        const p = game.private;
+        if (!p.participants.some(x => x.id === user.sub)) return fail('Você não participa desta partida.', 403);
+        p.cards = p.cards.filter(c => c.ownerId !== user.sub);
+        p.participants = p.participants.filter(x => x.id !== user.sub);
+        p.events.push('Um participante saiu da partida.');
+        if (p.participants.length < 2 || p.cards.filter(c => c.active).length < 4) {
+          game.status = 'paused';
+          p.phase = 'paused';
+          p.events.push('A partida foi pausada após a saída de um participante.');
+        } else if (!reallocate(p)) {
+          game.status = 'paused';
+          p.phase = 'paused';
+        }
+        updateOwners(p);
+        await saveGame(env, game);
+        return json({ok:true,status:game.status,participantCount:p.participants.length});
+      }
       const roomPublic = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/public$/i);
       if (roomPublic && request.method === 'GET') {
         const game = await loadGame(env, decodeURIComponent(roomPublic[1]), 'multiplayer');
