@@ -282,11 +282,15 @@ async function startFirestoreRoom(request, env, roomId) {
   }));
   if (players.length < 2) return fail('São necessários pelo menos 2 participantes.');
   if (players.length > 15) return fail('A sala aceita no máximo 15 participantes.');
+  const expectedPlayers = Number(room.maxPlayers || players.length);
+  if (expectedPlayers < 2 || expectedPlayers > 15 || players.length !== expectedPlayers) return fail(`Esta sala precisa dos ${expectedPlayers} participantes previstos para iniciar.`);
   const allowedCounts = players.length === 2 ? [5, 10] : players.length === 3 ? [5, 7] : [5];
   if (players.some(p => p.ready !== true || !Array.isArray(p.selectedNumbers) || !allowedCounts.includes(p.selectedNumbers.length))) return fail(players.length === 2 ? 'Com 2 participantes, cada pessoa escolhe 5 ou 10 cartas.' : players.length === 3 ? 'Com 3 participantes, cada pessoa escolhe 5 ou 7 cartas.' : 'Com 4 ou mais participantes, cada pessoa escolhe exatamente 5 cartas.');
   if (players.some(p => p.selectedNumbers.length !== players[0].selectedNumbers.length)) return fail('Todos os participantes precisam usar a mesma quantidade de cartas nesta sala.');
+  const expectedCards = Number(room.cardsPerPlayer || 5);
+  if (players.some(p => p.selectedNumbers.length !== expectedCards)) return fail(`Esta sala foi configurada para ${expectedCards} cartas por participante.`);
   const allNumbers = players.flatMap(p => p.selectedNumbers.map(Number));
-  const maxNumber = 75;
+  const maxNumber = expectedPlayers * expectedCards;
   if (allNumbers.some(n => !Number.isInteger(n) || n < 1 || n > maxNumber) || new Set(allNumbers).size !== allNumbers.length) return fail('Há números inválidos ou repetidos entre os participantes. Atualize a sala e confirme os números novamente.');
   const category = String(room.category || '');
   if (!['atores-asiaticos','atrizes-asiaticas','atores-ocidentais','atrizes-ocidentais'].includes(category)) return fail('Categoria de artistas da sala inválida.');
