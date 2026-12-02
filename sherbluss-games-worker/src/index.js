@@ -450,19 +450,31 @@ async function processRound(game, env, roomId, lines, actorUid) {
       p.events.push(`O número ${target.number} está sob minha proteção.`);
     } else if (roles[target.number] === 'victim') {
       eliminate(target, 'victim'); eliminatedVictim = target.number;
+      p.lastThiefEliminatedCard = target.number;
       p.events.push(`A carta ${target.number} foi eliminada.`);
     }
   }
   updateOwners(p);
   if (captured) {
+    const recoveredCard = p.lastCorrectReporter && p.lastThiefEliminatedCard
+      ? p.cards.find(c => c.number === Number(p.lastThiefEliminatedCard)) : null;
+    const specialRecovery = Boolean(recoveredCard && !recoveredCard.active);
+    if (specialRecovery) {
+      recoveredCard.active = true;
+      recoveredCard.revealed = false;
+      recoveredCard.revealedRole = null;
+      p.events.push('Denúncia certa, recuperou meu Bias.');
+      p.lastThiefEliminatedCard = null;
+    }
     p.events.push('Ladrão capturado.');
     if (p.cards.filter(c => c.active).length > 4) {
       // Antes da fase final, os papéis são realocados entre as cartas sobreviventes.
       if (!reallocate(p)) game.status = 'paused';
-      else { p.lastCorrectReporter = null; }
+      else { if (specialRecovery) p.lastCorrectReporter = null; }
     } else {
-      const special = Boolean(p.lastCorrectReporter && correctReports.length);
+      const special = Boolean(specialRecovery && p.lastCorrectReporter);
       if (special) makeRanking(p, 'special-denunciation', thiefCard.number, policeCard.number, p.lastCorrectReporter, p.marked.find(n => n !== thiefCard.number && n !== policeCard.number));
+      if (specialRecovery) p.lastCorrectReporter = null;
       else makeRanking(p, 'police-capture', thiefCard.number, policeCard.number, null, eliminatedVictim);
       game.status = 'finished'; p.phase = 'finished'; p.events.push('Partida encerrada.');
       for (const c of p.cards) if (!c.revealed) { c.revealed = true; c.revealedRole = roles[c.number]; }
