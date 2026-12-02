@@ -475,17 +475,19 @@ async function processRound(game, env, roomId, lines, actorUid) {
   if (captured) {
     const reporterOwner = p.lastCorrectReporterOwner;
     const reporterLostNo = reporterOwner ? p.stolenCardsByOwner?.[reporterOwner] : null;
+    let recoveredForReporter=false;
     if (reporterLostNo) {
       const recovered = p.cards.find(c => c.number === Number(reporterLostNo));
-      if (recovered) { recovered.active = true; recovered.revealed = true; recovered.revealedRole = 'victim'; p.stolenCardsByOwner[reporterOwner] = null; reveals.push({cardNumber:recovered.number,resultType:'recovery',showActor:true,returnFaceDown:false}); }
+      if (recovered) { recovered.active = true; recovered.revealed = true; recovered.revealedRole = 'victim'; p.stolenCardsByOwner[reporterOwner] = null; recoveredForReporter=true; reveals.push({cardNumber:recovered.number,resultType:'recovery',showActor:true,returnFaceDown:false}); }
     }
     updateOwners(p);
-    if(p.lastCorrectReporterOwner&&reporterLostNo){p.events.push('Denúncia certa, recuperou meu Bias.');p.lastCorrectReporter=null;p.lastCorrectReporterOwner=null;}
+    if(recoveredForReporter){p.events.push('Denúncia certa, recuperou meu Bias.');p.lastCorrectReporterOwner=null;}
     else{p.events.push('Ataque falhou, Bias recuperado.');}
     reveals.push({cardNumber:thiefCard.number,resultType:'attackFailed',showActor:true,returnFaceDown:false});
     if (p.cards.filter(c => c.active).length > 4) {
       // Antes da fase final, os papéis são realocados entre as cartas sobreviventes.
       if (!reallocate(p)) game.status = 'paused';
+      else { p.lastCorrectReporter=null; }
     } else {
       const special = Boolean(p.lastCorrectReporter);
       if (special) makeRanking(p, 'special-denunciation', thiefCard.number, policeCard.number, p.lastCorrectReporter, p.marked.find(n => n !== thiefCard.number && n !== policeCard.number));
