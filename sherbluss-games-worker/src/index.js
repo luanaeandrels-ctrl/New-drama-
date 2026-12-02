@@ -508,6 +508,32 @@ export default {
     try {
       if (path === '/health' && request.method === 'GET') return json({ ok: true, service: 'sherbluss-games', version: '1.0.0' });
       if (path === '/api/sequestro-bias/live/create' && request.method === 'POST') return await createLive(request, env);
+      const roomPresence = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/presence$/i);
+      if (roomPresence && request.method === 'POST') {
+        const user = await authenticate(request), roomId = decodeURIComponent(roomPresence[1]);
+        const b = await request.json().catch(()=>({}));
+        await ensureRoomPresenceTable(env);
+        const now = Date.now();
+        await env.DB.prepare('INSERT INTO room_presence(room_id,last_seen_ms,closed) VALUES(?,?,0) ON CONFLICT(room_id) DO UPDATE SET last_seen_ms=excluded.last_seen_ms,closed=0').bind(roomId,now).run();
+        const game = await loadGame(env,roomId,'multiplayer');
+        if(game){const p=game.private,participant=p.participants.find(x=>x.id===user.sub);if(participant){participant.connected=b.connected===true;participant.lastSeenAt=now;if(b.connected===true)p.lastAllDisconnectedAt=null;else if(!p.participants.some(x=>x.connected===true))p.lastAllDisconnectedAt=now;if(p.hostUid===user.sub&&b.connected!==true){const next=p.participants.find(x=>x.id!==user.sub&&x.connected===true);if(next)p.hostUid=next.id;}await saveGame(env,game);}}
+        return json({ok:true,connected:b.connected===true});
+      }
+      const roomLifecycle = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/lifecycle$/i);
+      if (roomLifecycle && request.method === 'GET') {
+        await ensureRoomPresenceTable(env);const roomId=decodeURIComponent(roomLifecycle[1]);
+        const row=await env.DB.prepare('SELECT last_seen_ms,closed FROM room_presence WHERE room_id=?').bind(roomId).first();
+        const game=await loadGame(env,roomId,'multiplayer');
+        return json({ok:true,closed:Boolean(row?.closed)||game?.status==='closed',lastSeenMs:Number(row?.last_seen_ms||0)});
+      }
+      const roomForceClose = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/close$/i);
+      if (roomForceClose && request.method === 'POST') {
+        const user=await authenticate(request);if(user.sub!==ADMIN_UID)return fail('Somente a administração principal pode fechar salas.',403);
+        await ensureRoomPresenceTable(env);const roomId=decodeURIComponent(roomForceClose[1]);
+        await env.DB.prepare('INSERT INTO room_presence(room_id,last_seen_ms,closed) VALUES(?,?,1) ON CONFLICT(room_id) DO UPDATE SET closed=1').bind(roomId,Date.now()).run();
+        const game=await loadGame(env,roomId,'multiplayer');if(game){game.status='closed';game.private.phase='closed';game.private.events.push('Sala fechada pela administração principal.');await saveGame(env,game);}
+        return json({ok:true,closed:true});
+      }
       const roomActions = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/actions$/i);
       if (roomActions && request.method === 'POST') return await submitMultiplayerActions(request, env, decodeURIComponent(roomActions[1]));
       const roomResolve = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/resolve$/i);
