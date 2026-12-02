@@ -531,9 +531,11 @@ export default {
         const token=firestoreToken(request);
         try{await firestoreGet(token,`sequestro_bias_rooms/${encodeURIComponent(roomId)}/players/${encodeURIComponent(user.sub)}`);}catch(e){return fail('Somente participantes desta sala podem atualizar a presença.',403);}
         await ensureRoomPresenceTable(env);
+        const prior=await env.DB.prepare('SELECT closed FROM room_presence WHERE room_id=?').bind(roomId).first();
+        const game = await loadGame(env,roomId,'multiplayer');
+        if(prior?.closed||game?.status==='closed'||game?.status==='finished')return fail('Esta sala já foi encerrada e não pode ser reaberta.',410);
         const now = Date.now();
         await env.DB.prepare('INSERT INTO room_presence(room_id,last_seen_ms,closed) VALUES(?,?,0) ON CONFLICT(room_id) DO UPDATE SET last_seen_ms=excluded.last_seen_ms,closed=0').bind(roomId,now).run();
-        const game = await loadGame(env,roomId,'multiplayer');
         if(game){const p=game.private,participant=p.participants.find(x=>x.id===user.sub);if(participant){participant.connected=b.connected===true;participant.lastSeenAt=now;if(b.connected===true)p.lastAllDisconnectedAt=null;else if(!p.participants.some(x=>x.connected===true))p.lastAllDisconnectedAt=now;if(p.hostUid===user.sub&&b.connected!==true){const next=p.participants.find(x=>x.id!==user.sub&&x.connected===true);if(next)p.hostUid=next.id;}await saveGame(env,game);}}
         return json({ok:true,connected:b.connected===true});
       }
