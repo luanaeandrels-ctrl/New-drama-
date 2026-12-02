@@ -4086,7 +4086,8 @@
           <section class="sb-bias-subpanel" id="sbLiveAdminPanel">
             <h3>Preparar partida</h3>
             <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">
-              <label>Quantidade de participantes<br><input id="sbLiveCount" type="number" min="4" max="20" value="4" style="width:100px" oninput="sbLiveRenderParticipants()"></label>
+              <label>Quantidade de participantes<br><input id="sbLiveCount" type="number" min="2" max="15" value="4" style="width:100px" oninput="sbLiveRenderParticipants()"></label>
+              <label>Cartas por participante<br><select id="sbLiveCardsPerParticipant" style="width:100px"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option></select></label>
               <button type="button" class="btn-pill-gold" onclick="sbLiveCreate()">Criar partida</button>
             </div>
             <label style="display:flex;align-items:center;gap:9px;margin:14px 0 8px;color:#f2d9a5">
@@ -4101,7 +4102,7 @@
               <button type="button" class="btn-pill-gold" onclick="sbLiveSaveParticipants()">Salvar participantes</button>
               <span id="sbLiveParticipantCounter">0 participantes adicionados</span>
             </div>
-            <span class="sb-live-number-hint">Formato: GPT 1,4,7,8,3 — escolha até cinco números; os que faltarem podem ser distribuídos aleatoriamente.</span>
+            <span class="sb-live-number-hint">Formato: GPT 1,4,7 — escolha até três números; os que faltarem podem ser distribuídos aleatoriamente.</span>
             <div class="sb-live-admin-columns">
               <section class="sb-live-pocket" aria-label="Prévia pocket da sala">
                 <div class="sb-live-pocket-head"><h4>👀 Prévia pocket da sala</h4><span>Somente no painel admin</span></div>
@@ -4143,8 +4144,8 @@
       const parts = raw.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
       const list = window.__sbLiveParticipants;
       for (const part of parts) {
-        if (list.length >= 20) break;
-        const match = part.match(/^(.*?)\s+(\d+(?:\s*,\s*\d+){0,4})$/);
+        if (list.length >= 15) break;
+        const match = part.match(/^(.*?)\s+(\d+(?:\s*,\s*\d+){0,2})$/);
         const name = (match ? match[1] : part).trim();
         const numbers = match ? match[2].split(',').map(value => Number(value.trim())) : [];
         if (!name) continue;
@@ -4180,6 +4181,7 @@
     window.sbLiveDistributeRemaining = async function() {
       const list=window.__sbLiveParticipants||[];
       const count=Number(document.getElementById('sbLiveCount')?.value||4);
+      const cardsPerPlayer=Number(document.getElementById('sbLiveCardsPerParticipant')?.value||3);
       const status=document.getElementById('sbLiveAdminStatus');
       if(list.length<count){if(status)status.textContent='Adicione os participantes antes de distribuir as cartas.';return;}
       try{
@@ -4197,20 +4199,20 @@
           if(status)status.textContent='Há números repetidos ou fora da quantidade de cartas disponíveis. Corrija antes de distribuir.';
           return;
         }
-        const missingTotal=participants.reduce((sum,item)=>sum+Math.max(0,5-(typeof item==='string'?0:(item.numbers||[]).length)),0);
+        const missingTotal=participants.reduce((sum,item)=>sum+Math.max(0,cardsPerPlayer-(typeof item==='string'?0:(item.numbers||[]).length)),0);
         const remaining=Array.from({length:total},(_,i)=>i+1).filter(n=>!used.includes(n));
-        if(remaining.length<missingTotal){if(status)status.textContent='Não há cartas disponíveis suficientes para completar cinco por participante.';return;}
+        if(remaining.length<missingTotal){if(status)status.textContent='Não há cartas disponíveis suficientes para completar '+cardsPerPlayer+' por participante.';return;}
         for(let i=remaining.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[remaining[i],remaining[j]]=[remaining[j],remaining[i]];}
         let filled=0;
         for(let index=0;index<participants.length;index++){
           let item=participants[index];
           if(typeof item==='string'){item={name:item,numbers:[]};participants[index]=item;list[index]=item;}
           item.numbers=item.numbers||[];
-          const missing=5-item.numbers.length;
+          const missing=cardsPerPlayer-item.numbers.length;
           if(missing>0){item.numbers.push(...remaining.splice(0,missing));filled++;}
         }
-        if(participants.some(item=>!(item.numbers||[]).length||item.numbers.length!==5)){
-          if(status)status.textContent='Não há cartas suficientes para completar cinco cartas por participante.';
+        if(participants.some(item=>!(item.numbers||[]).length||item.numbers.length!==cardsPerPlayer)){
+          if(status)status.textContent='Não há cartas suficientes para completar a quantidade escolhida de cartas por participante.';
           return;
         }
         window.sbLiveRenderParticipants();
@@ -4222,8 +4224,8 @@
       const count = Number(document.getElementById('sbLiveCount')?.value || 4);
       const list = window.__sbLiveParticipants || [];
       const status = document.getElementById('sbLiveAdminStatus');
-      if (!Number.isInteger(count) || count < 4 || count > 20) {
-        if (status) status.textContent = 'Escolha entre 4 e 20 participantes.';
+      if (!Number.isInteger(count) || count < 2 || count > 15) {
+        if (status) status.textContent = 'Escolha entre 2 e 15 participantes.';
         return false;
       }
       if (list.length < count) {
@@ -4247,7 +4249,7 @@
         for (const item of items) window.__sbLiveArtistByUrl[new URL(item.src,location.href).href] = item.name;
       }
     }
-    async function sbLiveAttachUploadedPhotos(chatText, count, includeMiniDrama = false) {
+    async function sbLiveAttachUploadedPhotos(chatText, count, includeMiniDrama = false, cardsPerPlayer = 3) {
       const categories = ['atrizes-asiaticas', 'atores-asiaticos', 'atrizes-ocidentais', 'atores-ocidentais'];
       const photos = [];
       window.__sbLiveArtistByUrl = window.__sbLiveArtistByUrl || Object.create(null);
@@ -4261,8 +4263,8 @@
           }
         }
       }
-      if (photos.length < count * 5) {
-        throw new Error(`O manifesto do jogo precisa disponibilizar pelo menos ${count * 5} imagens para esta partida. Foram encontradas ${photos.length}.`);
+      if (photos.length < count * cardsPerPlayer) {
+        throw new Error(`O manifesto do jogo precisa disponibilizar pelo menos ${count * cardsPerPlayer} imagens para esta partida. Foram encontradas ${photos.length}.`);
       }
       // Embaralha sem repetir uma mesma imagem na mesma partida.
       for (let i = photos.length - 1; i > 0; i--) {
@@ -4285,12 +4287,12 @@
         throw new Error('Cada número de carta só pode ser usado uma vez nesta partida.');
       }
       const remaining = photos.map((_,index)=>index+1).filter(number=>!used.includes(number));
-      const missingTotal=parsed.reduce((sum,item)=>sum+Math.max(0,5-item.numbers.length),0);
+      const missingTotal=parsed.reduce((sum,item)=>sum+Math.max(0,cardsPerPlayer-item.numbers.length),0);
       if(remaining.length<missingTotal) throw new Error('Não há cartas restantes suficientes para completar cinco por participante.');
       for (let i=remaining.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[remaining[i],remaining[j]]=[remaining[j],remaining[i]];}
       for (const item of parsed) {
-        if (item.numbers.length<5) item.numbers.push(...remaining.splice(0,5-item.numbers.length));
-        if (item.numbers.length !== 5) throw new Error('Cada participante precisa receber cinco cartas.');
+        if (item.numbers.length<cardsPerPlayer) item.numbers.push(...remaining.splice(0,cardsPerPlayer-item.numbers.length));
+        if (item.numbers.length !== cardsPerPlayer) throw new Error('Cada participante precisa receber a quantidade escolhida de cartas.');
       }
       return parsed.map(item => {
         const selectedPhotos = item.numbers.map(number => photos[number - 1]);
@@ -4301,18 +4303,19 @@
     window.sbLiveCreate = async function() {
       const status = document.getElementById('sbLiveAdminStatus');
       const count = Number(document.getElementById('sbLiveCount')?.value || 4);
+      const cardsPerPlayer = Number(document.getElementById('sbLiveCardsPerParticipant')?.value || 3);
       if (!status) return;
       if (!window.sbLiveSaveParticipants()) return;
       const chatText = document.getElementById('sbLiveChatPaste')?.value || '';
-      if (!Number.isInteger(count) || count < 4 || count > 20) {
-        status.textContent = 'Escolha entre 4 e 20 participantes.';
+      if (!Number.isInteger(count) || count < 2 || count > 15 || ![1,2,3].includes(cardsPerPlayer) || count * cardsPerPlayer < 4) {
+        status.textContent = 'Escolha de 2 a 15 participantes e 1 a 3 cartas por pessoa (mínimo de quatro cartas na sala).';
         return;
       }
       try {
         status.textContent = 'Carregando as imagens enviadas e criando a partida...';
         const includeMiniDrama = !!document.getElementById('sbLiveIncludeMiniDrama')?.checked;
-        const chatWithPhotos = await sbLiveAttachUploadedPhotos(chatText, count, includeMiniDrama);
-        const result = await sbCallGameWorker('/api/sequestro-bias/live/create', { participantCount: count, chatText: chatWithPhotos });
+        const chatWithPhotos = await sbLiveAttachUploadedPhotos(chatText, count, includeMiniDrama, cardsPerPlayer);
+        const result = await sbCallGameWorker('/api/sequestro-bias/live/create', { participantCount: count, cardsPerPlayer, chatText: chatWithPhotos });
         window.__sbLiveRoomId = result.roomId;
         const publicUrl = sbLivePublicUrl(result.roomId, 90);
         const links = document.getElementById('sbLiveLinks');
@@ -4566,11 +4569,11 @@
     if (new URLSearchParams(location.search).has('sb-live')) { sbRenderLivePublicBoard(); }
 
     const sbCategoryFolders = {
-      'atrizes-asiaticas': 'atrizes asiaticas/',
+      'atrizes-asiaticas': 'atriz asiatica/',
       'atores-asiaticos': 'atores asiaticos/',
-      'atrizes-ocidentais': 'atrizes ocidentais/',
-      'atores-ocidentais': 'atores ocidentais/',
-      'geral': 'geral/'
+      'atrizes-ocidentais': 'atriz ocidental/',
+      'atores-ocidentais': 'ator ocidental/',
+      'geral': ''
     };
     let sbSelectedLocalPhotos = [];
     let sbCurrentRoomId = null;
@@ -4646,7 +4649,7 @@
         let entries = Array.isArray(manifest) ? manifest :
           (manifest.categories?.[category] || manifest[category] || []);
         if (category === 'geral' && manifest.categories) {
-          const folders = {'atrizes-asiaticas':'atrizes asiaticas/','atores-asiaticos':'atores asiaticos/','atrizes-ocidentais':'atrizes ocidentais/','atores-ocidentais':'atores ocidentais/'};
+          const folders = {'atrizes-asiaticas':'atriz asiatica/','atores-asiaticos':'atores asiaticos/','atrizes-ocidentais':'atriz ocidental/','atores-ocidentais':'ator ocidental/'};
           entries = [...(manifest.categories.geral || [])];
           for (const [sourceCategory, sourceFolder] of Object.entries(folders)) {
             entries.push(...(manifest.categories[sourceCategory] || []).map(entry => {
@@ -4705,8 +4708,8 @@
       const count = Number(document.getElementById('sbRoomMaxPlayers')?.value || 2);
       const select = document.getElementById('sbRoomCardsPerPlayer');
       if (!select) return;
-      const max = count === 2 ? 10 : count === 3 ? 7 : 5;
-      select.innerHTML = Array.from({length:max-4},(_,i)=>i+5).map(n=>'<option value="'+n+'" '+(n===max?'selected':'')+'>'+n+' cartas por pessoa</option>').join('');
+      const max = 3;
+      select.innerHTML = [1,2,3].map(n=>'<option value="'+n+'" '+(n===max?'selected':'')+'>'+n+' carta'+(n===1?'':'s')+' por pessoa</option>').join('');
     };
     window.selectSequestroBiasCategory = async function(intent,category,label) {
       const result = document.getElementById('sequestroBiasCategoryResult');
@@ -4725,12 +4728,12 @@
           <p>Você será o Participante 1. Escolha o total de participantes, incluindo você:</p>
           <label for="sbRoomMaxPlayers" class="sb-room-muted" style="display:block;margin:10px 0 5px">Quantidade de participantes</label>
           <select id="sbRoomMaxPlayers" class="form-control" style="width:100%;max-width:260px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)">
-            ${Array.from({length:19},(_,i)=>`<option value="${i+2}" ${i===0?'selected':''}>${i+2} participantes</option>`).join('')}
+            ${Array.from({length:14},(_,i)=>`<option value="${i+2}" ${i===0?'selected':''}>${i+2} participantes</option>`).join('')}
           </select>
           <label for="sbRoomCardsPerPlayer" class="sb-room-muted" style="display:block;margin:10px 0 5px">Cartas por participante</label>
           <select id="sbRoomCardsPerPlayer" class="form-control" style="width:100%;max-width:260px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)"></select>${miniChoice}
           <div class="sb-bias-actions"><button type="button" class="btn-pill-gold" onclick="createSequestroBiasLocalRoom('${category}','${sbSafeText(label)}')">Criar sala</button></div>
-          <p class="sb-room-muted">Com 2 participantes: 5 a 10 cartas cada. Com 3: 5 a 7. Com 4 ou mais: 5 cartas cada.</p>`;
+          <p class="sb-room-muted">De 2 a 15 participantes, com 1 a 3 cartas por pessoa e até 45 cartas na sala.</p>`;
       } else {
         window.sbUpdateRoomCardsPerPlayer();
         const participantSelect=document.getElementById('sbRoomMaxPlayers');
@@ -4753,8 +4756,9 @@
     };
 
     window.createSequestroBiasLocalRoom = async function(category,label) {
-      const maxPlayers = Math.max(2,Math.min(20,Number(document.getElementById('sbRoomMaxPlayers')?.value)||2));
-      const cardsPerPlayer = Number(document.getElementById('sbRoomCardsPerPlayer')?.value || (maxPlayers===2?10:maxPlayers===3?7:5));
+      const maxPlayers = Math.max(2,Math.min(15,Number(document.getElementById('sbRoomMaxPlayers')?.value)||2));
+      const cardsPerPlayer = Math.max(1,Math.min(3,Number(document.getElementById('sbRoomCardsPerPlayer')?.value)||3));
+      if (maxPlayers * cardsPerPlayer < 4) { alert('A sala precisa ter pelo menos quatro cartas no total. Escolha mais cartas por participante.'); return; }
       const includeMiniDrama = (category==='atores-asiaticos' || category==='atrizes-asiaticas') && !!document.getElementById('sbIncludeMiniDrama')?.checked;
       let creationStage = 'validar participante';
       try {
@@ -4952,14 +4956,14 @@
         const includeMiniDrama=roomData.gameVersion==='1.0-mini';
         const cardBacks=window.SEQUESTRO_BIAS_ASSETS?.cardBacks||['verso1.png','verso2.png','verso3.png','verso4.png'];
         const backFor=n=>`./jogos/jogo-1/${cardBacks[(Number(n||1)-1)%cardBacks.length]}`;
-        const cardsPerPlayer=Number(roomData.cardsPerPlayer||5);
+        const cardsPerPlayer=Number(roomData.cardsPerPlayer||3);
         const cardHtml=p=>Array.from({length:cardsPerPlayer},(_,j)=>{
           const n=Number(p?.selectedNumbers?.[j]);
           return `<span class="sb-room-card-back" style="background-image:url('${backFor(n||j+1)}')"><b>${n||'?'}</b></span>`;
         }).join('');
         if(sbSelectedLocalPhotos.length===0 && Array.isArray(mine.selectedNumbers)) sbSelectedLocalPhotos=mine.selectedNumbers.map(Number).filter(Number.isFinite).slice(0,cardsPerPlayer);
         const claimedNumbers=new Set(playerDocs.filter(p=>p.uid!==player.id).flatMap(p=>Array.isArray(p.selectedNumbers)?p.selectedNumbers.map(Number):[]));
-        const totalNumbers=Math.max(10,Number(roomData.maxPlayers||2)*cardsPerPlayer);
+        const totalNumbers=Math.min(45,Number(roomData.maxPlayers||2)*cardsPerPlayer);
         const readyCount=playerDocs.filter(p=>p.ready===true&&Array.isArray(p.selectedNumbers)&&p.selectedNumbers.length===cardsPerPlayer).length;
         const allJoinedReady=playerDocs.length>=Number(roomData.minPlayers||2)&&readyCount===playerDocs.length;
         const waitingSlots=Array.from({length:Number(roomData.maxPlayers)||4},(_,i)=>{
@@ -4985,7 +4989,7 @@
           <p class="sb-room-muted">${includeMiniDrama?'Inclui atores de mini dramas.':'Sem atores de mini dramas.'} Escolha ${cardsPerPlayer} números. Os artistas ficam secretos até a carta ser eliminada.</p>
           <div class="sb-room-slots">${Array.from({length:Number(roomData.maxPlayers)||4},(_,i)=>{
             const p=playerDocs[i];
-            return `<div class="sb-room-slot"><b>${p?sbSafeText(p.handle||'@participante'):'Aguardando jogador'}</b><div class="sb-room-mini-cards">${cardHtml(p)}</div><span>${p?(p.selectedNumbers||[]).length+'/5 números'+(p.ready?' • pronto':''):'Vaga '+(i+1)}</span></div>`;
+            return `<div class="sb-room-slot"><b>${p?sbSafeText(p.handle||'@participante'):'Aguardando jogador'}</b><div class="sb-room-mini-cards">${cardHtml(p)}</div><span>${p?(p.selectedNumbers||[]).length+'/'+cardsPerPlayer+' números'+(p.ready?' • pronto':''):'Vaga '+(i+1)}</span></div>`;
           }).join('')}</div>
           <div class="sb-number-selection">Seus números: ${sbSelectedLocalPhotos.length}/${cardsPerPlayer}</div>
           <div id="sbLocalNumberGrid" class="sb-number-grid">${Array.from({length:totalNumbers},(_,i)=>{
@@ -5019,7 +5023,7 @@
 
     window.toggleSequestroBiasLocalPhoto=function(roomId,number){
       const n=Number(number);if(!Number.isInteger(n)||n<1)return;
-      const cardsPerPlayer=Number(sbCurrentRoomData?.cardsPerPlayer||5);
+      const cardsPerPlayer=Number(sbCurrentRoomData?.cardsPerPlayer||3);
       const player=sbRoomPlayer();
       const claimed=sbCurrentRoomPlayers.filter(p=>p.uid!==player.id).some(p=>(p.selectedNumbers||[]).map(Number).includes(n));
       if(claimed){alert('Esse número já foi escolhido por outro participante. Escolha um número livre.');return;}
@@ -5052,7 +5056,7 @@
         const playersSnap=await getDocs(sbPlayersPath(roomId));
         const players=playersSnap.docs.map(d=>d.data());
         const room=roomSnap.data();
-        const cardsPerPlayer=Number(room.cardsPerPlayer||5);
+        const cardsPerPlayer=Number(room.cardsPerPlayer||3);
         if(players.length<Number(room.minPlayers||2))throw new Error('São necessários pelo menos 2 participantes.');
         if(players.length>room.maxPlayers)throw new Error('A sala atingiu o limite de participantes.');
         if(players.some(p=>p.ready!==true||!Array.isArray(p.selectedNumbers)||p.selectedNumbers.length!==cardsPerPlayer))throw new Error('Todos os participantes presentes precisam confirmar exatamente '+cardsPerPlayer+' cartas.');
