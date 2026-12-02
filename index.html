@@ -4443,6 +4443,11 @@
           const root = document.getElementById('sbLivePublicRoot');
           if (!box || !root) return;
           const liveCards = data.cards || [];
+          const previousCardRects = Object.create(null);
+          box.querySelectorAll('[data-live-card-number]').forEach(el => {
+            const rect=el.getBoundingClientRect();
+            previousCardRects[el.dataset.liveCardNumber]={left:rect.left,top:rect.top,width:rect.width,height:rect.height};
+          });
           const columns = Math.max(1, Math.ceil(Math.sqrt(liveCards.length)));
           const rows = Math.max(1, Math.ceil(liveCards.length / columns));
           root.style.gridTemplateColumns = `repeat(${columns},minmax(0,1fr))`;
@@ -4451,8 +4456,29 @@
             const source = card.revealed && card.imageUrl ? card.imageUrl : card.back;
             const marked = card.marked ? 'border:2px solid #e34d61;' : 'border:1px solid rgba(255,255,255,.18);';
             const opacity = card.active ? '1' : '.78';
-            return `<div style="min-width:0;min-height:0;overflow:hidden;border-radius:5px;background:#29293a;${marked}opacity:${opacity};display:grid;place-items:center"><img src="${sbSafeText(source || './jogos/jogo-1/verso1.png')}" alt="Carta ${card.number}" style="width:100%;height:100%;object-fit:contain;display:block"></div>`;
+            return `<div data-live-card-number="${Number(card.number)}" style="min-width:0;min-height:0;overflow:hidden;border-radius:5px;background:#29293a;${marked}opacity:${opacity};display:grid;place-items:center"><img src="${sbSafeText(source || './jogos/jogo-1/verso1.png')}" alt="Carta ${card.number}" style="width:100%;height:100%;object-fit:contain;display:block"></div>`;
           }).join('');
+          const result=(data.roundResults||[]).find(x=>['police-capture','protection','thief-attack-success','denunciation-recovery','denunciation-correct'].includes(x.type));
+          const roundKey=String(data.round||0)+':'+String(result?.type||'');
+          if(result && roundKey!==window.__sbLiveAnimatedRound){
+            window.__sbLiveAnimatedRound=roundKey;
+            const cardNo=Number(result.target||result.source);
+            const current=box.querySelector('[data-live-card-number="'+cardNo+'"]');
+            const rect=previousCardRects[cardNo]||(current?current.getBoundingClientRect():null);
+            if(rect){
+              const flight=document.createElement('div');
+              flight.className='sb-mp-action-flight';
+              flight.style.cssText='position:fixed;z-index:999999;pointer-events:none;overflow:hidden;border:2px solid #eac36d;border-radius:10px;box-shadow:0 14px 40px #0009;perspective:900px;transition:all .75s cubic-bezier(.2,.78,.2,1);left:'+rect.left+'px;top:'+rect.top+'px;width:'+rect.width+'px;height:'+rect.height+'px';
+              const sourceImage=current?.querySelector('img')?.src||'';
+              const resultLabels={'police-capture':'Ataque falhou, Bias recuperado','protection':'O número '+cardNo+' está sob minha proteção','thief-attack-success':'Bias sequestrado com sucesso','denunciation-recovery':'Denúncia certa, recuperou meu Bias','denunciation-correct':'Foi o número '+Number(result.target)+' que sequestrou meu Bias'};
+              const label=resultLabels[result.type]||'Ação resolvida';
+              flight.innerHTML='<img src="'+sbSafeText(sourceImage)+'" alt="" style="width:100%;height:100%;object-fit:cover"><div style="position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:8px;background:#111b;color:#f8e5b2;font-weight:800;transform:rotateY(180deg);backface-visibility:hidden">'+sbSafeText(label)+'</div>';
+              document.body.appendChild(flight);
+              requestAnimationFrame(()=>{flight.style.left=(innerWidth/2-rect.width)+'px';flight.style.top=(innerHeight/2-rect.height)+'px';flight.style.width=(rect.width*2)+'px';flight.style.height=(rect.height*2)+'px';flight.style.transform='rotateY(180deg)';});
+              setTimeout(()=>{flight.style.transform='rotateY(0deg)';flight.style.left=rect.left+'px';flight.style.top=rect.top+'px';flight.style.width=rect.width+'px';flight.style.height=rect.height+'px';},1700);
+              setTimeout(()=>flight.remove(),2500);
+            }
+          }
         } catch (error) {
           const box = document.getElementById('sbLivePublicCards');
           if (box) box.innerHTML = `<div style="grid-column:1/-1;grid-row:1/-1;display:grid;place-items:center;color:#fff;text-align:center">Aguardando conexão com a partida...</div>`;
