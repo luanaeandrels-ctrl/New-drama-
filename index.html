@@ -1709,11 +1709,11 @@
     .sb-mp-card b{position:absolute;left:4px;top:4px;padding:2px 5px;border-radius:4px;background:rgba(5,15,35,.8);color:#fff;font-size:11px}
     .sb-mp-card.is-out{opacity:.55;filter:grayscale(.75)}
     .sb-mp-status{grid-column:1/-1;text-align:center;color:#dbe7fa;font-size:12px;margin:4px 0}
-    @media(max-width:520px){.sb-mp-board{grid-template-columns:minmax(46px,.8fr) minmax(0,3fr) minmax(46px,.8fr);gap:5px}.sb-mp-side{gap:4px}.sb-mp-player{padding:6px 2px;font-size:9px}.sb-mp-cards{gap:5px;max-height:calc(100dvh - 130px)}}
+    @media(max-width:520px){.sb-mp-board{grid-template-columns:minmax(44px,.8fr) minmax(0,3fr) minmax(44px,.8fr);gap:0}.sb-mp-side{gap:4px}.sb-mp-player{padding:6px 2px;font-size:9px}.sb-mp-cards{gap:5px;max-height:calc(100dvh - 130px)}}
 
-    .sb-mp-board{display:grid;grid-template-columns:minmax(28px,.48fr) minmax(0,3fr) minmax(28px,.48fr);gap:6px;align-items:stretch;margin-top:8px}
-    .sb-mp-side{display:flex;flex-direction:column;gap:6px;min-width:0;align-items:stretch}
-    .sb-mp-player{writing-mode:vertical-rl;transform:rotate(180deg);min-width:0;min-height:56px;max-height:150px;flex:1;padding:4px 3px;border:1px solid rgba(173,204,245,.5);border-radius:7px;background:#0d224c;color:#f8fafc;text-align:center;font-size:clamp(9px,1.5vw,12px);line-height:1.15;overflow-wrap:anywhere;display:flex;align-items:center;justify-content:center}
+    .sb-mp-board{display:grid;grid-template-columns:minmax(26px,.48fr) minmax(0,3fr) minmax(26px,.48fr);gap:0;align-items:stretch;margin-top:8px}
+    .sb-mp-side{display:flex;flex-direction:column;gap:0;min-width:0;align-items:stretch}
+    .sb-mp-player{writing-mode:vertical-rl;transform:rotate(180deg);min-width:0;min-height:56px;max-height:150px;flex:1;padding:4px 1px;border:1px solid rgba(173,204,245,.5);border-radius:7px;background:#0d224c;color:#f8fafc;text-align:center;font-size:clamp(9px,1.5vw,12px);line-height:1.15;overflow-wrap:anywhere;display:flex;align-items:center;justify-content:center}
     .sb-mp-player.is-me{border-color:#fbbf24;color:#fbbf24}
     .sb-mp-player.is-submitted{border-color:#4ade80;background:rgba(20,72,65,.8)}
     .sb-mp-player.is-acted{box-shadow:0 0 0 2px rgba(250,204,21,.85)}
@@ -4708,7 +4708,7 @@
           <p>Você será o Participante 1. Escolha o total de participantes, incluindo você:</p>
           <label for="sbRoomMaxPlayers" class="sb-room-muted" style="display:block;margin:10px 0 5px">Quantidade de participantes</label>
           <select id="sbRoomMaxPlayers" class="form-control" style="width:100%;max-width:260px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)">
-            ${Array.from({length:17},(_,i)=>`<option value="${i+4}" ${i===0?'selected':''}>${i+4} participantes</option>`).join('')}
+            ${Array.from({length:19},(_,i)=>`<option value="${i+2}" ${i===0?'selected':''}>${i+2} participantes</option>`).join('')}
           </select>${miniChoice}
           <div class="sb-bias-actions"><button type="button" class="btn-pill-gold" onclick="createSequestroBiasLocalRoom('${category}','${sbSafeText(label)}')">Criar sala</button></div>
           <p class="sb-room-muted">A sala terá de 4 a 20 participantes, contando com você.</p>`;
@@ -4731,7 +4731,7 @@
     };
 
     window.createSequestroBiasLocalRoom = async function(category,label) {
-      const maxPlayers = Math.max(4,Math.min(20,Number(document.getElementById('sbRoomMaxPlayers')?.value)||4));
+      const maxPlayers = Math.max(2,Math.min(20,Number(document.getElementById('sbRoomMaxPlayers')?.value)||2));
       const includeMiniDrama = (category==='atores-asiaticos' || category==='atrizes-asiaticas') && !!document.getElementById('sbIncludeMiniDrama')?.checked;
       let creationStage = 'validar participante';
       try {
@@ -4740,8 +4740,8 @@
         const roomRef = doc(collection(db,SB_ROOMS_COLLECTION));
         const roomData = {
           hostUid:player.id, category, status:'waiting', roomCode:code,
-          createdAt:serverTimestamp(), minPlayers:4, maxPlayers,
-          playerCount:1, gameVersion:includeMiniDrama?'1.0-mini':'1.0'
+          createdAt:serverTimestamp(), minPlayers:maxPlayers, maxPlayers, cardsPerPlayer:sbCardsPerPlayer(maxPlayers),
+          playerCount:1, lastActivityAt:serverTimestamp(), gameVersion:includeMiniDrama?'1.0-mini':'1.0'
         };
         creationStage = 'gravar documento da sala';
         await setDoc(roomRef,roomData);
@@ -4929,15 +4929,16 @@
         const includeMiniDrama=roomData.gameVersion==='1.0-mini';
         const cardBacks=window.SEQUESTRO_BIAS_ASSETS?.cardBacks||['verso1.png','verso2.png','verso3.png','verso4.png'];
         const backFor=n=>`./jogos/jogo-1/${cardBacks[(Number(n||1)-1)%cardBacks.length]}`;
-        const cardHtml=p=>Array.from({length:5},(_,j)=>{
+        const cardHtml=p=>Array.from({length:sbCardsPerPlayer(roomData.maxPlayers)},(_,j)=>{
           const n=Number(p?.selectedNumbers?.[j]);
           return `<span class="sb-room-card-back" style="background-image:url('${backFor(n||j+1)}')"><b>${n||'?'}</b></span>`;
         }).join('');
         if(sbSelectedLocalPhotos.length===0 && Array.isArray(mine.selectedNumbers)) sbSelectedLocalPhotos=mine.selectedNumbers.map(Number).filter(Number.isFinite).slice(0,5);
         const claimedNumbers=new Set(playerDocs.filter(p=>p.uid!==player.id).flatMap(p=>Array.isArray(p.selectedNumbers)?p.selectedNumbers.map(Number):[]));
-        const totalNumbers=Math.max(20,Number(roomData.maxPlayers||4)*5);
-        const readyCount=playerDocs.filter(p=>p.ready===true&&Array.isArray(p.selectedNumbers)&&p.selectedNumbers.length===5).length;
-        const allJoinedReady=playerDocs.length>=Number(roomData.minPlayers||4)&&readyCount===playerDocs.length;
+        const cardsEach=sbCardsPerPlayer(roomData.maxPlayers);
+        const totalNumbers=Math.max(20,Number(roomData.maxPlayers||2)*cardsEach);
+        const readyCount=playerDocs.filter(p=>p.ready===true&&Array.isArray(p.selectedNumbers)&&p.selectedNumbers.length===cardsEach).length;
+        const allJoinedReady=playerDocs.length===Number(roomData.maxPlayers||2)&&readyCount===playerDocs.length;
         const waitingSlots=Array.from({length:Number(roomData.maxPlayers)||4},(_,i)=>{
           const p=playerDocs[i];
           return p
@@ -4948,7 +4949,7 @@
           result.innerHTML=`<section class="sb-room-screen sb-room-waiting">
             <div class="sb-room-wait-indicator" role="status"><span class="sb-room-wait-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Aguardando</span></div>
             <div class="sb-room-top"><div><strong>${sbSafeText(roomData.category)}</strong><div class="sb-room-muted">Sala • ${playerDocs.length}/${roomData.maxPlayers} participantes</div></div><div><div class="sb-room-muted">Código</div><div class="sb-room-code">${sbSafeText(roomData.roomCode)}</div></div></div>
-            <h3 style="margin:14px 0 5px;color:#f4d28b">Você já confirmou suas cinco cartas!</h3>
+            <h3 style="margin:14px 0 5px;color:#f4d28b">Você já confirmou suas ${cardsEach} cartas!</h3>
             <p class="sb-room-muted">Você já está dentro da sala do jogo. Ela começa quando todos os participantes presentes confirmarem.</p>
             <div class="sb-room-wait-grid">${waitingSlots}</div>
             <div class="sb-room-wait-note">${readyCount} de ${playerDocs.length} participantes confirmaram. ${allJoinedReady?'A anfitriã já pode iniciar a partida.':'Aguardando os outros participantes…'}</div>
@@ -4958,7 +4959,7 @@
         }
         result.innerHTML=`<section class="sb-room-screen" style="background-image:linear-gradient(135deg,rgba(10,34,82,.80),rgba(10,34,82,.80)),url('./jogos/jogo-1/fundo.png');background-size:cover;background-position:center">
           <div class="sb-room-top"><div><strong>${sbSafeText(roomData.category)}</strong><div class="sb-room-muted">Sala • ${playerDocs.length}/${roomData.maxPlayers} participantes • mínimo ${roomData.minPlayers||4}</div></div><div><div class="sb-room-muted">Código da sala</div><div class="sb-room-code">${sbSafeText(roomData.roomCode)}</div><button type="button" class="btn-pill-gold" style="margin-top:6px" onclick="navigator.clipboard.writeText('${sbSafeText(roomData.roomCode)}').then(()=>alert('Código copiado.')).catch(()=>prompt('Copie o código da sala:', '${sbSafeText(roomData.roomCode)}'))">Copiar código</button></div></div>
-          <p class="sb-room-muted">${includeMiniDrama?'Inclui atores de mini dramas.':'Sem atores de mini dramas.'} Escolha cinco números. Os atores ficam secretos até a carta ser eliminada.</p>
+          <p class="sb-room-muted">${includeMiniDrama?'Inclui atores de mini dramas.':'Sem atores de mini dramas.'} Escolha ${cardsEach} números. Os atores ficam secretos até a carta ser eliminada.</p>
           <div class="sb-room-slots">${Array.from({length:Number(roomData.maxPlayers)||4},(_,i)=>{
             const p=playerDocs[i];
             return `<div class="sb-room-slot"><b>${p?sbSafeText(p.handle||'@participante'):'Aguardando jogador'}</b><div class="sb-room-mini-cards">${cardHtml(p)}</div><span>${p?(p.selectedNumbers||[]).length+'/5 números'+(p.ready?' • pronto':''):'Vaga '+(i+1)}</span></div>`;
@@ -5000,15 +5001,15 @@
       if(claimed){alert('Esse número já foi escolhido por outro participante. Escolha um número livre.');return;}
       const i=sbSelectedLocalPhotos.indexOf(n);
       if(i>=0)sbSelectedLocalPhotos.splice(i,1);
-      else if(sbSelectedLocalPhotos.length<5)sbSelectedLocalPhotos.push(n);
-      else{alert('Você pode escolher exatamente cinco números.');return;}
+      else if(sbSelectedLocalPhotos.length<sbCardsPerPlayer(sbCurrentRoomData?.maxPlayers||2))sbSelectedLocalPhotos.push(n);
+      else{alert('Você pode escolher exatamente '+sbCardsPerPlayer(sbCurrentRoomData?.maxPlayers||2)+' números.');return;}
       const grid=document.getElementById('sbLocalNumberGrid');
       if(grid)grid.querySelectorAll('.sb-number-choice').forEach((el,index)=>el.classList.toggle('selected',sbSelectedLocalPhotos.includes(index+1)));
       const count=document.querySelector('.sb-number-selection');if(count)count.textContent='Seus números: '+sbSelectedLocalPhotos.length+'/5';
     };
 
     window.saveSequestroBiasLocalCards=async function(roomId){
-      if(sbSelectedLocalPhotos.length!==5){alert('Escolha exatamente 5 números antes de confirmar.');return;}
+      if(sbSelectedLocalPhotos.length!==sbCardsPerPlayer(sbCurrentRoomData?.maxPlayers||2)){alert('Escolha exatamente '+sbCardsPerPlayer(sbCurrentRoomData?.maxPlayers||2)+' números antes de confirmar.');return;}
       try{
         const player=sbRoomPlayer();
         const latest=await getDocs(sbPlayersPath(roomId));
@@ -5026,9 +5027,10 @@
         const playersSnap=await getDocs(sbPlayersPath(roomId));
         const players=playersSnap.docs.map(d=>d.data());
         const room=roomSnap.data();
-        if(players.length<4)throw new Error('São necessários pelo menos 4 participantes.');
-        if(players.length>room.maxPlayers)throw new Error('A sala atingiu o limite de participantes.');
-        if(players.some(p=>p.ready!==true||!Array.isArray(p.selectedNumbers)||p.selectedNumbers.length!==5))throw new Error('Todos os participantes presentes precisam confirmar exatamente 5 números.');
+        const cardsEach=sbCardsPerPlayer(players.length);
+        if(players.length<2)throw new Error('São necessários pelo menos 2 participantes.');
+        if(players.length!==Number(room.maxPlayers||players.length))throw new Error('A sala precisa estar completa antes de iniciar.');
+        if(players.some(p=>p.ready!==true||!Array.isArray(p.selectedNumbers)||p.selectedNumbers.length!==cardsEach))throw new Error('Todos precisam confirmar exatamente '+cardsEach+' números.');
         await sbCallGameWorker('/api/sequestro-bias/rooms/'+encodeURIComponent(roomId)+'/start',{});
         // O painel dos outros celulares também consulta o Worker, caso a regra do Firestore
         // impeça a atualização do status da sala para active.
