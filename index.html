@@ -1711,9 +1711,9 @@
     .sb-mp-card b{position:absolute;left:4px;top:4px;padding:2px 5px;border-radius:4px;background:rgba(5,15,35,.8);color:#fff;font-size:11px}
     .sb-mp-card.is-out{opacity:.55;filter:grayscale(.75)}
     .sb-mp-status{grid-column:1/-1;text-align:center;color:#dbe7fa;font-size:12px;margin:4px 0}
-    @media(max-width:520px){.sb-mp-board{grid-template-columns:minmax(44px,.8fr) minmax(0,3fr) minmax(44px,.8fr);gap:0}.sb-mp-side{gap:4px}.sb-mp-player{padding:6px 2px;font-size:9px}.sb-mp-cards{gap:5px;max-height:calc(100dvh - 130px)}}
+    @media(max-width:520px){.sb-mp-board{grid-template-columns:minmax(42px,.76fr) minmax(0,3.2fr) minmax(42px,.76fr);gap:0}.sb-mp-side{gap:4px}.sb-mp-player{padding:6px 2px;font-size:9px}.sb-mp-cards{gap:5px;max-height:calc(100dvh - 130px)}}
 
-    .sb-mp-board{display:grid;grid-template-columns:minmax(26px,.48fr) minmax(0,3fr) minmax(26px,.48fr);gap:0;align-items:stretch;margin-top:8px}
+    .sb-mp-board{display:grid;grid-template-columns:minmax(24px,.46fr) minmax(0,3.2fr) minmax(24px,.46fr);gap:0;align-items:stretch;margin-top:8px}
     .sb-mp-side{display:flex;flex-direction:column;gap:0;min-width:0;align-items:stretch}
     .sb-mp-player{writing-mode:vertical-rl;transform:rotate(180deg);min-width:0;min-height:56px;max-height:150px;flex:1;padding:4px 1px;border:1px solid rgba(173,204,245,.5);border-radius:7px;background:#0d224c;color:#f8fafc;text-align:center;font-size:clamp(9px,1.5vw,12px);line-height:1.15;overflow-wrap:anywhere;display:flex;align-items:center;justify-content:center}
     .sb-mp-player.is-me{border-color:#fbbf24;color:#fbbf24}
@@ -4684,12 +4684,16 @@
       }
     }
     async function sbGetAvailableRooms(category) {
-      const q = query(collection(db,SB_ROOMS_COLLECTION),where('category','==',category));
-      const snap = await getDocs(q);
+      const roomCollection=collection(db,SB_ROOMS_COLLECTION);
+      const [waitingSnap,activeSnap]=await Promise.all([
+        getDocs(query(roomCollection,where('category','==',category),where('status','==','waiting'))),
+        getDocs(query(roomCollection,where('category','==',category),where('status','==','active')))
+      ]);
+      const roomDocs=[...waitingSnap.docs,...activeSnap.docs];
       const available = [];
       // Fecha apenas salas antigas que comprovadamente não têm nenhum participante.
       // Salas com jogadores nunca são encerradas por esta verificação.
-      for (const roomDoc of snap.docs) {
+      for (const roomDoc of roomDocs) {
         try {
           const roomData=roomDoc.data();
           if(!['waiting','active'].includes(roomData.status))continue;
@@ -4698,8 +4702,7 @@
           if(lifecycle.closed){await setDoc(sbRoomPath(roomDoc.id),{status:'closed',closedAt:serverTimestamp()},{merge:true}).catch(()=>{});continue;}
           const members = await getDocs(sbPlayersPath(roomDoc.id));
           if (members.empty) {
-            // Não tenta encerrar a sala de outra pessoa no lobby; apenas não a lista.
-            // O anfitrião pode encerrá-la pelas regras da sala.
+            if(auth.currentUser?.uid===ADMIN_UID){const activity=roomData.lastActivityAt?.toMillis?.()||roomData.createdAt?.toMillis?.()||0;available.push({id:roomDoc.id,...roomData,playerCount:0,lastActivityMs:activity,inactiveForMs:activity?Date.now()-activity:0});}
             continue;
           }
           const memberRows=members.docs.map(d=>d.data());
@@ -4847,6 +4850,7 @@
         try{
           const game=await sbFetchMultiplayerPublic(roomId);
           if(!board.isConnected)return;
+          if(game.status==='finished'){setDoc(sbRoomPath(roomId),{status:'closed',closedAt:serverTimestamp()},{merge:true}).catch(()=>{});}
           if(game.status==='closed'){setDoc(sbRoomPath(roomId),{status:'closed',closedAt:serverTimestamp()},{merge:true}).catch(()=>{});result.innerHTML='<section class="sb-room-screen"><p class="sb-room-muted">Esta sala foi encerrada após 30 minutos sem presença.</p><button type="button" class="btn-pill-gold" onclick="showSequestroBiasLobby(\'entrar\')">Voltar às salas</button></section>';if(sbMultiplayerGamePollTimer){clearInterval(sbMultiplayerGamePollTimer);sbMultiplayerGamePollTimer=null;}return;}
           const participants=(game.participants||[]);
           const me=participants.find(p=>p.id===player.id);
