@@ -280,11 +280,13 @@ async function startFirestoreRoom(request, env, roomId) {
     player.publicHandle = safePublicHandle(profileHandle || player.handle);
     return player;
   }));
-  if (players.length < Number(room.minPlayers || 4)) return fail(`São necessários pelo menos ${Number(room.minPlayers || 4)} participantes.`);
-  if (players.length > Number(room.maxPlayers || 20)) return fail('A sala ultrapassou o limite de participantes.');
-  if (players.some(p => p.ready !== true || !Array.isArray(p.selectedNumbers) || p.selectedNumbers.length !== 5)) return fail('Todos os participantes precisam confirmar seus cinco números.');
+  if (players.length < 2) return fail('São necessários pelo menos 2 participantes.');
+  if (players.length > 15) return fail('A sala aceita no máximo 15 participantes.');
+  const allowedCounts = players.length === 2 ? [5, 10] : players.length === 3 ? [5, 7] : [5];
+  if (players.some(p => p.ready !== true || !Array.isArray(p.selectedNumbers) || !allowedCounts.includes(p.selectedNumbers.length))) return fail(players.length === 2 ? 'Com 2 participantes, cada pessoa escolhe 5 ou 10 cartas.' : players.length === 3 ? 'Com 3 participantes, cada pessoa escolhe 5 ou 7 cartas.' : 'Com 4 ou mais participantes, cada pessoa escolhe exatamente 5 cartas.');
+  if (players.some(p => p.selectedNumbers.length !== players[0].selectedNumbers.length)) return fail('Todos os participantes precisam usar a mesma quantidade de cartas nesta sala.');
   const allNumbers = players.flatMap(p => p.selectedNumbers.map(Number));
-  const maxNumber = Number(room.maxPlayers || 20) * 5;
+  const maxNumber = 75;
   if (allNumbers.some(n => !Number.isInteger(n) || n < 1 || n > maxNumber) || new Set(allNumbers).size !== allNumbers.length) return fail('Há números inválidos ou repetidos entre os participantes. Atualize a sala e confirme os números novamente.');
   const category = String(room.category || '');
   if (!['atores-asiaticos','atrizes-asiaticas','atores-ocidentais','atrizes-ocidentais'].includes(category)) return fail('Categoria de artistas da sala inválida.');
@@ -345,7 +347,8 @@ async function submitMultiplayerActions(request, env, roomId) {
   if (p.phase === 'normal') {
     if (actions.length !== 3 || types !== 'attack,defense,denunciation') return fail('Envie exatamente três ações: um ataque, uma defesa e uma denúncia.');
   } else {
-    if (actions.length !== 1) return fail('Na fase pau a pau, envie apenas uma jogada por vez.');
+    if (actions.length !== ownCards.length) return fail(`No mata-mata, envie uma jogada para cada uma das suas ${ownCards.length} cartas ativas.`);
+    if (new Set(sourceNumbers).size !== ownCards.length || sourceNumbers.some(n => !ownNumbers.has(n))) return fail('No mata-mata, use cada uma das suas cartas ativas exatamente uma vez.');
   }
   for (const a of actions) {
     const source = p.cards.find(c => c.number === Number(a.source));
@@ -360,7 +363,8 @@ async function submitMultiplayerActions(request, env, roomId) {
   await saveGame(env, game);
   const activeParticipants = p.participants.filter(x => p.cards.some(c => c.active && c.ownerId === x.id));
   const submittedCount = activeParticipants.filter(x => Array.isArray(p.pendingActions[x.id])).length;
-  return json({ok:true,submitted:true,submittedCount,participantCount:activeParticipants.length,allSubmitted:submittedCount===activeParticipants.length});
+  const allSubmitted = activeParticipants.every(x => Array.isArray(p.pendingActions[x.id]) && (p.phase !== 'final' || p.pendingActions[x.id].length === p.cards.filter(c => c.active && c.ownerId === x.id).length));
+  return json({ok:true,submitted:true,submittedCount,participantCount:activeParticipants.length,allSubmitted});
 }
 async function resolveMultiplayerRound(request, env, roomId) {
   const user = await authenticate(request);
@@ -371,7 +375,7 @@ async function resolveMultiplayerRound(request, env, roomId) {
   if (game.status === 'finished' || game.status === 'paused') return fail('Esta partida não pode avançar agora.');
   const activeParticipants = p.participants.filter(x => p.cards.some(c => c.active && c.ownerId === x.id));
   const pending = p.pendingActions || {};
-  if (activeParticipants.some(x => !Array.isArray(pending[x.id]) || (p.phase === 'final' && pending[x.id].length !== 1))) return fail('Ainda faltam jogadas de participantes.');
+  if (activeParticipants.some(x => !Array.isArray(pending[x.id]) || (p.phase === 'final' && pending[x.id].length !== p.cards.filter(c => c.active && c.ownerId === x.id).length))) return fail('Ainda faltam jogadas de todas as cartas sobreviventes.');
   const actions = activeParticipants.flatMap(x => pending[x.id]);
   if (!actions.length) return fail('Não há jogadas para resolver.');
   return processRound(game, env, roomId, actions, user.sub);
@@ -403,10 +407,11 @@ async function processRound(game, env, roomId, lines, actorUid) {
     if (actions.length !== expectedOwners.length * 3) return fail('A rodada contém ações a mais ou a menos.');
   } else {
     const activeOwners = p.participants.filter(owner => p.cards.some(c => c.active && c.ownerId === owner.id));
-    if (actions.length !== activeOwners.length) return fail('Na fase pau a pau, cada participante ativo deve enviar exatamente uma jogada.');
-    for (const owner of activeOwners) {
-      const ownerActions = actions.filter(a => p.cards.some(c => c.active && c.ownerId === owner.id && c.number === Number(a.source)));
-      if (ownerActions.length !== 1) return fail(`${owner.name}: envie apenas uma jogada usando uma das suas cartas ativas.`);
+    const activeCards = p.cards.filter(c => c.active);
+    if (actions.length !== activeCards.length) return fail('No mata-mata, cada carta sobrevivente precisa realizar exatamente uma jogada.');
+    for (const card of activeCards) {
+      const cardActions = actions.filter(a => Number(a.source) === Number(card.number));
+      if (cardActions.length !== 1) return fail(`A carta ${card.number} precisa realizar exatamente uma jogada no mata-mata.`);
     }
   }
   p.round += 1;
