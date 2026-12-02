@@ -4462,7 +4462,7 @@
         </main>`;
       const previouslyRevealed=new Set();
       const liveAnimationStyle=document.createElement('style');
-      liveAnimationStyle.textContent='.sb-live-reveal{transform-style:preserve-3d}.sb-live-reveal.is-revealing{animation:sbLiveRevealFlip 1.55s cubic-bezier(.2,.72,.22,1) both;z-index:4}@keyframes sbLiveRevealFlip{0%{transform:translateY(22vh) scale(.48) rotateY(0)}20%{transform:translateY(8vh) scale(1.08) rotateY(180deg)}42%{transform:translateY(0) scale(1.12) rotateY(360deg)}64%{transform:translateY(0) scale(1.1) rotateY(540deg)}82%{transform:translateY(0) scale(1.04) rotateY(720deg)}100%{transform:translateY(0) scale(1) rotateY(1080deg)}}';
+      liveAnimationStyle.textContent='.sb-live-reveal{transform-style:preserve-3d}.sb-live-reveal.is-revealing{animation:sbLiveRevealFlip 1.95s cubic-bezier(.2,.72,.22,1) both;z-index:4}@keyframes sbLiveRevealFlip{0%{transform:translateY(22vh) scale(.48) rotateY(0)}20%{transform:translateY(8vh) scale(1.08) rotateY(180deg)}42%{transform:translateY(0) scale(1.12) rotateY(360deg)}64%{transform:translateY(0) scale(1.1) rotateY(540deg)}82%{transform:translateY(0) scale(1.04) rotateY(720deg)}100%{transform:translateY(0) scale(1) rotateY(1080deg)}}';
       document.head.appendChild(liveAnimationStyle);
       const render = async () => {
         try {
@@ -4470,12 +4470,13 @@
           const box = document.getElementById('sbLivePublicCards');
           const root = document.getElementById('sbLivePublicRoot');
           if (!box || !root) return;
-          const liveCards = data.cards || [];
+          const allLiveCards=data.cards||[];
+          const revealEntries=Array.isArray(data.reveals)?data.reveals:[];
+          const liveCards=allLiveCards.filter(card=>data.status==='finished'||card.active||(()=>{const r=revealEntries.find(x=>Number(x.cardNumber)===Number(card.number));return Boolean(r&&!previouslyRevealed.has(String(data.round||0)+'|'+card.number+'|'+(r.resultType||'')));})());
           const columns = Math.max(1, Math.ceil(Math.sqrt(liveCards.length)));
           const rows = Math.max(1, Math.ceil(liveCards.length / columns));
           root.style.gridTemplateColumns = `repeat(${columns},minmax(0,1fr))`;
           root.style.gridTemplateRows = `repeat(${rows},minmax(0,1fr))`;
-          const revealEntries=Array.isArray(data.reveals)?data.reveals:[];
           const revealQueue=[];
           box.innerHTML = liveCards.map(card => {
             const back=card.back||'./jogos/jogo-1/verso1.png';
@@ -4485,8 +4486,8 @@
             if(justRevealed)previouslyRevealed.add(revealKey);
             const artSrc=reveal?sbActionArtForReveal(reveal.resultType,card.artistCategory):null;
             const actorSrc=reveal?.imageUrl||card.imageUrl||'';
-            const source=justRevealed&&artSrc?artSrc:(card.revealed&&card.imageUrl?card.imageUrl:back);
-            if(justRevealed&&artSrc)revealQueue.push({number:card.number,actorSrc,backSrc:back,keepActor:!card.active});
+            const source=justRevealed&&artSrc?artSrc:(data.status==='finished'?(card.imageUrl||back):(card.active?back:(card.revealed&&card.imageUrl?card.imageUrl:back)));
+            if(justRevealed&&artSrc)revealQueue.push({number:card.number,actorSrc,backSrc:back,keepActor:!card.active||data.status==='finished',removeAfter:!card.active&&data.status!=='finished'});
             const marked = card.marked ? 'border:2px solid #e34d61;' : 'border:1px solid rgba(255,255,255,.18);';
             const opacity = card.active ? '1' : '.78';
             return `<div class="sb-live-reveal${justRevealed&&artSrc?' is-revealing':''}" data-sb-live-reveal-card="${card.number}" style="min-width:0;min-height:0;overflow:hidden;border-radius:5px;background:#29293a;${marked}opacity:${opacity};display:grid;place-items:center"><img src="${sbSafeText(source || back)}" alt="Carta ${card.number}" style="width:100%;height:100%;object-fit:contain;display:block"></div>`;
@@ -4889,12 +4890,13 @@
           const me=participants.find(p=>p.id===player.id);
           const others=participants.filter(p=>p.id!==player.id);
           const split=Math.ceil(others.length/2),left=others.slice(0,split),right=others.slice(split);
-          const cards=(game.cards||[]).slice().sort((a,b)=>a.number-b.number);
+          const allCards=(game.cards||[]).slice().sort((a,b)=>a.number-b.number);
           const cardBacks=window.SEQUESTRO_BIAS_ASSETS?.cardBacks||['verso1.png','verso2.png','verso3.png','verso4.png'];
           if(window.__sbMpRevealRoom!==roomId){window.__sbMpRevealRoom=roomId;window.__sbMpRevealSeen=new Set();}
           const revealSeen=window.__sbMpRevealSeen||(window.__sbMpRevealSeen=new Set());
           const revealQueue=[];
           const reveals=Array.isArray(game.reveals)?game.reveals:[];
+          const cards=allCards.filter(c=>game.status==='finished'||c.active||(()=>{const r=reveals.find(x=>Number(x.cardNumber)===Number(c.number));return Boolean(r&&!revealSeen.has(String(game.round||0)+'|'+c.number+'|'+(r.resultType||'')));})());
           const cardHtml=cards.map(c=>{
             const backSrc='./jogos/jogo-1/'+cardBacks[(Number(c.number||1)-1)%cardBacks.length];
             const reveal=reveals.find(r=>Number(r.cardNumber)===Number(c.number));
@@ -4903,8 +4905,8 @@
             if(shouldAnimate)revealSeen.add(revealKey);
             const artSrc=reveal?sbActionArtForReveal(reveal.resultType,c.artistCategory):null;
             const actorSrc=reveal?.imageUrl||c.imageUrl||'';
-            const src=shouldAnimate&&artSrc?artSrc:(c.imageUrl||backSrc);
-            if(shouldAnimate&&artSrc)revealQueue.push({number:c.number,actorSrc,backSrc,keepActor:!c.active});
+            const src=shouldAnimate&&artSrc?artSrc:(game.status==='finished'?(c.imageUrl||backSrc):(c.active?backSrc:(c.imageUrl||backSrc)));
+            if(shouldAnimate&&artSrc)revealQueue.push({number:c.number,actorSrc,backSrc,keepActor:!c.active||game.status==='finished',removeAfter:!c.active&&game.status!=='finished'});
             return '<div class="sb-mp-card'+(c.active?'':' is-out')+(shouldAnimate&&artSrc?' is-revealing':'')+'" data-sb-reveal-card="'+c.number+'"><img loading="lazy" src="'+esc(src)+'" alt="Carta '+c.number+'"><b>'+String(c.number).padStart(2,'0')+'</b></div>';
           }).join('');
           const playerColors=['#f472b6','#60a5fa','#a78bfa','#34d399','#fbbf24','#fb7185','#22d3ee','#c084fc','#a3e635','#f97316','#818cf8','#2dd4bf'];
