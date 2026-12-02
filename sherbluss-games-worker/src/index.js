@@ -436,6 +436,7 @@ async function processRound(game, env, roomId, lines, actorUid) {
     p.marked = [...new Set(marked)];
     p.events.push('Uma denúncia correta revelou suspeitos.');
     p.lastCorrectReporter = Number(reporter);
+    p.lastCorrectReporterRound = p.round;
   }
   const protection = actions.find(a => a.type === 'defense' && Number(a.source) === policeCard.number);
   const protectedNo = protection ? Number(protection.target) : null;
@@ -451,12 +452,15 @@ async function processRound(game, env, roomId, lines, actorUid) {
     } else if (roles[target.number] === 'victim') {
       eliminate(target, 'victim'); eliminatedVictim = target.number;
       p.lastThiefEliminatedCard = target.number;
+      p.lastThiefEliminatedRound = p.round;
       p.events.push(`A carta ${target.number} foi eliminada.`);
     }
   }
   updateOwners(p);
   if (captured) {
-    const recoveredCard = p.lastCorrectReporter && p.lastThiefEliminatedCard
+    const recoveryWasImmediate = p.lastCorrectReporter && p.lastThiefEliminatedCard &&
+      Number(p.lastCorrectReporterRound) === p.round - 1 && Number(p.lastThiefEliminatedRound) === p.round - 1;
+    const recoveredCard = recoveryWasImmediate
       ? p.cards.find(c => c.number === Number(p.lastThiefEliminatedCard)) : null;
     const specialRecovery = Boolean(recoveredCard && !recoveredCard.active);
     if (specialRecovery) {
