@@ -4711,7 +4711,8 @@
             continue;
           }
           const memberRows=members.docs.map(d=>d.data());
-          const connectedCount=memberRows.filter(p=>p.connected===true).length;
+          const nowMs=Date.now();
+          const connectedCount=memberRows.filter(p=>p.connected===true&&((p.lastSeen?.toMillis?.()||p.lastActivityAt?.toMillis?.()||0)>nowMs-120000)).length;
           const lastSeenMs=memberRows.map(p=>p.lastSeen?.toMillis?.()||p.lastActivityAt?.toMillis?.()||0).filter(Boolean).reduce((a,b)=>Math.max(a,b),0);
           const roomInactiveSince=roomData.inactiveSince?.toMillis?.()||0;
           const activityMs=roomInactiveSince||lastSeenMs||roomData.lastActivityAt?.toMillis?.()||0;
