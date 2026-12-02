@@ -4728,7 +4728,7 @@
           if(lifecycle.closed){await setDoc(sbRoomPath(roomDoc.id),{status:'closed',closedAt:serverTimestamp()},{merge:true}).catch(()=>{});continue;}
           const members = await getDocs(sbPlayersPath(roomDoc.id));
           if (members.empty) {
-            if(auth.currentUser?.uid===ADMIN_UID){const activity=roomData.lastActivityAt?.toMillis?.()||0;available.push({id:roomDoc.id,...roomData,playerCount:0,lastActivityMs:activity,inactiveForMs:activity?Date.now()-activity:0,allDisconnected:true});}
+            if(auth.currentUser?.uid===ADMIN_UID){const activity=Number(lifecycle.lastSeenMs||0);available.push({id:roomDoc.id,...roomData,playerCount:0,lastActivityMs:activity,inactiveForMs:activity?Date.now()-activity:0,allDisconnected:true});}
             continue;
           }
           const memberRows=members.docs.map(d=>d.data());
@@ -4736,7 +4736,7 @@
           const connectedCount=memberRows.filter(p=>p.connected===true&&((p.lastSeen?.toMillis?.()||p.lastActivityAt?.toMillis?.()||0)>nowMs-120000)).length;
           const lastSeenMs=memberRows.map(p=>p.lastSeen?.toMillis?.()||p.lastActivityAt?.toMillis?.()||0).filter(Boolean).reduce((a,b)=>Math.max(a,b),0);
           const roomInactiveSince=roomData.inactiveSince?.toMillis?.()||0;
-          const activityMs=roomInactiveSince||lastSeenMs||roomData.lastActivityAt?.toMillis?.()||0;
+          const activityMs=roomInactiveSince||lastSeenMs;
           const allDisconnected=connectedCount===0;
           const inactiveForMs=allDisconnected&&activityMs?Date.now()-activityMs:0;
           available.push({id:roomDoc.id,...roomData,playerCount:members.size,lastActivityMs:activityMs,inactiveForMs,allDisconnected});
