@@ -1726,7 +1726,7 @@
     .sb-mp-card b{position:absolute;left:4px;top:4px;padding:2px 5px;border-radius:4px;background:rgba(5,15,35,.8);color:#fff;font-size:11px}
     .sb-mp-card.is-out{opacity:.55;filter:grayscale(.75)}
     .sb-mp-status{grid-column:1/-1;text-align:center;color:#dbe7fa;font-size:12px;margin:4px 0}
-    .sb-mp-action-panel{margin:10px 0 0;padding:10px;border:1px solid rgba(173,204,245,.38);border-radius:12px;background:rgba(7,20,48,.92);color:#f8fafc}
+    .sb-mp-action-panel{margin:10px 0 0;padding:10px;border:1px solid rgba(173,204,245,.38);border-radius:12px;background:rgba(7,20,48,.92);color:#f8fafc}\n    .sb-mp-final-notice{margin:0 0 10px;padding:9px;border:1px solid rgba(250,204,21,.65);border-radius:9px;background:rgba(92,65,8,.28);color:#fde68a;font-size:12px;line-height:1.45}
     .sb-mp-action-panel textarea{display:block;width:100%;min-height:88px;resize:vertical;padding:9px;border:1px solid rgba(173,204,245,.55);border-radius:8px;background:#0c1b3b;color:#fff;font:12px/1.5 system-ui,sans-serif}
     .sb-mp-action-panel button{border:1px solid rgba(255,210,140,.7);border-radius:8px;background:#14264a;color:#fff;padding:8px 12px;font-weight:700}
     .sb-mp-action-panel .sb-mp-action-status{font-size:12px;color:#dbe7fa;margin:7px 0}
@@ -4174,12 +4174,15 @@
         const remaining=Array.from({length:total},(_,i)=>i+1).filter(n=>!used.includes(n));
         for(let i=remaining.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[remaining[i],remaining[j]]=[remaining[j],remaining[i]];}
         let filled=0;
-        for(const item of participants){
-          if(typeof item==='string'){const idx=list.indexOf(item);list[idx]={name:item,numbers:remaining.splice(0,5)};filled++;continue;}
-          if(!(item.numbers||[]).length){item.numbers=remaining.splice(0,5);filled++;}
+        for(let index=0;index<participants.length;index++){
+          let item=participants[index];
+          if(typeof item==='string'){item={name:item,numbers:[]};list[index]=item;}
+          item.numbers=item.numbers||[];
+          const missing=5-item.numbers.length;
+          if(missing>0){item.numbers.push(...remaining.splice(0,missing));filled++;}
         }
-        if(remaining.length<0||participants.some(item=>(item.numbers||[]).length!==5)){
-          if(status)status.textContent='Não há cartas suficientes para distribuir cinco por participante.';
+        if(participants.some(item=>!(item.numbers||[]).length||item.numbers.length!==5)){
+          if(status)status.textContent='Não há cartas suficientes para completar cinco cartas por participante.';
           return;
         }
         window.sbLiveRenderParticipants();
@@ -4202,7 +4205,7 @@
       const textarea = document.getElementById('sbLiveChatPaste');
       if (textarea) textarea.value = list.slice(0, count).map(item => {
         if (typeof item === 'string') return item;
-        return item.name + (item.numbers?.length === 5 ? ' | ' + item.numbers.join(',') : '');
+        return item.name + (item.numbers?.length ? ' | ' + item.numbers.join(',') : '');
       }).join('\n');
       if (status) status.textContent = `${count} participantes salvos. Agora você pode criar a partida.`;
       return true;
@@ -4791,11 +4794,14 @@
             return '<div class="sb-mp-card'+(c.active?'':' is-out')+'"><img loading="lazy" src="'+esc(src)+'" alt="Carta '+c.number+'"><b>'+String(c.number).padStart(2,'0')+'</b></div>';
           }).join('');
           const playerHtml=p=>'<div class="sb-mp-player'+(p.id===player.id?' is-me':'')+(p.submitted?' is-submitted':'')+(p.actedLastRound?' is-acted':'')+'" title="'+esc(handle(p.name))+'">'+esc(handle(p.name))+'</div>';
+          const isFinal=game.phase==='final';
+          const activeCardCount=Number(game.activeCardCount||cards.filter(c=>c.active).length);
+          const activeParticipantCount=Number(game.activeParticipantCount||participants.filter(p=>p.active!==false).length);
+          const finalNotice=isFinal?'<div class="sb-mp-final-notice"><strong>Apenas '+activeCardCount+' cartas na mesa ('+activeParticipantCount+' participantes ativos).</strong><br>Só será possível enviar uma jogada por vez. Capriche na sua escolha e tente virar o jogo!</div>':'';
           const actionPanel=me&&me.submitted
-            ? '<div class="sb-mp-action-panel"><p class="sb-mp-action-status">Sua jogada foi enviada. Aguardando os outros participantes.</p><button type="button" onclick="sbMpEditActions()">Editar jogada</button></div>'
-            : '<div class="sb-mp-action-panel"><strong>Enviar sua jogada</strong><p class="sb-mp-action-status">Na rodada normal, escreva três linhas: ataque, defesa e denúncia. Ex.: 06 > 18 ataque</p><textarea id="sbMpActionInput" placeholder="06 > 18 ataque&#10;07 > 11 defesa&#10;08 > 20 denúncia"></textarea><div class="sb-mp-action-status" id="sbMpActionStatus"></div><button type="button" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">Enviar jogada</button></div>';
-          const isHost=game.hostUid===player.id;
-          const allSent=Number(game.submittedCount||0)>=participants.filter(p=>p.active!==false).length;
+            ? '<div class="sb-mp-action-panel">'+finalNotice+'<p class="sb-mp-action-status">Sua jogada foi enviada. Aguardando os outros participantes.</p><button type="button" onclick="sbMpEditActions()">Editar jogada</button></div>'
+            : '<div class="sb-mp-action-panel">'+finalNotice+'<strong>Enviar sua jogada</strong><p class="sb-mp-action-status">'+(isFinal?'Na fase pau a pau, escreva apenas uma ação. Ex.: 06 > 18 ataque':'Na rodada normal, escreva três linhas: ataque, defesa e denúncia. Ex.: 06 > 18 ataque')+'</p><textarea id="sbMpActionInput" placeholder="'+(isFinal?'06 > 18 ataque':'06 > 18 ataque&#10;07 > 11 defesa&#10;08 > 20 denúncia')+'"></textarea><div class="sb-mp-action-status" id="sbMpActionStatus"></div><button type="button" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">Enviar jogada</button></div>';
+          const allSent=Number(game.submittedCount||0)>=activeParticipantCount;
           const bottomName=me?'<div class="sb-mp-bottom-name'+(me.submitted?' is-submitted':'')+'">'+esc(handle(me.name))+'</div>':'';
           const hostControls=isHost?'<button type="button" '+(allSent?'':'disabled')+' onclick="sbMpResolveRound(\''+esc(roomId)+'\')">'+(allSent?'Resolver rodada':'Aguardando jogadas')+'</button>':'';
           const signature=JSON.stringify({status:game.status,round:game.round,phase:game.phase,cards:cards.map(c=>[c.number,c.active,c.revealed,c.imageUrl]),participants:participants.map(p=>[p.id,p.name,p.active,p.submitted,p.actedLastRound]),submitted:game.submittedCount});
