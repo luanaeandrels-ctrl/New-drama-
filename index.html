@@ -1658,6 +1658,16 @@
     .sb-room-wait-slot.is-ready{border-color:rgba(74,222,128,.7);background:rgba(20,72,65,.72)}
     .sb-room-wait-slot.is-empty{opacity:.48;border-style:dashed}
     .sb-room-wait-note{padding:10px 12px;border-radius:10px;background:rgba(4,16,39,.45);color:#dbe7fa;font-size:12px;text-align:center}
+    #sequestroBiasHome.sb-multiplayer-in-room>.sb-bias-hero,
+    #sequestroBiasHome.sb-multiplayer-in-room>.sb-bias-mode-grid,
+    #sbMultiplayerHome.sb-multiplayer-in-room>h4,
+    #sbMultiplayerHome.sb-multiplayer-in-room>p,
+    #sbMultiplayerHome.sb-multiplayer-in-room>.sb-bias-actions,
+    #sequestroBiasLobbyPanel.sb-multiplayer-in-room .sb-bias-lobby-box>h4,
+    #sequestroBiasLobbyPanel.sb-multiplayer-in-room .sb-bias-lobby-box>.sb-bias-actions,
+    #sequestroBiasLobbyPanel.sb-multiplayer-in-room .sb-room-code-entry,
+    #sequestroBiasLobbyPanel.sb-multiplayer-in-room .sb-bias-category-grid{display:none!important}
+    #sequestroBiasLobbyPanel.sb-multiplayer-in-room .sb-bias-lobby-box{padding:0;margin:0;border:0;background:transparent;box-shadow:none}
     .sb-room-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
     .sb-room-slot{min-height:112px;border:1px solid rgba(135,177,235,.48);border-radius:15px;background:#0d224c;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:7px;text-align:center;color:#f8fafc;font-size:11px;overflow:hidden}
     .sb-room-mini-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;width:100%;margin:7px 0}
@@ -3987,6 +3997,9 @@
     window.showSequestroBiasPanel = function(mode) {
       const panel = document.getElementById('sequestroBiasModePanel');
       if (!panel) return;
+      document.getElementById('sequestroBiasHome')?.classList.remove('sb-multiplayer-in-room');
+      document.getElementById('sbMultiplayerHome')?.classList.remove('sb-multiplayer-in-room');
+      document.getElementById('sequestroBiasLobbyPanel')?.classList.remove('sb-multiplayer-in-room');
       if (mode === 'live') {
         window.openSequestroBiasLiveAdmin();
         return;
@@ -4369,6 +4382,9 @@
     window.showSequestroBiasLobby = function(intent) {
       const panel = document.getElementById('sequestroBiasLobbyPanel');
       if (!panel) return;
+      panel.classList.remove('sb-multiplayer-in-room');
+      document.getElementById('sequestroBiasHome')?.classList.remove('sb-multiplayer-in-room');
+      document.getElementById('sbMultiplayerHome')?.classList.remove('sb-multiplayer-in-room');
       const categories = [
         ['atrizes-asiaticas', 'Atriz asiática'],
         ['atores-asiaticos', 'Ator asiático'],
@@ -4716,6 +4732,9 @@
       sbStopRoomListeners();
       if(sbRoomWaitingPollTimer){clearInterval(sbRoomWaitingPollTimer);sbRoomWaitingPollTimer=null;}
       sbCurrentRoomId=roomId;
+      document.getElementById('sequestroBiasHome')?.classList.add('sb-multiplayer-in-room');
+      document.getElementById('sbMultiplayerHome')?.classList.add('sb-multiplayer-in-room');
+      document.getElementById('sequestroBiasLobbyPanel')?.classList.add('sb-multiplayer-in-room');
       result.innerHTML='<p class="sb-room-muted">Conectando à sala...</p>';
       let roomData=null, playerDocs=[], boardStarted=false;
       const handleCache=new Map();
