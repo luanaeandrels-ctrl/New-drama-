@@ -134,7 +134,7 @@ function publicState(game) {
   };
 }
 function parseActionLine(line) {
-  const m = String(line).trim().match(/^(\d{1,3})\s*(?:>|→|-)\s*(\d{1,3})\s+(ataque|atacar|attack|defesa|defender|defense|den[uú]ncia|denunciar|denunciation|\\*|#|!)$/i);
+  const m = String(line).trim().match(/^(\d{1,3})\s*(?:>|→|-)\s*(\d{1,3})\s+(ataque|atacar|attack|defesa|defender|defense|den[uú]ncia|denunciar|denunciation|\\*denunciation|\*|#|!)$/i);
   if (!m) throw new Error(`Comando inválido: "${line}". Use: 06 > 18 ataque`);
   const kind = m[3].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const type = kind === '#' || kind.startsWith('ata') || kind === 'attack' ? 'attack' : kind === '*' || kind.startsWith('def') || kind === 'defense' ? 'defense' : 'denunciation';
@@ -257,7 +257,8 @@ function firestoreToken(request) {
 }
 function assetUrl(category, entry) {
   const folder = String(entry.folder || '');
-  const parts = [`jogos/jogo-1/${category}`];
+  const assetCategory = String(entry.sourceCategory || category);
+  const parts = [`jogos/jogo-1/${assetCategory}`];
   if (folder) parts.push(folder.replace(/^\/+|\/+$/g, ''));
   parts.push(String(entry.file || entry.src || ''));
   return SITE_ROOT + '/' + parts.join('/').split('/').map((part, i) => i < 3 ? part : encodeURIComponent(part)).join('/');
@@ -295,12 +296,16 @@ async function startFirestoreRoom(request, env, roomId) {
   const maxNumber = expectedPlayers * expectedCards;
   if (allNumbers.some(n => !Number.isInteger(n) || n < 1 || n > maxNumber) || new Set(allNumbers).size !== allNumbers.length) return fail('Há números inválidos ou repetidos entre os participantes. Atualize a sala e confirme os números novamente.');
   const category = String(room.category || '');
-  if (!['atores-asiaticos','atrizes-asiaticas','atores-ocidentais','atrizes-ocidentais'].includes(category)) return fail('Categoria de artistas da sala inválida.');
+  const allowedCategories = ['atores-asiaticos','atrizes-asiaticas','atores-ocidentais','atrizes-ocidentais','geral-misto'];
+  if (!allowedCategories.includes(category)) return fail('Categoria de artistas da sala inválida.');
   const manifestResponse = await fetch(`${SITE_ROOT}/jogos/jogo-1/manifest.json`, { cf: { cacheTtl: 300 } });
   if (!manifestResponse.ok) return fail('Não consegui carregar o manifesto de artistas do SherBluss.');
   const manifest = await manifestResponse.json();
   const includeMini = String(room.gameVersion || '') === '1.0-mini';
-  const pool = (manifest.categories?.[category] || []).filter(x => includeMini || !x.miniDrama);
+  const pool = category === 'geral-misto'
+    ? ['atrizes-asiaticas','atores-asiaticos','atrizes-ocidentais','atores-ocidentais'].flatMap(sourceCategory =>
+        (manifest.categories?.[sourceCategory] || []).filter(x => includeMini || !x.miniDrama).map(x => ({ ...x, sourceCategory })))
+    : (manifest.categories?.[category] || []).filter(x => includeMini || !x.miniDrama);
   if (pool.length < allNumbers.length) return fail(`A categoria ${category} tem ${pool.length} artistas disponíveis, mas esta sala precisa de ${allNumbers.length}. Adicione imagens ao manifesto antes de iniciar.`);
   const shuffled = pool.slice().sort(() => Math.random() - 0.5);
   const cards = [];
