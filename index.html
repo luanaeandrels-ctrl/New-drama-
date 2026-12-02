@@ -4335,7 +4335,24 @@
       const q = query(collection(db,SB_ROOMS_COLLECTION),
         where('category','==',category),where('status','==','waiting'));
       const snap = await getDocs(q);
-      return snap.docs.map(d => ({id:d.id,...d.data()}));
+      const available = [];
+      // Fecha apenas salas antigas que comprovadamente não têm nenhum participante.
+      // Salas com jogadores nunca são encerradas por esta verificação.
+      for (const roomDoc of snap.docs) {
+        try {
+          const members = await getDocs(sbPlayersPath(roomDoc.id));
+          if (members.empty) {
+            await updateDoc(sbRoomPath(roomDoc.id), {status:'closed', playerCount:0, closedAt:serverTimestamp()});
+            continue;
+          }
+          available.push({id:roomDoc.id,...roomDoc.data(),playerCount:members.size});
+        } catch (cleanupError) {
+          // Se não for possível confirmar os membros, não mexe na sala.
+          console.warn('Não foi possível verificar a sala '+roomDoc.id+'; mantendo-a aberta.', cleanupError);
+          available.push({id:roomDoc.id,...roomDoc.data()});
+        }
+      }
+      return available;
     }
 
     window.selectSequestroBiasCategory = async function(intent,category,label) {
@@ -4533,11 +4550,34 @@
     window.leaveSequestroBiasLocalRoom=async function(roomId){
       try{
         const player=sbRoomPlayer();
-        await deleteDoc(doc(db,SB_ROOMS_COLLECTION,roomId,'players',player.id));
-        const roomSnap=await getDoc(sbRoomPath(roomId));
-        if(roomSnap.exists()&&roomSnap.data().hostUid===player.id)await deleteDoc(sbRoomPath(roomId));
-      }catch(error){console.error(error);}
-      sbStopRoomListeners();sbCurrentRoomId=null;sbCurrentRoomData=null;sbSelectedLocalPhotos=[];
+        const roomRef=sbRoomPath(roomId);
+        const ownPlayerRef=doc(db,SB_ROOMS_COLLECTION,roomId,'players',player.id);
+        await deleteDoc(ownPlayerRef);
+        const roomSnap=await getDoc(roomRef);
+        if(roomSnap.exists()){
+          const room=roomSnap.data();
+          const remainingSnap=await getDocs(sbPlayersPath(roomId));
+          const remaining=remainingSnap.docs.map(d=>({uid:d.id,...d.data()}));
+          if(remaining.length===0){
+            // A sala fica marcada como encerrada para não deixar documentos órfãos.
+            await updateDoc(roomRef,{status:'closed',playerCount:0,closedAt:serverTimestamp()});
+          }else if(room.hostUid===player.id){
+            // O anfitrião saiu, mas a partida/sala continua com os demais.
+            const nextHost=remaining.slice().sort((a,b)=>{
+              const ta=a.joinedAt?.toMillis?.()||0;
+              const tb=b.joinedAt?.toMillis?.()||0;
+              return ta-tb || String(a.uid).localeCompare(String(b.uid));
+            })[0];
+            await updateDoc(roomRef,{hostUid:nextHost.uid,playerCount:remaining.length});
+          }else{
+            await updateDoc(roomRef,{playerCount:remaining.length});
+          }
+        }
+      }catch(error){
+        console.error('Não foi possível concluir a saída da sala:',error);
+        alert('Sua saída foi iniciada, mas o Firestore não confirmou todas as atualizações. Confira a conexão e as regras publicadas.');
+      }
+      sbStopRoomListeners();sbCurrentRoomId=null;sbCurrentRoomData=null;sbCurrentRoomPlayers=[];sbSelectedLocalPhotos=[];
       window.showSequestroBiasLobby('entrar');
     };
 
