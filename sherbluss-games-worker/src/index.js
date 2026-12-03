@@ -665,6 +665,7 @@ async function resolveMultiplayerRound(request, env, roomId) {
   return processRound(game, env, roomId, actions, user.sub);
 }
 async function processRound(game, env, roomId, lines, actorUid) {
+  if (game.status === 'closed') return fail('Esta sala foi encerrada.');
   if (game.status === 'finished') return fail('A partida já terminou.');
   if (game.status === 'paused') return fail('A partida está pausada porque não há participantes elegíveis para realocar os papéis.');
   if (!lines.length) return fail('Cole os comandos da rodada.');
@@ -880,11 +881,23 @@ export default {
         const game = await adminGame(request, env, admin[1]);
         return json({ ok: true, ...publicState(game), participants: game.private.participants, roles: game.private.roles, events: game.private.events, lastActions: game.private.lastActions, adminCards: game.private.cards.slice().sort((a,b)=>Number(a.number)-Number(b.number)).map(c => ({ number: c.number, ownerId: c.ownerId, ownerName: c.ownerName, imageUrl: c.imageUrl, back: c.back, active: c.active, revealed: c.revealed, revealedRole: c.revealedRole })) });
       }
+      const closeLive = path.match(/^\/api\/sequestro-bias\/live\/([A-Z0-9]+)\/close$/i);
+      if (closeLive && request.method === 'POST') {
+        const game = await adminGame(request, env, closeLive[1]);
+        if (game.status !== 'closed') {
+          game.status = 'closed';
+          game.private.phase = 'closed';
+          game.private.events.push('Live encerrada pela administração principal.');
+          await saveGame(env, game);
+        }
+        return json({ ok: true, closed: true });
+      }
       const round = path.match(/^\/api\/sequestro-bias\/live\/([A-Z0-9]+)\/round$/i);
       if (round && request.method === 'POST') return await submitRound(request, env, round[1]);
       const reset = path.match(/^\/api\/sequestro-bias\/live\/([A-Z0-9]+)\/reset$/i);
       if (reset && request.method === 'POST') {
         const game = await adminGame(request, env, reset[1]);
+        if (game.status === 'closed') return fail('Esta sala foi encerrada e não pode ser reiniciada.');
         const p = game.private;
         p.cards = makeCards(p.participants,p.cardsPerPlayer||5); p.roles = assignRoles(p.cards); p.round = 0; p.phase = 'normal'; p.marked = []; p.events = ['Partida reiniciada.']; p.ranking = null; p.lastActions = []; p.lastCorrectReporter = null; p.lastCorrectReporterOwner=null;p.lastReveals=[];p.lastRevealAt=0;p.stolenCardsByOwner={};
         game.status = 'waiting'; await saveGame(env, game); return json({ ok: true, message: 'Partida reiniciada.' });

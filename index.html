@@ -3807,7 +3807,10 @@
   <section id="fullGameStageOverlay">
     <div class="full-game-topbar">
       <span class="section-title" id="fullGameStageTitle">SherBluss</span>
-      <button type="button" class="btn-pill-gold" onclick="collapseFullGameStage()">Voltar</button>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button type="button" class="btn-pill-gold" id="sbLiveCloseRoomButton" hidden style="display:none" onclick="sbLiveCloseCurrentRoom()">Fechar sala</button>
+        <button type="button" class="btn-pill-gold" onclick="collapseFullGameStage()">Voltar</button>
+      </div>
     </div>
     <div id="fullGameMountBody"></div>
   </section>
@@ -4230,6 +4233,9 @@
 
     window.collapseFullGameStage = function() {
       pauseAllVideos();
+      const liveCloseButton=document.getElementById('sbLiveCloseRoomButton');
+      if(liveCloseButton){liveCloseButton.hidden=true;liveCloseButton.style.display='none';liveCloseButton.disabled=false;}
+      if(window.__sbLiveAdminRefreshTimer){clearInterval(window.__sbLiveAdminRefreshTimer);window.__sbLiveAdminRefreshTimer=null;}
       const stageBody = document.getElementById('fullGameMountBody');
       if (activeExpandedDayKey && stageBody) {
         const mountEl = document.getElementById('mount-' + activeExpandedDayKey);
@@ -4370,8 +4376,7 @@
             <h2>📺 Painel independente da Live</h2>
             <p>Esta área é separada do Multiplayer. Cole os nomes do chat, escolha a quantidade e controle a transmissão por aqui.</p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
-              <button type="button" class="btn-pill-gold" onclick="openSequestroBias()">← Voltar ao Sequestro de BIAS</button>
-              <label for="sbLiveCategory" style="display:flex;gap:6px;align-items:center;color:#f2d9a5;font-size:12px">Categoria
+remove redundant live back button              <label for="sbLiveCategory" style="display:flex;gap:6px;align-items:center;color:#f2d9a5;font-size:12px">Categoria
                 <select id="sbLiveCategory" onchange="sbLiveRenderParticipants()" style="max-width:175px;width:auto;padding:7px 9px;border:1px solid rgba(210,177,112,.5);border-radius:8px;background:#182342;color:#fff;font-size:12px">
                   <option value="geral-misto">Geral</option><option value="atores-asiaticos">Atores Asiáticos</option><option value="atrizes-asiaticas">Atrizes Asiáticas</option><option value="atores-ocidentais">Atores Ocidentais</option><option value="atrizes-ocidentais">Atrizes Ocidentais</option>
                 </select>
@@ -4395,8 +4400,7 @@
                 <input id="sbLiveNameInput" type="text" autocomplete="off" placeholder="Ex.: GPT 1,4,7,8,3" onkeydown="if(event.key==='Enter'){event.preventDefault();sbLiveAddParticipant();}">
               </div>
               <div class="sb-live-entry-actions">
-                <button type="button" class="btn-pill-gold" onclick="sbLiveAddParticipant()">Adicionar nome e números</button>
-                <button type="button" class="btn-pill-gold" onclick="sbLiveDistributeRemaining()">Distribuir cartas restantes</button>
+remove redundant add button                <button type="button" class="btn-pill-gold" id="sbLiveDistributeButton" onclick="sbLiveDistributeRemaining()">Distribuir cartas restantes</button>
                 
                 <span id="sbLiveParticipantCounter">0 participantes adicionados</span>
               </div>
@@ -4420,8 +4424,7 @@
               <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
                 <label for="sbLiveBoardSize">Tamanho do quadro público <strong id="sbLiveBoardSizeValue">90%</strong></label>
                 <input id="sbLiveBoardSize" type="number" min="40" max="100" value="90" oninput="sbLiveUpdateBoardSize(this.value)" style="width:76px;min-width:76px;max-width:76px">
-                <button type="button" class="btn-pill-gold" onclick="sbLiveRefreshAdmin()">Atualizar estado</button>
-                <button type="button" class="btn-pill-gold" onclick="sbLiveReset()">Reiniciar partida</button>
+remove manual refresh button                <button type="button" class="btn-pill-gold" onclick="sbLiveReset()">Reiniciar partida</button>
               </div>
               <label for="sbLiveCommands" style="display:block;margin-top:14px">Comandos da rodada</label>
               <textarea id="sbLiveCommands" rows="8" style="width:100%;box-sizing:border-box" placeholder="06 > 18 *, 07 > 11 #, 08 > 20 !"></textarea>
@@ -4432,6 +4435,13 @@
             </div>
           </section>
         </main>`;
+      const liveCloseButton=document.getElementById('sbLiveCloseRoomButton');
+      if(liveCloseButton){liveCloseButton.hidden=!window.__sbLiveRoomId;liveCloseButton.style.display=window.__sbLiveRoomId?'inline-flex':'none';liveCloseButton.disabled=false;}
+      if(window.__sbLiveAdminRefreshTimer)clearInterval(window.__sbLiveAdminRefreshTimer);
+      window.__sbLiveAdminRefreshTimer=setInterval(()=>{
+        if(document.getElementById('sbLiveIndependentScreen'))window.sbLiveRefreshAdmin();
+        else{clearInterval(window.__sbLiveAdminRefreshTimer);window.__sbLiveAdminRefreshTimer=null;}
+      },2500);
     };
 
     window.__sbLiveParticipants = window.__sbLiveParticipants || [];
@@ -4486,11 +4496,11 @@
       if (controls && list.length) controls.hidden = false;
       const details = document.getElementById('sbLivePrivateDetails');
       if (details && !window.__sbLiveRoomId) {
-        const people = list.map(item => {
+        const people = list.map((item,index) => {
           const name = typeof item === 'string' ? item : item.name;
           const numbers = typeof item === 'string' ? [] : (item.numbers || []);
           const shown = numbers.length ? numbers.map(n=>String(n).padStart(2,'0')).join(' · ') : 'Sem cartas escolhidas';
-          return `<div class="sb-live-private-person"><strong>${sbSafeText(name)}</strong><span>${sbSafeText(shown)}</span></div>`;
+          return `<div class="sb-live-private-person"><strong>${sbSafeText(name)}</strong><span>${sbSafeText(shown)}</span><button type="button" aria-label="Remover participante" title="Remover participante" onclick="sbLiveRemoveParticipant(${index})" style="margin-left:auto;flex:0 0 auto;border:0;background:transparent;color:#f4d28b;font-size:18px;line-height:1;cursor:pointer;padding:0 4px">×</button></div>`;
         }).join('');
         details.innerHTML = `<div class="sb-live-private-layout"><section class="sb-live-private-map"><h4>Mapa privado de participantes</h4><div class="sb-live-private-people">${people || '<span>Adicione participantes para preencher o mapa.</span>'}</div></section><section class="sb-live-private-history"><h4>Histórico da rodada</h4><div><span>A partida ainda não começou.</span></div></section></div>`;
       }
@@ -4499,7 +4509,9 @@
     };
 
     window.sbLiveRemoveParticipant = function(index) {
-      window.__sbLiveParticipants.splice(index, 1);
+      const list=window.__sbLiveParticipants||[];
+      if(!Number.isInteger(Number(index))||Number(index)<0||Number(index)>=list.length)return;
+      list.splice(Number(index),1);
       window.sbLiveRenderParticipants();
     };
 
@@ -4507,7 +4519,9 @@
       const list=window.__sbLiveParticipants||[];
       const count=Number(document.getElementById('sbLiveCount')?.value||4);
       const status=document.getElementById('sbLiveAdminStatus');
+      const button=document.getElementById('sbLiveDistributeButton');
       if(list.length<count){if(status)status.textContent='Adicione os participantes antes de distribuir as cartas.';return;}
+      if(button)button.disabled=true;
       try{
         if(status)status.textContent='Contando cartas disponíveis e distribuindo os números restantes…';
         const includeMiniDrama=!!document.getElementById('sbLiveIncludeMiniDrama')?.checked;
@@ -4545,6 +4559,7 @@
         window.sbLiveRenderParticipants();
         if(status)status.textContent=filled+' participante(s) receberam números aleatórios. As escolhas manuais foram preservadas.';
       }catch(error){if(status)status.textContent=error.message||'Não foi possível distribuir as cartas.';}
+      finally{if(button)button.disabled=false;}
     };
 
     window.sbLiveSaveParticipants = function() {
@@ -4649,6 +4664,10 @@
         const chatWithPhotos = await sbLiveAttachUploadedPhotos(chatText, count, includeMiniDrama, cardsPerPlayer);
         const result = await sbCallGameWorker('/api/sequestro-bias/live/create', { participantCount: count, cardsPerPlayer, chatText: chatWithPhotos });
         window.__sbLiveRoomId = result.roomId;
+        const liveCloseButton=document.getElementById('sbLiveCloseRoomButton');
+        if(liveCloseButton){liveCloseButton.hidden=false;liveCloseButton.style.display='inline-flex';liveCloseButton.disabled=false;}
+        const liveControls=document.getElementById('sbLiveControls');
+        if(liveControls)liveControls.querySelectorAll('button,input,textarea,select').forEach(control=>control.disabled=false);
         const publicUrl = sbLivePublicUrl(result.roomId, 90);
         const links = document.getElementById('sbLiveLinks');
         links.innerHTML = `<p><strong>Partida criada:</strong> ${sbSafeText(result.roomId)}</p><p><a href="${sbSafeText(publicUrl)}" target="_blank" rel="noopener">Abrir quadro público da transmissão</a></p><p><button type="button" class="btn-pill-gold" onclick="sbLiveCopyPublicLink()">Copiar link público</button></p>`;
@@ -4745,8 +4764,10 @@
     }
 
     window.sbLiveRefreshAdmin = async function() {
+      if(window.__sbLiveAdminRefreshBusy)return;
       const roomId = window.__sbLiveRoomId;
       if (!roomId) return;
+      window.__sbLiveAdminRefreshBusy=true;
       const summary = document.getElementById('sbLiveSummary');
       const details = document.getElementById('sbLivePrivateDetails');
       try {
@@ -4812,6 +4833,8 @@
 
       } catch (error) {
         if (summary) summary.textContent = error.message || 'Não foi possível atualizar a partida.';
+      } finally {
+        window.__sbLiveAdminRefreshBusy=false;
       }
     };
 
@@ -4834,6 +4857,25 @@
       }
     };
 
+    window.sbLiveCloseCurrentRoom = async function() {
+      const roomId=window.__sbLiveRoomId;
+      const status=document.getElementById('sbLiveAdminStatus');
+      const button=document.getElementById('sbLiveCloseRoomButton');
+      if(!roomId){if(status)status.textContent='Crie uma partida antes de fechar a sala.';return;}
+      if(!confirm('Encerrar esta Live? O quadro público deixará de aceitar novas jogadas.'))return;
+      if(button)button.disabled=true;
+      try{
+        await sbCallGameWorker(`/api/sequestro-bias/live/${encodeURIComponent(roomId)}/close`,{});
+        if(status)status.textContent='Sala encerrada.';
+        await sbLiveRefreshAdmin();
+        const controls=document.getElementById('sbLiveControls');
+        if(controls)controls.querySelectorAll('button,input,textarea,select').forEach(control=>{if(control.id!=='sbLiveBoardSize')control.disabled=true;});
+      }catch(error){
+        if(status)status.textContent=error.message||'Não foi possível fechar a sala.';
+        if(button)button.disabled=false;
+      }
+    };
+
     window.sbLiveReset = async function() {
       const roomId = window.__sbLiveRoomId;
       if (!roomId || !confirm('Tem certeza de que deseja reiniciar esta partida? Os resultados atuais serão substituídos.')) return;
@@ -4841,6 +4883,10 @@
       try {
         await sbCallGameWorker(`/api/sequestro-bias/live/${encodeURIComponent(roomId)}/reset`, {});
         if (status) status.textContent = 'Partida reiniciada.';
+        const controls=document.getElementById('sbLiveControls');
+        if(controls)controls.querySelectorAll('button,input,textarea,select').forEach(control=>control.disabled=false);
+        const closeButton=document.getElementById('sbLiveCloseRoomButton');
+        if(closeButton)closeButton.disabled=false;
         await sbLiveRefreshAdmin();
       } catch (error) {
         if (status) status.textContent = error.message || 'Não foi possível reiniciar a partida.';
@@ -5434,7 +5480,6 @@
       if(!confirm('Fechar esta sala de verdade? Todos serão desconectados e a sala deixará de aparecer na lista.'))return;
       try{
         await sbCallGameWorker('/api/sequestro-bias/rooms/'+encodeURIComponent(roomId)+'/close',{});
-        await setDoc(sbRoomPath(roomId),{status:'closed',closedAt:serverTimestamp(),closedBy:auth.currentUser.uid},{merge:true});
         if(category&&label)await window.selectSequestroBiasCategory('entrar',category,label);
       }catch(error){console.error(error);alert(error.message||'Não foi possível fechar a sala. Verifique a conexão e as permissões.');}
     };
@@ -5788,7 +5833,7 @@
             <p class="sb-room-muted">Você já está dentro da sala do jogo. Ela começa quando todos os participantes presentes confirmarem.</p>
             <div class="sb-room-wait-grid">${waitingSlots}</div>${duoInviteHtml}
             <div class="sb-room-wait-note">${readyCount} de ${playerDocs.length} participantes confirmaram. ${allJoinedReady?'A anfitriã já pode iniciar a partida.':'Aguardando os outros participantes…'}</div>
-            ${player.id===roomData.hostUid?`<div class="sb-bias-actions"><button class="btn-pill-gold" type="button" ${allJoinedReady?'':'disabled'} onclick="startSequestroBiasFirestoreRoom('${roomId}')">${allJoinedReady?'Iniciar partida':'Aguardando confirmações'}</button><button class="btn-pill-gold" type="button" onclick="leaveSequestroBiasLocalRoom('${roomId}')">Sair da sala</button></div>`:`<div class="sb-bias-actions"><button class="btn-pill-gold" type="button" onclick="leaveSequestroBiasLocalRoom('${roomId}')">Sair da sala</button></div>`}
+            ${player.id===roomData.hostUid?`<div class="sb-bias-actions"><button class="btn-pill-gold" type="button" ${allJoinedReady?'':'disabled'} onclick="startSequestroBiasFirestoreRoom('${roomId}',this)">${allJoinedReady?'Iniciar partida':'Aguardando confirmações'}</button><button class="btn-pill-gold" type="button" onclick="leaveSequestroBiasLocalRoom('${roomId}')">Sair da sala</button></div>`:`<div class="sb-bias-actions"><button class="btn-pill-gold" type="button" onclick="leaveSequestroBiasLocalRoom('${roomId}')">Sair da sala</button></div>`}
           </section>`;
           return;
         }
@@ -5858,30 +5903,17 @@
       }catch(error){console.error(error);alert('Não foi possível salvar seus números no Firestore.');}
     };
 
-    window.startSequestroBiasFirestoreRoom=async function(roomId){
+    window.startSequestroBiasFirestoreRoom=async function(roomId,button){
+      if(button)button.disabled=true;
       try{
-        const roomSnap=await getDoc(sbRoomPath(roomId));
-        if(!roomSnap.exists()||roomSnap.data().hostUid!==auth.currentUser?.uid)throw new Error('Somente o criador pode iniciar esta sala.');
-        const playersSnap=await getDocs(sbPlayersPath(roomId));
-        const players=playersSnap.docs.map(d=>d.data());
-        const room=roomSnap.data();
-        const cardsEach=Number(room.cardsPerPlayer||sbCardsPerPlayer(players.length));
-        if(room.mode==='duo'){
-          const teamCounts=new Map();
-          players.forEach(p=>{const id=String(p.teamId||'');if(/^team[1-7]$/.test(id))teamCounts.set(id,(teamCounts.get(id)||0)+1);});
-          const expectedTeams=Number(room.maxPlayers)/2;
-          if(![4,6,8,10,12,14].includes(Number(room.maxPlayers))||players.length!==Number(room.maxPlayers)||teamCounts.size!==expectedTeams||Array.from(teamCounts.values()).some(count=>count!==2))throw new Error('Para jogar em dupla, a sala precisa estar completa, com exatamente duas pessoas em cada equipe.');
-        }
-        if(players.length<2)throw new Error('São necessários pelo menos 2 participantes.');
-        if(players.length!==Number(room.maxPlayers||players.length))throw new Error('A sala precisa estar completa antes de iniciar.');
-        if(players.some(p=>p.ready!==true||!Array.isArray(p.selectedNumbers)||p.selectedNumbers.length!==cardsEach))throw new Error('Todos precisam confirmar exatamente '+cardsEach+' números.');
+        // O Worker valida anfitriã, participantes, equipes e números com os dados atuais.
         await sbCallGameWorker('/api/sequestro-bias/rooms/'+encodeURIComponent(roomId)+'/start',{});
-        // O painel dos outros celulares também consulta o Worker, caso a regra do Firestore
-        // impeça a atualização do status da sala para active.
+        // A partida já iniciou no Worker; o status do Firestore é apenas uma atualização auxiliar.
         try{await updateDoc(sbRoomPath(roomId),{status:'active',startedAt:serverTimestamp()});}
-        catch(statusError){console.warn('A partida iniciou no Worker; o status do Firestore não foi atualizado. Os outros celulares detectarão a partida pelo Worker.',statusError);}
+        catch(statusError){console.warn('A partida iniciou no Worker; o status do Firestore não foi atualizado.',statusError);}
         await window.renderSequestroBiasLocalRoom(roomId);
       }catch(error){console.error(error);alert(error.message||'Não foi possível iniciar a partida.');}
+      finally{if(button)button.disabled=false;}
     };
 
     window.leaveSequestroBiasLocalRoom=async function(roomId){
