@@ -257,6 +257,164 @@ async function createLive(request, env) {
   return json({ ok: true, roomId, participantCount: count, cards: cards.length }, 201);
 }
 const FIRESTORE_ROOT = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents`;
+
+const GAME_AUTH_API = 'https://identitytoolkit.googleapis.com/v1';
+let serviceTokenCache = { token: '', expires: 0 };
+function b64url(bytes) {
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+function utf8b64url(value) { return b64url(enc.encode(value)); }
+function normalizeGameHandle(value) {
+  const handle = String(value || '').trim().replace(/^@+/, '').toLowerCase();
+  if (!/^[a-z0-9._]{3,20}$/.test(handle)) throw Object.assign(new Error('O @ deve ter de 3 a 20 caracteres: letras, números, ponto ou underline.'), { status: 400 });
+  return handle;
+}
+function requireGameAuthConfig(env) {
+  if (!env.GAME_FIREBASE_API_KEY) throw Object.assign(new Error('O Worker ainda não está configurado com GAME_FIREBASE_API_KEY.'), { status: 503 });
+}
+async function identityToolkit(env, method, body) {
+  requireGameAuthConfig(env);
+  const response = await fetch(GAME_AUTH_API + '/' + method + '?key=' + encodeURIComponent(env.GAME_FIREBASE_API_KEY), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const code = data.error?.message || '';
+    const messages = {
+      EMAIL_EXISTS: 'Este e-mail já possui uma conta.',
+      INVALID_EMAIL: 'E-mail inválido.',
+      WEAK_PASSWORD: 'A senha precisa ter pelo menos 6 caracteres.',
+      INVALID_LOGIN_CREDENTIALS: 'E-mail/@ ou senha incorretos.',
+      EMAIL_NOT_FOUND: 'E-mail/@ ou senha incorretos.',
+      INVALID_PASSWORD: 'E-mail/@ ou senha incorretos.',
+      USER_DISABLED: 'Esta conta está desativada.'
+    };
+    throw Object.assign(new Error(messages[code] || 'Não foi possível concluir a autenticação.'), { status: code === 'EMAIL_EXISTS' ? 409 : 400 });
+  }
+  return data;
+}
+function privateKeyPemToDer(pem) {
+  const clean = String(pem || '').replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, '');
+  if (!clean) throw new Error('FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY não configurada.');
+  return Uint8Array.from(atob(clean), c => c.charCodeAt(0));
+}
+async function serviceAccountAccessToken(env) {
+  if (serviceTokenCache.token && serviceTokenCache.expires > Date.now() + 60000) return serviceTokenCache.token;
+  if (!env.FIREBASE_SERVICE_ACCOUNT_EMAIL || !env.FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY) {
+    throw Object.assign(new Error('O Worker precisa das credenciais administrativas do Firebase para registrar a proteção da conta.'), { status: 503 });
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const header = utf8b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claim = utf8b64url(JSON.stringify({
+    iss: env.FIREBASE_SERVICE_ACCOUNT_EMAIL,
+    scope: 'https://www.googleapis.com/auth/datastore',
+    aud: 'https://oauth2.googleapis.com/token',
+    iat: now, exp: now + 3600
+  }));
+  const unsigned = header + '.' + claim;
+  const key = await crypto.subtle.importKey('pkcs8', privateKeyPemToDer(env.FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, enc.encode(unsigned));
+  const assertion = unsigned + '.' + b64url(new Uint8Array(signature));
+  const response = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.access_token) throw Object.assign(new Error('Não foi possível obter acesso administrativo ao Firestore.'), { status: 503 });
+  serviceTokenCache = { token: data.access_token, expires: Date.now() + Number(data.expires_in || 3600) * 1000 };
+  return serviceTokenCache.token;
+}
+async function setGameOnlyMarker(env, uid) {
+  const token = await serviceAccountAccessToken(env);
+  const url = FIRESTORE_ROOT + '/game_only_accounts/' + encodeURIComponent(uid) + '?updateMask.fieldPaths=accountType&updateMask.fieldPaths=uid&updateMask.fieldPaths=createdAt';
+  const response = await fetch(url, {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: {
+      accountType: { stringValue: 'game_only' },
+      uid: { stringValue: uid },
+      createdAt: { timestampValue: new Date().toISOString() }
+    } })
+  });
+  if (!response.ok) throw Object.assign(new Error('A conta foi criada, mas não foi possível registrar sua proteção no Firestore. Não entre nos recursos sociais até a configuração ser corrigida.'), { status: 503 });
+}
+async function ensureGameAccountsTable(env) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS game_accounts (uid TEXT PRIMARY KEY, email TEXT NOT NULL COLLATE NOCASE, handle TEXT NOT NULL, handle_lower TEXT NOT NULL UNIQUE, account_type TEXT NOT NULL CHECK(account_type IN ('game_only','social')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+  await env.DB.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_game_accounts_email ON game_accounts(email COLLATE NOCASE)').run();
+}
+async function gameAccountByHandle(env, handleLower) {
+  await ensureGameAccountsTable(env);
+  return env.DB.prepare('SELECT uid,email,handle,handle_lower,account_type FROM game_accounts WHERE handle_lower=?').bind(handleLower).first();
+}
+async function gameAccountByEmail(env, email) {
+  await ensureGameAccountsTable(env);
+  return env.DB.prepare('SELECT uid,email,handle,handle_lower,account_type FROM game_accounts WHERE email=? COLLATE NOCASE').bind(String(email || '').trim()).first();
+}
+async function gameAuthRegister(request, env) {
+  const body = await request.json().catch(() => ({}));
+  const email = String(body.email || '').trim().toLowerCase();
+  const password = String(body.password || '');
+  const handleLower = normalizeGameHandle(body.handle);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('Informe um e-mail válido.');
+  if (password.length < 6) return fail('A senha precisa ter pelo menos 6 caracteres.');
+  await ensureGameAccountsTable(env);
+  if (await gameAccountByHandle(env, handleLower)) return fail('Este @ já está em uso. Escolha outro.', 409);
+  if (await gameAccountByEmail(env, email)) return fail('Este e-mail já está vinculado a uma conta de jogos.', 409);
+  const auth = await identityToolkit(env, 'accounts:signUp', { email, password, returnSecureToken: true });
+  try {
+    await env.DB.prepare("INSERT INTO game_accounts(uid,email,handle,handle_lower,account_type) VALUES(?,?,?,?, 'game_only')").bind(auth.localId, email, '@' + handleLower, handleLower).run();
+    await setGameOnlyMarker(env, auth.localId);
+  } catch (error) {
+    await env.DB.prepare('DELETE FROM game_accounts WHERE uid=?').bind(auth.localId).run().catch(() => {});
+    throw error;
+  }
+  return json({ ok: true, uid: auth.localId, handle: '@' + handleLower, accountType: 'game_only', idToken: auth.idToken, refreshToken: auth.refreshToken, expiresIn: auth.expiresIn }, 201);
+}
+async function gameAuthLogin(request, env) {
+  const body = await request.json().catch(() => ({}));
+  const identifier = String(body.identifier || body.email || body.handle || '').trim();
+  const password = String(body.password || '');
+  if (!identifier || !password) return fail('Informe seu @ ou e-mail e a senha.');
+  await ensureGameAccountsTable(env);
+  let account;
+  if (identifier.startsWith('@') || !identifier.includes('@')) account = await gameAccountByHandle(env, normalizeGameHandle(identifier));
+  else account = await gameAccountByEmail(env, identifier.toLowerCase());
+  if (!account || account.account_type !== 'game_only') return fail('E-mail/@ ou senha incorretos.', 401);
+  const auth = await identityToolkit(env, 'accounts:signInWithPassword', { email: account.email, password, returnSecureToken: true });
+  return json({ ok: true, uid: auth.localId, handle: account.handle, accountType: 'game_only', idToken: auth.idToken, refreshToken: auth.refreshToken, expiresIn: auth.expiresIn });
+}
+async function gameAuthRegisterHandle(request, env) {
+  const user = await authenticate(request);
+  const body = await request.json().catch(() => ({}));
+  const handleLower = normalizeGameHandle(body.handle);
+  await ensureGameAccountsTable(env);
+  const existingUid = await env.DB.prepare('SELECT uid FROM game_accounts WHERE uid=?').bind(user.sub).first();
+  if (existingUid) return fail('Esta conta já possui um @ de jogos registrado.', 409);
+  const existingHandle = await gameAccountByHandle(env, handleLower);
+  if (existingHandle && existingHandle.uid !== user.sub) return fail('Este @ já está em uso. Escolha outro.', 409);
+  const email = String(user.email || '').trim().toLowerCase();
+  if (!email) return fail('Não foi possível confirmar o e-mail desta conta autenticada.', 401);
+  await env.DB.prepare("INSERT INTO game_accounts(uid,email,handle,handle_lower,account_type) VALUES(?,?,?,?,'social')").bind(user.sub, email, '@' + handleLower, handleLower).run();
+  return json({ ok: true, uid: user.sub, handle: '@' + handleLower, accountType: 'social' }, 201);
+}
+async function gameAuthLookupHandle(request, env) {
+  await authenticate(request);
+  const handleLower = normalizeGameHandle(new URL(request.url).searchParams.get('handle'));
+  const account = await gameAccountByHandle(env, handleLower);
+  if (!account) return fail('Jogador não encontrado.', 404);
+  return json({ ok: true, player: { uid: account.uid, handle: account.handle } });
+}
+async function gameAuthPasswordReset(request, env) {
+  const body = await request.json().catch(() => ({}));
+  const email = String(body.email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('Informe um e-mail válido.');
+  const account = await gameAccountByEmail(env, email);
+  if (account?.account_type === 'game_only') await identityToolkit(env, 'accounts:sendOobCode', { requestType: 'PASSWORD_RESET', email });
+  return json({ ok: true, message: 'Se existir uma conta de jogos vinculada a esse e-mail, as instruções de recuperação serão enviadas.' });
+}
+
 const SITE_ROOT = 'https://sher-bluss.vercel.app';
 function firestoreValue(v) {
   if (!v) return null;
@@ -576,6 +734,12 @@ export default {
     try {
       if (path === '/health' && request.method === 'GET') return json({ ok: true, service: 'sherbluss-games', version: '1.0.0' });
       if (path === '/api/sequestro-bias/live/create' && request.method === 'POST') return await createLive(request, env);
+
+      if (path === '/api/game-auth/register' && request.method === 'POST') return await gameAuthRegister(request, env);
+      if (path === '/api/game-auth/login' && request.method === 'POST') return await gameAuthLogin(request, env);
+      if (path === '/api/game-auth/register-handle' && request.method === 'POST') return await gameAuthRegisterHandle(request, env);
+      if (path === '/api/game-auth/lookup-handle' && request.method === 'GET') return await gameAuthLookupHandle(request, env);
+      if (path === '/api/game-auth/password-reset' && request.method === 'POST') return await gameAuthPasswordReset(request, env);
       const roomPresence = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/presence$/i);
       if (roomPresence && request.method === 'POST') {
         const user = await authenticate(request), roomId = decodeURIComponent(roomPresence[1]);

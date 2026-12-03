@@ -25,3 +25,15 @@ CREATE TABLE IF NOT EXISTS actions (
 
 CREATE INDEX IF NOT EXISTS idx_games_status ON games(mode, status, created_at);
 CREATE INDEX IF NOT EXISTS idx_actions_room_round ON actions(room_id, round_no, id);
+
+-- Identidades de jogo: e-mail privado no Worker; busca pública retorna apenas UID e @.
+CREATE TABLE IF NOT EXISTS game_accounts (
+  uid TEXT PRIMARY KEY,
+  email TEXT NOT NULL COLLATE NOCASE,
+  handle TEXT NOT NULL,
+  handle_lower TEXT NOT NULL UNIQUE,
+  account_type TEXT NOT NULL CHECK (account_type IN ('game_only','social')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_game_accounts_email
+  ON game_accounts(email COLLATE NOCASE);
