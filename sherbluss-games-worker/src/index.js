@@ -252,8 +252,8 @@ async function createLive(request, env) {
   const b = await request.json().catch(() => ({}));
   const count = Number(b.participantCount);
   const cardsEach=Number(b.cardsPerPlayer||5);
-  if (!Number.isInteger(count) || count < 2 || count > 15) return fail('Escolha entre 2 e 15 participantes.');
-  const allowedCards=count===2?[5,10]:count===3?[5,7]:count>=10?[1,2,3,4,5]:[5];
+  if (!Number.isInteger(count) || count < 2 || count > 20) return fail('Escolha entre 2 e 20 participantes.');
+  const allowedCards=count===2?[5,10]:count===3?[5,7]:count>=10&&count<=20?[1,2,3,4,5]:count===9?[2]:count===8?[3]:count===7?[4]:[5];
   if(!allowedCards.includes(cardsEach))return fail('Quantidade de cartas inválida para este número de participantes.');
   const participants = parseParticipants(b.chatText, count, cardsEach);
   const cards = makeCards(participants, cardsEach);
