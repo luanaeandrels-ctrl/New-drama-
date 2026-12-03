@@ -92,19 +92,29 @@ function inferArtistCategory(url) {
 function parseParticipants(chatText, count, cardsEach = 5) {
   const lines = String(chatText || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   if (lines.length < count) throw new Error(`Cole os nomes dos ${count} participantes, um por linha.`);
-  return lines.slice(0, count).map((line, i) => {
-    const [rawName, rawUrls = ''] = line.split('|');
+  const participants = lines.slice(0, count).map((line, i) => {
+    const [rawName, rawUrls = '', rawNumbers = ''] = line.split('|');
     const urls = rawUrls.split(',').map(x => x.trim()).filter(Boolean).slice(0, cardsEach);
+    const cardNumbers = rawNumbers.trim() ? rawNumbers.split(',').map(x => Number(x.trim())) : [];
     if (urls.some(u => !/^https:\/\//i.test(u) && !/^\.\.?\//.test(u))) throw new Error(`URL de foto inválida para ${rawName || `participante ${i + 1}`}. Use endereço HTTPS.`);
-    return { id: `p${i + 1}`, name: safeName(rawName) || `Participante ${i + 1}`, photoUrls: urls, photoCategories: urls.map(inferArtistCategory) };
+    if (cardNumbers.length && (cardNumbers.length !== cardsEach || cardNumbers.some(n => !Number.isInteger(n) || n < 1 || n > count * cardsEach) || new Set(cardNumbers).size !== cardNumbers.length)) throw new Error(`Números de cartas inválidos para ${rawName || `participante ${i + 1}`}.`);
+    return { id: `p${i + 1}`, name: safeName(rawName) || `Participante ${i + 1}`, photoUrls: urls, photoCategories: urls.map(inferArtistCategory), cardNumbers };
+  }).map((p, i) => {
+    if (!p.cardNumbers.length) p.cardNumbers = Array.from({ length: cardsEach }, (_, ci) => i * cardsEach + ci + 1);
+    return p;
   });
+  const assigned = participants.flatMap(p => p.cardNumbers);
+  if (assigned.length !== count * cardsEach || assigned.some(n => !Number.isInteger(n) || n < 1 || n > count * cardsEach) || new Set(assigned).size !== assigned.length) {
+    throw new Error('A distribuição precisa atribuir todos os números de carta uma única vez.');
+  }
+  return participants;
 }
 function cardsPerPlayer(count) { return count === 2 ? 10 : count === 3 ? 7 : 5; }
 function makeCards(participants, cardCount = 5) {
   return participants.flatMap((p, pi) => Array.from({ length: cardCount }, (_, ci) => ({
-    number: pi * cardCount + ci + 1, ownerId: p.id, ownerName: p.name,
+    number: Number(p.cardNumbers?.[ci] ?? (pi * cardCount + ci + 1)), ownerId: p.id, ownerName: p.name,
     imageUrl: p.photoUrls[ci] || null, artistCategory: p.photoCategories?.[ci] || inferArtistCategory(p.photoUrls[ci]),
-    back: `./jogos/jogo-1/verso${((pi * cardCount + ci) % 4) + 1}.png`,
+    back: `./jogos/jogo-1/verso${((Number(p.cardNumbers?.[ci] ?? (pi * cardCount + ci + 1)) - 1) % 4) + 1}.png`,
     active: true, revealed: false, revealedRole: null
   })));
 }
@@ -143,7 +153,7 @@ function publicState(game) {
     participants: p.participants.map(x => ({ id: x.id, name: publicName(x.name), teamId:x.teamId || null, numbers: p.cards.filter(c => c.ownerId === x.id).map(c => Number(c.number)).sort((a,b)=>a-b), connected: x.connected !== false, active: activeOwnerIds.has(x.id),
       submitted: Boolean(p.pendingActions && p.pendingActions[x.id]),
       actedLastRound: (p.lastRoundParticipantIds || []).includes(x.id) })),
-    cards: p.cards.map(c => ({ number: c.number, ownerName: publicName(c.ownerName), back: c.back,
+    cards: p.cards.slice().sort((a,b)=>Number(a.number)-Number(b.number)).map(c => ({ number: c.number, ownerName: publicName(c.ownerName), back: c.back,
       imageUrl: c.revealed ? c.imageUrl : null, revealed: c.revealed, revealedRole: c.revealedRole,
       active: c.active, marked: p.marked.includes(c.number), artistCategory: c.artistCategory || null,
       ownerActedLastRound: (p.lastRoundParticipantIds || []).includes(c.ownerId) })),
@@ -870,7 +880,7 @@ export default {
       const admin = path.match(/^\/api\/sequestro-bias\/live\/([A-Z0-9]+)\/admin$/i);
       if (admin && (request.method === 'GET' || request.method === 'POST')) {
         const game = await adminGame(request, env, admin[1]);
-        return json({ ok: true, ...publicState(game), participants: game.private.participants, roles: game.private.roles, events: game.private.events, lastActions: game.private.lastActions, adminCards: game.private.cards.map(c => ({ number: c.number, ownerName: c.ownerName, imageUrl: c.imageUrl, back: c.back, active: c.active, revealed: c.revealed, revealedRole: c.revealedRole })) });
+        return json({ ok: true, ...publicState(game), participants: game.private.participants, roles: game.private.roles, events: game.private.events, lastActions: game.private.lastActions, adminCards: game.private.cards.slice().sort((a,b)=>Number(a.number)-Number(b.number)).map(c => ({ number: c.number, ownerId: c.ownerId, ownerName: c.ownerName, imageUrl: c.imageUrl, back: c.back, active: c.active, revealed: c.revealed, revealedRole: c.revealedRole })) });
       }
       const round = path.match(/^\/api\/sequestro-bias\/live\/([A-Z0-9]+)\/round$/i);
       if (round && request.method === 'POST') return await submitRound(request, env, round[1]);

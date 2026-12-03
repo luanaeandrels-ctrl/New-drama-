@@ -4563,7 +4563,7 @@
       }
       return parsed.map(item => {
         const selectedPhotos = item.numbers.map(number => photos[number - 1]);
-        return `${item.name} | ${selectedPhotos.join(',')}`;
+        return `${item.name} | ${selectedPhotos.join(',')} | ${item.numbers.join(',')}`;
       }).join('\n');
     }
 
@@ -4635,11 +4635,11 @@
       try {
         const data = await sbGetGameWorker(`/api/sequestro-bias/live/${encodeURIComponent(roomId)}/admin`);
         summary.textContent = `Estado: ${data.status} • Rodada: ${data.round} • Fase: ${data.phase} • Participantes: ${data.participantCount}`;
-        const roles = data.privateRoles || {};
-        const participants = data.privateParticipants || [];
-        // O endpoint administrativo retorna os dados privados com estes nomes.
-        const cards = data.cards || [];
-        const pocketCards = data.adminCards || cards;
+        const roles = data.roles || {};
+        const participants = data.participants || [];
+        // O mapa usa as mesmas cartas numeradas que o endpoint administrativo entrega.
+        const cards = data.adminCards || data.cards || [];
+        const pocketCards = cards;
         const pocket = document.getElementById('sbLivePocketPreview');
         if (pocket) {
           if (!Object.keys(window.__sbLiveArtistByUrl || {}).length) await sbLiveBuildArtistNameMap();
@@ -4664,7 +4664,7 @@
         const participantMap = Array.from(map.entries()).map(([name, owned]) =>
           `<div class="sb-live-private-person"><strong>${sbSafeText(name)}</strong><span>${owned.sort((a,b)=>a.number-b.number).map(c=>String(c.number)+ ' ' + c.role + (c.active?'':' ×')).join(' · ')}</span></div>`
         ).join('');
-        const events = data.privateEvents || [];
+        const events = data.events || [];
         const rounds = new Map();
         events.forEach(event => {
           const round = Number(event && typeof event === 'object' ? (event.round || event.roundNumber || data.round || 0) : data.round || 0);
@@ -4761,7 +4761,7 @@
       document.head.appendChild(style);
       // Mesma paleta e ordem de cores do multiplayer.
       const colorSet=['#f472b6','#60a5fa','#a78bfa','#34d399','#fbbf24','#fb7185','#22d3ee','#c084fc','#a3e635','#f97316','#818cf8','#2dd4bf'];
-      const colorForName=name=>colorSet[Math.max(0,people.findIndex(p=>p.name===name))%colorSet.length];
+      const colorForName=name=>colorSet[0];
       const safe=value=>sbSafeText(value);
       const previouslyRevealed=new Set();
       const render=async()=>{
@@ -4851,7 +4851,7 @@
           }
         }catch(error){
           const box=document.getElementById('sbLivePublicCards');
-          if(box)box.innerHTML='<div style="grid-column:1/-1;grid-row:1/-1;display:grid;place-items:center;color:#fff;text-align:center">Aguardando conexão com a partida...</div>';
+          if(box)box.innerHTML='<div style="grid-column:1/-1;grid-row:1/-1;display:grid;place-items:center;color:#fff;text-align:center;padding:12px">Falha ao conectar à partida: '+sbSafeText(error?.message||'erro desconhecido')+'</div>';
         }
       };
       await render();
