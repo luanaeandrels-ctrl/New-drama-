@@ -2515,11 +2515,14 @@
     .sb-live-entry-actions{display:contents}
     .sb-live-entry-layout .btn-pill-gold{display:block;width:100%;height:42px;box-sizing:border-box;padding:6px 5px;font-size:10px;line-height:1.15;white-space:normal;overflow-wrap:anywhere;min-width:0;margin:0}
     .sb-live-create-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
-    .sb-live-round-command-box{position:relative;box-sizing:border-box;width:100%;height:230px;min-height:150px;max-width:100%;margin:10px 0 14px;padding:10px;border:1px solid rgba(120,169,232,.55);border-radius:12px;background:rgba(9,24,56,.96);resize:both;overflow:auto}
+    .sb-live-round-command-box{container-type:inline-size;position:relative;z-index:25;box-sizing:border-box;width:min(100%,440px);min-width:220px;height:190px;min-height:150px;max-width:calc(100vw - 24px);margin:10px 0 14px;padding:9px;border:1px solid rgba(120,169,232,.55);border-radius:12px;background:rgba(9,24,56,.96);resize:both;overflow:auto}
     .sb-live-round-command-box[hidden]{display:none!important}
     .sb-live-round-command-head{margin:0 0 8px;color:#fbbf24;font-size:12px;font-weight:700;cursor:move;touch-action:none;user-select:none}
-    .sb-live-round-command-box textarea{display:block;width:100%;min-height:72px;box-sizing:border-box;padding:9px;border:1px solid rgba(147,190,245,.55);border-radius:8px;background:#0c1b3b;color:#fff;resize:vertical}
-    .sb-live-round-command-box button{margin-top:8px}
+    .sb-live-round-command-input-row{display:flex;align-items:stretch;gap:8px;width:100%;height:calc(100% - 22px);min-height:105px}
+    .sb-live-round-command-box textarea{display:block;flex:1 1 auto;width:0;min-width:0;height:100%;min-height:105px;box-sizing:border-box;padding:9px;border:1px solid rgba(147,190,245,.55);border-radius:8px;background:#0c1b3b;color:#fff;resize:vertical}
+    .sb-live-round-send{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:0 0 auto;min-width:112px;padding:8px 10px;margin:0!important;border:1px solid #fbbf24;border-radius:8px;background:#141b34;color:#fbbf24;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+    .sb-live-round-send svg{width:18px;height:18px;flex:0 0 18px;display:block}
+    @container (max-width:360px){.sb-live-round-send{width:38px;min-width:38px;padding:0}.sb-live-round-send span{display:none}}
     @media(max-width:420px){.sb-live-entry-layout{gap:6px}.sb-live-name-field input{padding:6px 4px;font-size:10px}.sb-live-entry-layout .btn-pill-gold{padding:5px 3px;font-size:9px}}
 
     /* Painel independente da Live: mantém o arranjo de desktop também em celulares.
@@ -4598,8 +4601,13 @@
             <span class="sb-live-number-hint">Digite o nome seguido dos números separados por espaço ou vírgula. Ex.: Ana 2 3 4 6. Os números restantes podem ser distribuídos aleatoriamente.</span>
             <section id="sbLiveRoundCommandBox" class="sb-live-round-command-box" hidden>
               <div class="sb-live-round-command-head" id="sbLiveRoundCommandDragHandle">Comandos da rodada</div>
-              <textarea id="sbLiveCommands" rows="5" placeholder="06 > 18 *, 07 > 11 #, 08 > 20 !"></textarea>
-              <button type="button" class="btn-pill-gold" onclick="sbLiveSubmitRound()">Enviar rodada</button>
+              <div class="sb-live-round-command-input-row">
+                <textarea id="sbLiveCommands" rows="4" aria-label="Comandos da rodada" placeholder="6 > 18 # 7 > 11 * 8 > 20 ! - 9 > 12 !"></textarea>
+                <button type="button" class="sb-live-round-send" aria-label="Enviar rodada" title="Enviar rodada" onclick="sbLiveSubmitRound()">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 2 11 13M22 2 15 22 11 13 2 9 22 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span>Enviar rodada</span>
+                </button>
+              </div>
             </section>
                         <div class="sb-live-admin-columns">
               <section class="sb-live-pocket" aria-label="Prévia pocket da sala">
