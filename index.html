@@ -4404,7 +4404,7 @@
             <span class="sb-live-number-hint">Formato: nome + números separados por vírgula. A quantidade por participante é a selecionada acima; os números restantes podem ser distribuídos aleatoriamente.</span>
             <div class="sb-live-admin-columns">
               <section class="sb-live-pocket" aria-label="Prévia pocket da sala">
-                <div class="sb-live-pocket-head"><h4>👀 Prévia pocket da sala</h4><span>Somente no painel admin</span></div>
+                <div class="sb-live-pocket-head"><h4>👀 Prévia pocket da sala</h4><span>Somente no painel admin</span><button type="button" class="btn-pill-gold" style="font-size:10px;padding:4px 8px;white-space:nowrap" onclick="sbLiveDetachPocket()">Destacar janela ↗</button></div>
                 <div id="sbLivePocketPreview" class="sb-live-pocket-grid"><div class="sb-live-pocket-empty">Crie a partida para ver as cartinhas aqui.</div></div>
               </section>
               <div class="sb-live-participants-column">
@@ -4690,6 +4690,60 @@
       if (link && window.__sbLiveRoomId) link.href = sbLivePublicUrl(window.__sbLiveRoomId, value);
     };
 
+
+    window.sbLiveDetachPocket = function() {
+      const roomId = window.__sbLiveRoomId;
+      if (!roomId) {
+        const status = document.getElementById('sbLiveAdminStatus');
+        if (status) status.textContent = 'Crie ou abra uma partida antes de destacar a prévia.';
+        return;
+      }
+      const url = new URL(location.href);
+      url.search = '';
+      url.hash = '';
+      url.searchParams.set('sb-live-pocket', roomId);
+      const popup = window.open(url.toString(), 'sbLivePocket_' + roomId, 'popup=yes,width=460,height=720,resizable=yes,scrollbars=yes');
+      if (!popup) {
+        const status = document.getElementById('sbLiveAdminStatus');
+        if (status) status.textContent = 'O navegador bloqueou a janela. Permita pop-ups para este site e tente novamente.';
+        return;
+      }
+      popup.focus();
+    };
+
+    async function sbRenderLivePocketWindow() {
+      const roomId = new URLSearchParams(location.search).get('sb-live-pocket');
+      if (!roomId) return false;
+      document.documentElement.style.cssText = 'margin:0;width:100%;height:100%;overflow:hidden;background:#080d1c';
+      document.body.style.cssText = 'margin:0;width:100%;height:100%;overflow:hidden;background:#080d1c;color:#f8fafc;font-family:system-ui,sans-serif';
+      document.body.innerHTML = '<main style="height:100%;box-sizing:border-box;display:flex;flex-direction:column;padding:8px;gap:8px;background:#080d1c"><header style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 3px"><strong style="font-size:13px;color:#f4d28b">Prévia Pocket</strong><span style="font-size:10px;color:#aeb9d0">Janela independente</span></header><section id="sbLivePocketDetachedGrid" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;align-content:start;overflow:auto;min-height:0;flex:1"><div style="grid-column:1/-1;text-align:center;padding:12px;color:#b7c2d9">Carregando cartas…</div></section></main>';
+      const grid = document.getElementById('sbLivePocketDetachedGrid');
+      const style = document.createElement('style');
+      style.textContent = '#sbLivePocketDetachedGrid .sb-live-pocket-card{position:relative;display:block;aspect-ratio:2/3;min-width:0;overflow:hidden;border:1px solid #59647a;border-radius:5px;background:#20263a;padding:0;cursor:pointer}#sbLivePocketDetachedGrid img{display:block;width:100%;height:100%;object-fit:cover}#sbLivePocketDetachedGrid b{position:absolute;left:2px;top:2px;padding:1px 3px;background:#090d19d9;color:#fff;font-size:9px;border-radius:3px}#sbLivePocketDetachedGrid .sb-live-pocket-name{display:none;position:absolute;inset:auto 0 0;padding:4px 2px;background:#080d1ce8;color:#fff;font-size:11px;text-align:center;overflow-wrap:anywhere}#sbLivePocketDetachedGrid .show-name .sb-live-pocket-name{display:block}#sbLivePocketDetachedGrid .is-out{opacity:.45;filter:grayscale(.7)}';
+      document.head.appendChild(style);
+      const safe = value => sbSafeText(value);
+      const render = async () => {
+        try {
+          const data = await sbGetGameWorker('/api/sequestro-bias/live/' + encodeURIComponent(roomId) + '/admin');
+          const cards = data.adminCards || data.cards || [];
+          const roles = data.roles || {};
+          if (!grid) return;
+          grid.innerHTML = cards.length ? cards.map(card => {
+            const source = card.imageUrl || card.back || './jogos/jogo-1/verso1.png';
+            const artist = window.__sbLiveArtistByUrl?.[card.imageUrl] || (card.imageUrl ? decodeURIComponent(card.imageUrl.split('/').pop()).replace(/\.(?:jpe?g|png|webp)$/i,'').replace(/[_-]+/g,' ') : 'Nome não disponível');
+            const role = roles[card.number] || roles[String(card.number)] || '';
+            const roleStyle = role === 'police' ? 'border:2px solid #38bdf8' : role === 'thief' ? 'border:2px solid #fb4b5f' : '';
+            return '<button type="button" class="sb-live-pocket-card' + (card.active ? '' : ' is-out') + '" style="' + roleStyle + '" onclick="this.classList.toggle(\'show-name\')" title="Carta ' + Number(card.number) + '"><img src="' + safe(source) + '" alt="Carta ' + Number(card.number) + '"><b>' + String(card.number).padStart(2,'0') + '</b><span class="sb-live-pocket-name">' + safe(artist) + '</span></button>';
+          }).join('') : '<div style="grid-column:1/-1;text-align:center;padding:12px;color:#b7c2d9">A partida ainda não tem cartas.</div>';
+        } catch (error) {
+          if (grid) grid.innerHTML = '<div style="grid-column:1/-1;color:#fff;padding:12px">Falha ao atualizar a prévia: ' + safe(error?.message || 'erro desconhecido') + '</div>';
+        }
+      };
+      await render();
+      window.setInterval(render, 1800);
+      return true;
+    }
+
     window.sbLiveRefreshAdmin = async function() {
       const roomId = window.__sbLiveRoomId;
       if (!roomId) return;
@@ -4799,20 +4853,16 @@
       if (!roomId) return false;
 
       const requestedSize = Math.max(40, Math.min(100, Number(params.get('size') || 90)));
-      document.documentElement.style.cssText = 'margin:0;width:100%;height:100%;overflow:hidden;background:transparent!important';
-      document.body.style.cssText = 'margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;color:#f8fafc;font-family:system-ui,sans-serif;background:transparent!important;background-image:none!important';
-      document.documentElement.style.setProperty('background','transparent','important');
-      document.documentElement.style.setProperty('background-image','none','important');
-      document.body.style.setProperty('background','transparent','important');
-      document.body.style.setProperty('background-image','none','important');
+      document.documentElement.style.cssText = 'margin:0;width:100%;height:100%;overflow:hidden';
+      document.body.style.cssText = 'margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;color:#f8fafc;font-family:system-ui,sans-serif';
       document.body.innerHTML = `
-        <main id="sbLivePublicRoot" aria-label="Quadro público de transmissão" style="--sb-live-size:${requestedSize}%;position:fixed;inset:0;width:100vw;height:100dvh;min-width:0;min-height:0;max-width:100vw;max-height:100dvh;box-sizing:border-box;background:transparent;border:0;padding:0;display:grid;grid-template-columns:minmax(54px,7%) minmax(0,1fr);grid-template-rows:minmax(48px,7%) minmax(0,1fr);gap:clamp(2px,.4vw,6px);overflow:hidden">
-          <header class="sb-live-public-head" aria-label="Participantes 8 a 14, parte superior" style="grid-column:2;grid-row:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:stretch;gap:clamp(2px,.4vw,6px);min-width:0;min-height:0;overflow:hidden"></header>
-          <aside id="sbLivePublicLeft" aria-label="Participantes 1 a 7, lateral esquerda" style="grid-column:1;grid-row:2;display:grid;grid-template-rows:repeat(7,minmax(0,1fr));gap:clamp(2px,.4vw,6px);min-width:0;min-height:0;overflow:hidden"></aside>
-          <section id="sbLivePublicCards" aria-label="Cartas da partida" style="grid-column:2;grid-row:2;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:max-content;gap:clamp(3px,.6vw,9px);min-width:0;min-height:0;max-height:100%;overflow:auto;align-content:start"></section>
-          <aside id="sbLivePublicRight" aria-label="Participantes à direita" style="display:none"></aside>
-          <footer id="sbLivePublicBottom" aria-label="Participantes na parte inferior" style="display:none"></footer>
-        </main>        </main>`;
+        <main id="sbLivePublicRoot" aria-label="Quadro público de transmissão" style="--sb-live-size:${requestedSize}%;width:auto;height:auto;min-height:0;max-height:100dvh;box-sizing:border-box;background:transparent;border:0;padding:0;display:grid;grid-template-columns:80px minmax(0,1fr) 80px;grid-template-rows:auto auto auto;gap:6px;overflow:visible">
+          <header class="sb-live-public-head" aria-label="Identificadores compactos dos participantes" style="grid-column:1/-1;grid-row:1;display:flex;align-items:center;justify-content:space-evenly;flex-wrap:wrap;min-width:0;min-height:0;overflow:hidden"></header>
+          <aside id="sbLivePublicLeft" aria-label="Participantes à esquerda" style="grid-column:1;grid-row:2;display:flex;flex-direction:column;justify-content:space-evenly;align-items:stretch;gap:clamp(3px,.5vw,8px);min-width:0;min-height:0;overflow:hidden"></aside>
+          <section id="sbLivePublicCards" aria-label="Cartas da partida" style="grid-column:2;grid-row:2;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:clamp(3px,.6vw,9px);min-width:0;min-height:0;overflow:hidden;align-content:stretch"></section>
+          <aside id="sbLivePublicRight" aria-label="Participantes à direita" style="grid-column:3;grid-row:2;display:flex;flex-direction:column;justify-content:space-evenly;align-items:stretch;gap:clamp(3px,.5vw,8px);min-width:0;min-height:0;overflow:hidden"></aside>
+          <footer id="sbLivePublicBottom" aria-label="Participantes na parte inferior" style="grid-column:1/-1;grid-row:3;display:flex;align-items:center;justify-content:space-evenly;gap:clamp(3px,.5vw,8px);min-width:0;min-height:0;overflow:hidden"></footer>
+        </main>`;
       const style=document.createElement('style');
       style.textContent=`
         #sbLivePublicRoot .sb-live-public-player{display:flex;flex:0 0 62px;flex-direction:column;justify-content:center;align-items:center;gap:3px;width:62px;height:58px;min-width:62px;min-height:58px;max-width:62px;max-height:58px;padding:4px;border:1px solid var(--sb-player-color);border-radius:8px;background:#171b2b;color:#f7f8fc;text-align:center;overflow:hidden;box-shadow:0 0 9px color-mix(in srgb,var(--sb-player-color) 25%,transparent)}
@@ -4846,21 +4896,6 @@
           #sbLivePublicRoot #sbLivePublicBottom{grid-column:1!important;grid-row:3!important}
         }
 `;
-      style.textContent += `
-        #sbLivePublicRoot{position:fixed!important;inset:0!important;transform:none!important;width:100vw!important;height:100dvh!important;max-width:100vw!important;max-height:100dvh!important;background:transparent!important;border:0!important;padding:0!important;overflow:hidden!important;align-content:stretch!important;grid-template-columns:minmax(54px,7%) minmax(0,1fr)!important;grid-template-rows:minmax(48px,7%) minmax(0,1fr)!important}
-        #sbLivePublicRoot .sb-live-public-head{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;align-items:stretch!important;gap:clamp(2px,.4vw,6px)!important;min-width:0!important;min-height:0!important;overflow:hidden!important}
-        #sbLivePublicRoot #sbLivePublicLeft{display:grid!important;grid-template-rows:repeat(7,minmax(0,1fr))!important;gap:clamp(2px,.4vw,6px)!important;min-width:0!important;min-height:0!important;overflow:hidden!important}
-        #sbLivePublicRoot .sb-live-public-player,#sbLivePublicRoot .sb-live-public-player.is-horizontal{display:flex!important;flex:1 1 0!important;flex-direction:column!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-width:100%!important;max-height:100%!important;padding:clamp(1px,.25vw,4px)!important;gap:2px!important;border-radius:clamp(3px,.4vw,7px)!important}
-        #sbLivePublicRoot .sb-live-public-player.is-empty{opacity:.35!important;border-style:dashed!important;background:transparent!important;box-shadow:none!important}
-        #sbLivePublicRoot .sb-live-public-player.is-empty .sb-live-public-dot{background:#626775!important;box-shadow:none!important}
-        #sbLivePublicRoot .sb-live-public-name{display:block!important;width:100%!important;font-size:clamp(6px,.65vw,9px)!important;line-height:1.1!important;white-space:nowrap!important;text-overflow:ellipsis!important;overflow:hidden!important}
-        #sbLivePublicRoot .sb-live-public-numbers{display:flex!important;flex-direction:column!important;gap:1px!important;width:100%!important;font-size:clamp(5px,.55vw,7px)!important;line-height:1.1!important;white-space:nowrap!important;overflow:hidden!important}
-        #sbLivePublicRoot .sb-live-public-numbers>span{display:block!important;text-align:center!important;white-space:nowrap!important}
-        #sbLivePublicRoot #sbLivePublicCards{grid-column:2!important;grid-row:2!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;grid-auto-rows:max-content!important;align-content:start!important;justify-items:stretch!important;min-width:0!important;min-height:0!important;max-height:100%!important;height:100%!important;overflow:auto!important}
-        #sbLivePublicRoot .sb-live-public-card{aspect-ratio:.58!important;width:100%!important;height:auto!important;align-self:start!important;background:transparent!important}
-        #sbLivePublicRoot .sb-live-public-card img{object-fit:cover!important;object-position:center!important}
-        #sbLivePublicRoot #sbLivePublicRight,#sbLivePublicRoot #sbLivePublicBottom{display:none!important}
-      `;
       document.head.appendChild(style);
       // Mesma paleta e ordem de cores do multiplayer.
       const colorSet=['#f472b6','#60a5fa','#a78bfa','#34d399','#fbbf24','#fb7185','#22d3ee','#c084fc','#a3e635','#f97316','#818cf8','#2dd4bf'];
@@ -4876,17 +4911,12 @@
           const cards=data.cards||[];
           const reveals=Array.isArray(data.reveals)?data.reveals:[];
           const participants=new Map();
-          const roster=data.participants||data.players||[];
-          roster.slice(0,14).forEach(participant=>{
-            const name=String(participant.name||participant.ownerName||participant.handle||participant.id||'').trim();
-            if(name&&!participants.has(name))participants.set(name,{name,cards:[],active:false,color:colorForName(name)});
-          });
           cards.forEach(card=>{
             const name=String(card.ownerName||card.participantName||card.owner||'Participante');
             if(!participants.has(name))participants.set(name,{name,cards:[],active:false,color:colorForName(name)});
             const p=participants.get(name);p.cards.push(Number(card.number));if(card.active)p.active=true;
           });
-          const people=Array.from(participants.values()).slice(0,14);          const people=Array.from(participants.values());
+          const people=Array.from(participants.values());
           const roster=data.participants||data.players||[];
           const rosterOrder=new Map(roster.map((p,i)=>[String(p.name||p.ownerName||p.handle||''),i]));
           people.sort((a,b)=>{
@@ -4903,31 +4933,35 @@
           if(right)right.innerHTML='';
           if(bottom)bottom.innerHTML='';
           if(top)top.innerHTML='';
-          const playerHTML=(p,slot)=>{if(!p)return `<div class="sb-live-public-player is-empty is-out" aria-label="Vaga ${slot}" title="Vaga ${slot}"><span class="sb-live-public-dot"></span><span class="sb-live-public-name">P${slot}</span><span class="sb-live-public-numbers"></span></div>`;const nums=p.cards.slice().sort((a,b)=>a-b);const rows=[];for(let n=0;n<nums.length;n+=5)rows.push(nums.slice(n,n+5).join(' · '));return `<div class="sb-live-public-player${p.active?'':' is-out'}" style="--sb-player-color:${p.color}" title="${safe(p.name)}"><span class="sb-live-public-dot"></span><span class="sb-live-public-name">${safe(p.name)}</span><span class="sb-live-public-numbers">${rows.map(row=>`<span>${safe(row)}</span>`).join('')}</span></div>`;};
-          root.style.setProperty('position','fixed','important');
-          root.style.setProperty('inset','0','important');
-          root.style.setProperty('transform','none','important');
-          root.style.setProperty('width','100vw','important');
-          root.style.setProperty('height','100dvh','important');
+          const playerHTML=p=>{const nums=p.cards.slice().sort((a,b)=>a-b);const rows=[];for(let n=0;n<nums.length;n+=5)rows.push(nums.slice(n,n+5).join(' · '));return `<div class="sb-live-public-player${p.active?'':' is-out'}" style="--sb-player-color:${p.color}" title="${safe(p.name)}"><span class="sb-live-public-dot"></span><span class="sb-live-public-name">${safe(p.name)}</span><span class="sb-live-public-numbers">${rows.map(row=>`<span>${safe(row)}</span>`).join('')}</span></div>`;};
+          const portrait=window.matchMedia('(max-aspect-ratio:4/3)').matches;
+          const rows=Math.max(1,Math.ceil(cards.length/5));
+          const scale=Math.max(.4,Math.min(1,requestedSize/100));
+          const availableHeight=Math.max(180,window.innerHeight-(portrait?150:170));
+          const maxCardGridWidth=availableHeight*2.9/rows;
+          const widthLimit=portrait?window.innerWidth*.96:window.innerWidth*.88-160;
+          const cardGridWidth=Math.max(140,Math.min(widthLimit,maxCardGridWidth))*scale;
+          const rootWidth=portrait?cardGridWidth:cardGridWidth+160;
+          root.style.setProperty('width',rootWidth+'px','important');
+          root.style.setProperty('height','auto','important');
           root.style.setProperty('max-width','100vw','important');
           root.style.setProperty('max-height','100dvh','important');
           root.style.setProperty('background','transparent','important');
           root.style.setProperty('border','0','important');
           root.style.setProperty('padding','0','important');
-          root.style.setProperty('overflow','hidden','important');
-          root.style.setProperty('grid-template-columns','minmax(54px,7%) minmax(0,1fr)','important');
-          root.style.setProperty('grid-template-rows','minmax(48px,7%) minmax(0,1fr)','important');
-          box.style.setProperty('grid-column','2','important');
-          box.style.setProperty('grid-row','2','important');
-          for(let slot=0;slot<14;slot++){
-            const p=people[slot]||null;
-            const target=slot<7?left:top;
-            if(!target)continue;
-            const holder=document.createElement('div');holder.innerHTML=playerHTML(p,slot+1);
+          root.style.setProperty('grid-template-columns',portrait?'minmax(0,1fr)':'80px minmax(0,1fr) 80px','important');
+          root.style.setProperty('grid-template-rows','auto auto auto','important');
+          box.style.setProperty('grid-column',portrait?'1':'2','important');
+          people.forEach((p,i)=>{
+            const side=i%4;
+            const target=portrait?(i%2===0?top:bottom):(side===0?top:side===1?right:side===2?bottom:left);
+            if(!target)return;
+            const holder=document.createElement('div');holder.innerHTML=playerHTML(p);
             const el=holder.firstElementChild;
             el.classList.add('is-horizontal');
             target.appendChild(el);
-          }          // Five columns, natural card ratio, and no second black frame.
+          });
+          // Five columns, natural card ratio, and no second black frame.
           box.style.setProperty('grid-template-columns','repeat(5,minmax(0,1fr))','important');
           box.style.setProperty('grid-template-rows','repeat('+rows+',auto)','important');
           box.style.setProperty('grid-auto-rows','auto','important');
@@ -5248,6 +5282,7 @@
 
     window.syncSherBlussGameAuthHeader?.();
     if (new URLSearchParams(location.search).has('sb-live')) { sbRenderLivePublicBoard(); }
+    else if (new URLSearchParams(location.search).has('sb-live-pocket')) { sbRenderLivePocketWindow(); }
 
     const sbCategoryFolders = {
       'atrizes-asiaticas': 'atriz asiatica/',
