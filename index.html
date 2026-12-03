@@ -5374,11 +5374,14 @@
       return available;
     }
 
-    window.sbAdminForceCloseRoom=async function(roomId){
+    window.sbAdminForceCloseRoom=async function(roomId,category,label){
       if(auth?.currentUser?.uid!==ADMIN_UID){alert('Apenas a administração principal pode fechar salas.');return;}
-      if(!confirm('Fechar esta sala inativa agora? Os participantes não poderão continuar nela.'))return;
-      try{await sbCallGameWorker('/api/sequestro-bias/rooms/'+encodeURIComponent(roomId)+'/close',{});await setDoc(sbRoomPath(roomId),{status:'closed',closedAt:serverTimestamp(),closedBy:auth.currentUser.uid},{merge:true});}
-      catch(error){console.error(error);alert('Não foi possível fechar a sala. Verifique a conexão e as permissões.');}
+      if(!confirm('Fechar esta sala de verdade? Todos serão desconectados e a sala deixará de aparecer na lista.'))return;
+      try{
+        await sbCallGameWorker('/api/sequestro-bias/rooms/'+encodeURIComponent(roomId)+'/close',{});
+        await setDoc(sbRoomPath(roomId),{status:'closed',closedAt:serverTimestamp(),closedBy:auth.currentUser.uid},{merge:true});
+        if(category&&label)await window.selectSequestroBiasCategory('entrar',category,label);
+      }catch(error){console.error(error);alert(error.message||'Não foi possível fechar a sala. Verifique a conexão e as permissões.');}
     };
     window.selectSequestroBiasCategory = async function(intent,category,label) {
       const result = document.getElementById('sequestroBiasCategoryResult');
@@ -5415,7 +5418,7 @@
             (rooms.length ? `<div class="sb-room-list">${rooms.map(r=>{const adminView=auth.currentUser?.uid===ADMIN_UID;const inactive=adminView&&r.allDisconnected===true&&Number(r.inactiveForMs||0)>=10*60*1000;return `<div class="sb-room-list-item">
               <span><b>Sala ${sbSafeText(r.roomCode || r.id.slice(0,6))}</b>${inactive?'<br><small style="display:inline-block;margin-top:4px;padding:3px 7px;border-radius:5px;background:#facc15;color:#382900;font-weight:800">SALA INATIVA</small>':''}<br>
               <small>Até ${r.maxPlayers} participantes${r.gameVersion==='1.0-mini'?' • inclui atores de minidramas':''}</small></span>
-              ${inactive?`<button class="btn-pill-gold" type="button" onclick="sbAdminForceCloseRoom('${r.id}')">Fechar sala</button>`:`<button class="btn-pill-gold" type="button" onclick="joinSequestroBiasLocalRoom('${r.id}')">Entrar</button>`}
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${adminView?`<button class="btn-pill-gold" type="button" onclick="sbAdminForceCloseRoom('${r.id}','${category}','${sbSafeText(label)}')">Fechar sala</button>`:''}<button class="btn-pill-gold" type="button" onclick="joinSequestroBiasLocalRoom('${r.id}')">Entrar</button></div>
             </div>`}).join('')}</div>` :
             '<p class="sb-room-muted">Nenhuma sala aberta nesta categoria. Você pode criar uma.</p>');
         } catch (error) {

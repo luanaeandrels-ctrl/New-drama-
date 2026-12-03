@@ -837,10 +837,8 @@ export default {
       if (roomForceClose && request.method === 'POST') {
         const user=await authenticate(request);if(user.sub!==ADMIN_UID)return fail('Somente a administração principal pode fechar salas.',403);
         await ensureRoomPresenceTable(env);const roomId=decodeURIComponent(roomForceClose[1]);
-        const presence=await env.DB.prepare('SELECT last_seen_ms,closed FROM room_presence WHERE room_id=?').bind(roomId).first();
-        if(!presence||Number(presence.last_seen_ms)>Date.now()-10*60*1000)return fail('A sala ainda tem atividade recente; só é possível forçar o fechamento de uma sala inativa há pelo menos 10 minutos.',409);
-        await env.DB.prepare('INSERT INTO room_presence(room_id,last_seen_ms,closed) VALUES(?,?,1) ON CONFLICT(room_id) DO UPDATE SET closed=1').bind(roomId,Date.now()).run();
-        const game=await loadGame(env,roomId,'multiplayer');if(game){game.status='closed';game.private.phase='closed';game.private.events.push('Sala fechada pela administração principal.');await saveGame(env,game);}
+        await env.DB.prepare('INSERT INTO room_presence(room_id,last_seen_ms,closed) VALUES(?,?,1) ON CONFLICT(room_id) DO UPDATE SET last_seen_ms=excluded.last_seen_ms,closed=1').bind(roomId,Date.now()).run();
+        const game=await loadGame(env,roomId,'multiplayer');if(game){game.status='closed';game.private.phase='closed';game.private.events.push('Sala encerrada pela administração principal.');await saveGame(env,game);}
         return json({ok:true,closed:true});
       }
       const roomActions = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/actions$/i);
