@@ -1694,7 +1694,7 @@
     .sb-live-pocket-card{position:relative;aspect-ratio:2/3;min-width:0;overflow:hidden;border:1px solid rgba(255,255,255,.24);border-radius:4px;background:#25263a;cursor:pointer;padding:0}
     .sb-live-pocket-card img{display:block;width:100%;height:100%;object-fit:cover}
     .sb-live-pocket-card b{position:absolute;left:2px;top:2px;padding:1px 3px;border-radius:3px;background:rgba(10,12,25,.78);color:#fff;font-size:8px}
-    .sb-live-pocket-name{display:none;position:absolute;inset:auto 0 0;padding:3px 2px;background:rgba(10,12,25,.88);color:#fff;font-size:8px;line-height:1.15;text-align:center;overflow-wrap:anywhere}
+    .sb-live-pocket-name{display:none;position:absolute;inset:auto 0 0;padding:3px 2px;background:rgba(10,12,25,.88);color:#fff;font-size:12px;line-height:1.15;text-align:center;overflow-wrap:anywhere}
     .sb-live-pocket-card.show-name .sb-live-pocket-name{display:block}
     .sb-live-pocket-card.is-out{opacity:.45;filter:grayscale(.7)}
     .sb-live-pocket-empty{padding:10px;text-align:center;font-size:10px;color:#c4c9da}
@@ -1770,16 +1770,18 @@
     #sbMpBoard .sb-mp-chatbar-status:empty{display:none}
     @media(max-width:520px){#sbMpBoard{width:calc(100% + 24px);margin-left:-12px;margin-right:-12px;padding-bottom:calc(76px + env(safe-area-inset-bottom))}#sbMpBoard .sb-mp-board{grid-template-columns:minmax(22px,.42fr) minmax(0,3fr) minmax(22px,.42fr);gap:4px}#sbMpBoard .sb-mp-player{font-size:9px;padding:3px 1px}#sbMpBoard .sb-mp-cards{max-height:calc(100dvh - 135px)}#sbMpBoard .sb-mp-chatbar{padding:6px 8px;gap:5px}#sbMpBoard .sb-mp-chatbar-name{font-size:10px;max-width:25%}#sbMpBoard #sbMpActionInput{font-size:14px}}
 
-    .sb-live-admin-columns{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:18px;align-items:start;margin:14px 0}
-    .sb-live-participants-column{min-width:0;padding:12px;border:1px solid rgba(120,169,232,.38);border-radius:14px;background:rgba(9,24,56,.72);color:#f8fafc}
+    .sb-live-admin-columns{display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);gap:clamp(6px,1.5vw,12px);align-items:start;margin:14px 0;min-width:0}
+    .sb-live-participants-column{min-width:0;max-width:100%;overflow-wrap:anywhere;padding:clamp(6px,1.3vw,12px);border:1px solid rgba(120,169,232,.38);border-radius:14px;background:rgba(9,24,56,.72);color:#f8fafc}
     .sb-live-participants-column h4{margin:0 0 8px;color:#fbbf24}
     .sb-live-participants-column ol{margin:8px 0;padding-left:24px}
     .sb-live-participants-column li{margin:5px 0;color:#f8fafc}
     .sb-live-number-hint{display:block;margin-top:4px;color:#dbe7fa;font-size:11px}
     .sb-room-code-entry{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0;padding:10px;border:1px solid rgba(120,169,232,.38);border-radius:10px;background:rgba(8,24,58,.72)}
     .sb-room-code-entry input{flex:1;min-width:150px;padding:10px;border:1px solid rgba(147,190,245,.55);border-radius:8px;background:#0c1b3b;color:#fff}
-    @media(min-width:700px){.sb-live-admin-columns>.sb-live-pocket{max-width:none;width:100%}}
-    @media(max-width:699px){.sb-live-admin-columns{grid-template-columns:1fr}.sb-live-pocket{max-width:100%}}
+    .sb-live-admin-columns>.sb-live-pocket{max-width:100%;width:100%;min-width:0;padding:clamp(5px,1.2vw,9px)}
+    .sb-live-pocket-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(2px,.7vw,5px);min-width:0}
+    .sb-live-pocket-card{min-width:0}
+    @media(max-width:699px){.sb-live-admin-columns{grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);gap:6px}.sb-live-pocket-head{gap:3px}.sb-live-pocket-head span{font-size:8px}.sb-live-participants-column ol{padding-left:18px}}
     @media(max-width:420px){.sb-room-slots{grid-template-columns:repeat(2,minmax(0,1fr))}.sb-photo-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
     @media(max-width:420px) { .sb-bias-category-grid { grid-template-columns:1fr; } .sb-bias-lobby-actions { flex-direction:column; } }
@@ -4111,7 +4113,14 @@
           <section class="sb-bias-hero">
             <h2>📺 Painel independente da Live</h2>
             <p>Esta área é separada do Multiplayer. Cole os nomes do chat, escolha a quantidade e controle a transmissão por aqui.</p>
-            <button type="button" class="btn-pill-gold" onclick="openSequestroBias()">← Voltar ao Sequestro de BIAS</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
+              <button type="button" class="btn-pill-gold" onclick="openSequestroBias()">← Voltar ao Sequestro de BIAS</button>
+              <label for="sbLiveCategory" style="display:flex;gap:6px;align-items:center;color:#f2d9a5;font-size:12px">Categoria
+                <select id="sbLiveCategory" onchange="sbLiveRenderParticipants()" style="max-width:175px;width:auto;padding:7px 9px;border:1px solid rgba(210,177,112,.5);border-radius:8px;background:#182342;color:#fff;font-size:12px">
+                  <option value="geral-misto">Geral</option><option value="atores-asiaticos">Atores Asiáticos</option><option value="atrizes-asiaticas">Atrizes Asiáticas</option><option value="atores-ocidentais">Atores Ocidentais</option><option value="atrizes-ocidentais">Atrizes Ocidentais</option>
+                </select>
+              </label>
+            </div>
           </section>
           <section class="sb-bias-subpanel" id="sbLiveAdminPanel">
             <h3>Preparar partida</h3>
@@ -4141,12 +4150,10 @@
               <div class="sb-live-participants-column">
                 <h4>Participantes</h4>
                 <ol id="sbLiveParticipantList"></ol>
-              </div>
-            </div>
-            <textarea id="sbLiveChatPaste" rows="1" aria-hidden="true" tabindex="-1" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0"></textarea>
-            <div id="sbLiveAdminStatus" role="status" style="margin-top:10px"></div>
-            <div id="sbLiveLinks" style="margin-top:10px"></div>
-            <div id="sbLiveControls" hidden style="margin-top:18px">
+                <textarea id="sbLiveChatPaste" rows="1" aria-hidden="true" tabindex="-1" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0"></textarea>
+                <div id="sbLiveAdminStatus" role="status" style="margin-top:10px"></div>
+                <div id="sbLiveLinks" style="margin-top:10px"></div>
+                <div id="sbLiveControls" hidden style="margin-top:18px">
               <hr>
               <h4>Controle da partida</h4>
               <p id="sbLiveSummary">Carregando partida...</p>
@@ -4160,12 +4167,19 @@
               <textarea id="sbLiveCommands" rows="8" style="width:100%;box-sizing:border-box" placeholder="06 > 18 *, 07 > 11 #, 08 > 20 !"></textarea>
               <button type="button" class="btn-pill-gold" onclick="sbLiveSubmitRound()" style="margin-top:10px">Enviar rodada</button>
               <div id="sbLivePrivateDetails" style="margin-top:14px"></div>
+                </div>
+              </div>
             </div>
           </section>
         </main>`;
     };
 
     window.__sbLiveParticipants = window.__sbLiveParticipants || [];
+
+    function sbLiveSelectedCategories(){
+      const selected=document.getElementById("sbLiveCategory")?.value||"geral-misto";
+      return selected==="geral-misto"?["atrizes-asiaticas","atores-asiaticos","atrizes-ocidentais","atores-ocidentais"]:[selected];
+    }
 
     window.sbLiveUpdateCardChoices=function(){
       const count=Number(document.getElementById('sbLiveCount')?.value||4);
@@ -4227,21 +4241,23 @@
       try{
         if(status)status.textContent='Contando cartas disponíveis e distribuindo os números restantes…';
         const includeMiniDrama=!!document.getElementById('sbLiveIncludeMiniDrama')?.checked;
-        const categories=['atrizes-asiaticas','atores-asiaticos','atrizes-ocidentais','atores-ocidentais'];
-        let total=0;
+        const categories=sbLiveSelectedCategories();
+        let availablePhotos=0;
         for(const category of categories){
           const items=await sbLoadCategoryPhotos(category,includeMiniDrama);
-          total+=items.filter(item=>new URL(item.src,location.href).href.startsWith('https://')).length;
+          availablePhotos+=items.filter(item=>new URL(item.src,location.href).href.startsWith('https://')).length;
         }
         const participants=list.slice(0,count);
+        const cardsEach=Number(document.getElementById('sbLiveCardsPerPlayer')?.value||5);
+        const totalCards=count*cardsEach;
+        if(availablePhotos<totalCards){if(status)status.textContent='A categoria escolhida precisa disponibilizar pelo menos '+totalCards+' imagens para esta partida.';return;}
         const used=participants.flatMap(item=>typeof item==='string'?[]:(item.numbers||[]));
-        if(used.some(n=>!Number.isInteger(n)||n<1||n>total)||new Set(used).size!==used.length){
-          if(status)status.textContent='Há números repetidos ou fora da quantidade de cartas disponíveis. Corrija antes de distribuir.';
+        if(used.some(n=>!Number.isInteger(n)||n<1||n>totalCards)||new Set(used).size!==used.length){
+          if(status)status.textContent='Há números repetidos ou fora do total de '+totalCards+' cartas desta partida. Corrija antes de distribuir.';
           return;
         }
-        const cardsEach=Number(document.getElementById('sbLiveCardsPerPlayer')?.value||5);
         const missingTotal=participants.reduce((sum,item)=>sum+Math.max(0,cardsEach-(typeof item==='string'?0:(item.numbers||[]).length)),0);
-        const remaining=Array.from({length:total},(_,i)=>i+1).filter(n=>!used.includes(n));
+        const remaining=Array.from({length:totalCards},(_,i)=>i+1).filter(n=>!used.includes(n));
         if(remaining.length<missingTotal){if(status)status.textContent='Não há cartas disponíveis suficientes para completar '+cardsEach+' por participante.';return;}
         for(let i=remaining.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[remaining[i],remaining[j]]=[remaining[j],remaining[i]];}
         let filled=0;
@@ -4291,7 +4307,7 @@
       }
     }
     async function sbLiveAttachUploadedPhotos(chatText, count, includeMiniDrama = false, cardsPerPlayer = 5) {
-      const categories = ['atrizes-asiaticas', 'atores-asiaticos', 'atrizes-ocidentais', 'atores-ocidentais'];
+      const categories = sbLiveSelectedCategories();
       const photos = [];
       window.__sbLiveArtistByUrl = window.__sbLiveArtistByUrl || Object.create(null);
       for (const category of categories) {
@@ -4305,14 +4321,16 @@
         }
       }
       const cardsEach=cardsPerPlayer;
-      if (photos.length < count * cardsEach) {
-        throw new Error(`O manifesto do jogo precisa disponibilizar pelo menos ${count * cardsEach} imagens para esta partida. Foram encontradas ${photos.length}.`);
+      const totalCards=count*cardsEach;
+      if (photos.length < totalCards) {
+        throw new Error(`A categoria escolhida precisa disponibilizar pelo menos ${totalCards} imagens para esta partida. Foram encontradas ${photos.length}.`);
       }
-      // Embaralha sem repetir uma mesma imagem na mesma partida.
+      // Embaralha as imagens e limita a partida ao total de cartas desta rodada.
       for (let i = photos.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [photos[i], photos[j]] = [photos[j], photos[i]];
       }
+      photos.splice(totalCards);
       const entries = String(chatText || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
       if (entries.length < count) throw new Error(`Adicione os nomes dos ${count} participantes.`);
       const parsed = entries.slice(0,count).map(line => {
@@ -4322,8 +4340,9 @@
         return {name,numbers};
       });
       const used = parsed.flatMap(item => item.numbers);
-      if (used.some(n => !Number.isInteger(n) || n < 1 || n > photos.length)) {
-        throw new Error(`Os números precisam estar entre 1 e ${photos.length}, que é a quantidade de cartas disponíveis.`);
+      const totalCards=count*cardsEach;
+      if (used.some(n => !Number.isInteger(n) || n < 1 || n > totalCards)) {
+        throw new Error(`Os números precisam estar entre 1 e ${totalCards}, que é o total de cartas desta partida.`);
       }
       if (new Set(used).size !== used.length) {
         throw new Error('Cada número de carta só pode ser usado uma vez nesta partida.');
