@@ -1692,6 +1692,8 @@
     .sb-live-pocket-head span{font-size:9px;color:#c4c9da}
     .sb-live-pocket-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
     .sb-live-pocket-card{position:relative;aspect-ratio:2/3;min-width:0;overflow:hidden;border:1px solid rgba(255,255,255,.24);border-radius:4px;background:#25263a;cursor:pointer;padding:0}
+    .sb-live-pocket-card.is-police{border:2px solid #38bdf8;box-shadow:0 0 0 2px rgba(56,189,248,.34),0 0 14px rgba(56,189,248,.72);filter:brightness(1.08) saturate(1.18)}
+    .sb-live-pocket-card.is-thief{border:2px solid #fb4b5f;box-shadow:0 0 0 2px rgba(251,75,95,.34),0 0 14px rgba(251,75,95,.72);filter:brightness(1.08) saturate(1.18)}
     .sb-live-pocket-card img{display:block;width:100%;height:100%;object-fit:cover}
     .sb-live-pocket-card b{position:absolute;left:2px;top:2px;padding:1px 3px;border-radius:3px;background:rgba(10,12,25,.78);color:#fff;font-size:8px}
     .sb-live-pocket-name{display:none;position:absolute;inset:auto 0 0;padding:3px 2px;background:rgba(10,12,25,.88);color:#fff;font-size:12px;line-height:1.15;text-align:center;overflow-wrap:anywhere}
@@ -4340,7 +4342,6 @@
         return {name,numbers};
       });
       const used = parsed.flatMap(item => item.numbers);
-      const totalCards=count*cardsEach;
       if (used.some(n => !Number.isInteger(n) || n < 1 || n > totalCards)) {
         throw new Error(`Os números precisam estar entre 1 e ${totalCards}, que é o total de cartas desta partida.`);
       }
@@ -4441,8 +4442,10 @@
             const source = card.imageUrl || (card.back || './jogos/jogo-1/verso1.png');
             const artist = window.__sbLiveArtistByUrl?.[card.imageUrl] || (card.imageUrl ? decodeURIComponent(card.imageUrl.split('/').pop()).replace(/\.(?:jpe?g|png|webp)$/i,'').replace(/[_-]+/g,' ') : 'Nome não disponível');
             const out = card.active ? '' : ' is-out';
+            const role = roles[card.number] || '';
+            const roleClass = role === 'police' ? ' is-police' : role === 'thief' ? ' is-thief' : '';
             const safeArtist = sbSafeText(artist);
-            return `<button type="button" class="sb-live-pocket-card${out}" title="Carta ${card.number} — ${safeArtist}" aria-label="Carta ${card.number}, clique para ver o artista" onclick="this.classList.toggle('show-name')"><img src="${sbSafeText(source)}" alt="Carta ${card.number}"><b>${String(card.number).padStart(2,'0')}</b><span class="sb-live-pocket-name">${safeArtist}</span></button>`;
+            return `<button type="button" class="sb-live-pocket-card${out}${roleClass}" title="Carta ${card.number} — ${safeArtist}" aria-label="Carta ${card.number}, clique para ver o artista" onclick="this.classList.toggle('show-name')"><img src="${sbSafeText(source)}" alt="Carta ${card.number}"><b>${String(card.number).padStart(2,'0')}</b><span class="sb-live-pocket-name">${safeArtist}</span></button>`;
           }).join('') : '<div class="sb-live-pocket-empty">A sala ainda não tem cartinhas.</div>';
         }
         const roleNames = { thief: 'Ladrão', police: 'Policial', victim: 'Vítima' };
