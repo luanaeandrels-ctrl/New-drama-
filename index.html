@@ -5396,14 +5396,14 @@
         result.innerHTML = `<strong>${sbSafeText(label)}</strong>
           <p>Você será o Participante 1. Escolha a modalidade:</p>
           <label for="sbRoomMode" class="sb-room-muted" style="display:block;margin:10px 0 5px">Modalidade</label>
-          <select id="sbRoomMode" class="form-control" onchange="sbUpdateSequestroBiasMode()" style="width:100%;max-width:260px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)"><option value="solo">Individual</option><option value="duo">Jogar em dupla (2 equipes de 2)</option></select>
+          <select id="sbRoomMode" class="form-control" onchange="sbUpdateSequestroBiasMode();sbUpdateSequestroBiasCardCount()" style="width:100%;max-width:260px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)"><option value="solo">Individual</option><option value="duo">Jogar em dupla (2 equipes de 2)</option></select>
           <label for="sbRoomMaxPlayers" class="sb-room-muted" style="display:block;margin:10px 0 5px">Quantidade de participantes</label>
           <select id="sbRoomMaxPlayers" class="form-control" onchange="sbUpdateSequestroBiasCardCount()" style="width:100%;max-width:260px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)">
             ${Array.from({length:14},(_,i)=>`<option value="${i+2}" ${i===0?'selected':''}>${i+2} participantes</option>`).join('')}
           </select>
           <label for="sbRoomCardsPerPlayer" class="sb-room-muted" style="display:block;margin:10px 0 5px">Cartas por participante</label>
-          <select id="sbRoomCardsPerPlayer" class="form-control" style="width:100%;max-width:260px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)">
-            <option value="5">5 cartas cada</option><option value="10">10 cartas cada</option>
+          <select id="sbRoomCardsPerPlayer" class="form-control" onchange="sbUpdateSequestroBiasCardCount()" style="width:100%;max-width:260px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)">
+            <option value="5" selected>5 cartas cada</option><option value="7">7 cartas cada</option><option value="10">10 cartas cada</option>
           </select>${miniChoice}
           <div class="sb-bias-actions"><button type="button" class="btn-pill-gold" onclick="createSequestroBiasLocalRoom('${category}','${sbSafeText(label)}')">Criar sala</button></div>
           <p class="sb-room-muted">A sala terá de 2 a 15 participantes. Com 2, escolha 5 ou 10 cartas cada; com 3, 5 ou 7; com 4 ou mais, 5 cartas.</p>`;
@@ -5426,6 +5426,19 @@
     };
 
 
+    window.sbUpdateSequestroBiasCardCount = function(){
+      const mode=document.getElementById('sbRoomMode')?.value==='duo'?'duo':'solo';
+      const count=Number(document.getElementById('sbRoomMaxPlayers')?.value||2);
+      const select=document.getElementById('sbRoomCardsPerPlayer');
+      if(!select)return;
+      const allowed=mode==='duo'?[5]:(count===2?[5,10]:count===3?[5,7]:[5]);
+      Array.from(select.options).forEach(option=>{
+        const valid=allowed.includes(Number(option.value));
+        option.hidden=!valid;
+        option.disabled=!valid;
+      });
+      if(!allowed.includes(Number(select.value)))select.value='5';
+    };
     window.sbUpdateSequestroBiasMode = function(){
       const duo=document.getElementById('sbRoomMode')?.value==='duo';
       const players=document.getElementById('sbRoomMaxPlayers');
@@ -5436,6 +5449,7 @@
         players.disabled=false;
       }
       if(cards){if(duo)cards.value='5';cards.disabled=duo;}
+      window.sbUpdateSequestroBiasCardCount?.();
     };
     window.createSequestroBiasLocalRoom = async function(category,label) {
       const mode=document.getElementById('sbRoomMode')?.value==='duo'?'duo':'solo';

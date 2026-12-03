@@ -109,7 +109,7 @@ function parseParticipants(chatText, count, cardsEach = 5) {
   }
   return participants;
 }
-function cardsPerPlayer(count) { return count === 2 ? 10 : count === 3 ? 7 : 5; }
+function cardsPerPlayer(count) { return 5; }
 function makeCards(participants, cardCount = 5) {
   return participants.flatMap((p, pi) => Array.from({ length: cardCount }, (_, ci) => ({
     number: Number(p.cardNumbers?.[ci] ?? (pi * cardCount + ci + 1)), ownerId: p.id, ownerName: p.name,
