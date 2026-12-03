@@ -2878,6 +2878,34 @@
       #sbLiveIndependentScreen .sb-live-name-field{max-width:120px!important}
       #sbLiveIndependentScreen .sb-live-pocket{width:min(290px,92vw)!important;height:235px!important}
     }
+
+    /* Pocket fica inicialmente no canto, mas solta para mover e redimensionar com toque. */
+    #sbLiveIndependentScreen .sb-live-pocket{
+      position:fixed!important;left:auto!important;top:auto!important;right:10px!important;
+      bottom:calc(76px + env(safe-area-inset-bottom))!important;
+      z-index:2147483000!important;isolation:isolate!important;
+      width:min(290px,84vw)!important;height:230px!important;
+      min-width:180px!important;min-height:140px!important;
+      max-width:calc(100vw - 8px)!important;max-height:calc(100dvh - 8px)!important;
+      margin:0!important;box-sizing:border-box!important;
+      display:flex!important;flex-direction:column!important;
+      resize:none!important;overflow:hidden!important;
+      touch-action:auto!important;
+    }
+    #sbLiveIndependentScreen .sb-live-pocket-head{
+      flex:0 0 auto!important;cursor:grab!important;touch-action:none!important;
+      user-select:none!important;-webkit-user-select:none!important;
+    }
+    #sbLiveIndependentScreen .sb-live-pocket-head:active{cursor:grabbing!important}
+    #sbLiveIndependentScreen #sbLivePocketPreview{
+      flex:1 1 auto!important;min-height:0!important;overflow:auto!important;
+    }
+    #sbLiveIndependentScreen #sbLivePocketResizeGrip{
+      position:absolute!important;right:0!important;bottom:0!important;
+      width:32px!important;height:32px!important;z-index:2147483001!important;
+      cursor:nwse-resize!important;touch-action:none!important;
+      background:linear-gradient(135deg,transparent 0 38%,rgba(251,191,36,.55) 40% 48%,transparent 50% 62%,rgba(251,191,36,.9) 64% 72%,transparent 74%)!important;
+    }
 </style>
 </head>
 
@@ -4404,50 +4432,6 @@
     window.collapseFullGameStage = function() {
       pauseAllVideos();
 
-      // Pocket preview: arrastar pelo cabeçalho e redimensionar pelo canto (mouse ou toque).
-      const pocket=document.querySelector('#sbLiveIndependentScreen .sb-live-pocket');
-      const pocketHead=document.getElementById('sbLivePocketDragHandle');
-      const pocketGrip=document.getElementById('sbLivePocketResizeGrip');
-      if(pocket && pocketHead && pocketGrip){
-        let pocketDrag=null;
-        pocketHead.addEventListener('pointerdown',event=>{
-          if(event.button!==0 && event.pointerType!=='touch')return;
-          const rect=pocket.getBoundingClientRect();
-          pocket.style.left=rect.left+'px';pocket.style.top=rect.top+'px';
-          pocket.style.right='auto';pocket.style.bottom='auto';
-          pocketDrag={mode:'move',x:event.clientX,y:event.clientY,left:rect.left,top:rect.top};
-          pocketHead.setPointerCapture?.(event.pointerId);
-          event.preventDefault();
-        });
-        pocketGrip.addEventListener('pointerdown',event=>{
-          if(event.button!==0 && event.pointerType!=='touch')return;
-          const rect=pocket.getBoundingClientRect();
-          pocket.style.left=rect.left+'px';pocket.style.top=rect.top+'px';
-          pocket.style.right='auto';pocket.style.bottom='auto';
-          pocketDrag={mode:'resize',x:event.clientX,y:event.clientY,width:rect.width,height:rect.height};
-          pocketGrip.setPointerCapture?.(event.pointerId);
-          event.preventDefault();event.stopPropagation();
-        });
-        const movePocket=event=>{
-          if(!pocketDrag)return;
-          if(pocketDrag.mode==='move'){
-            const left=Math.max(0,Math.min(window.innerWidth-pocket.offsetWidth,pocketDrag.left+event.clientX-pocketDrag.x));
-            const top=Math.max(0,Math.min(window.innerHeight-pocket.offsetHeight,pocketDrag.top+event.clientY-pocketDrag.y));
-            pocket.style.left=left+'px';pocket.style.top=top+'px';
-          }else{
-            const width=Math.max(190,Math.min(window.innerWidth-12,pocketDrag.width+event.clientX-pocketDrag.x));
-            const height=Math.max(150,Math.min(window.innerHeight*.82,pocketDrag.height+event.clientY-pocketDrag.y));
-            pocket.style.width=width+'px';pocket.style.height=height+'px';
-          }
-        };
-        const stopPocket=()=>{pocketDrag=null;};
-        pocketHead.addEventListener('pointermove',movePocket);
-        pocketGrip.addEventListener('pointermove',movePocket);
-        pocketHead.addEventListener('pointerup',stopPocket);
-        pocketHead.addEventListener('pointercancel',stopPocket);
-        pocketGrip.addEventListener('pointerup',stopPocket);
-        pocketGrip.addEventListener('pointercancel',stopPocket);
-      }
       const liveCloseButton=document.getElementById('sbLiveCloseRoomButton');
       if(liveCloseButton){liveCloseButton.hidden=true;liveCloseButton.style.display='none';liveCloseButton.disabled=false;}
       if(window.__sbLiveAdminRefreshTimer){clearInterval(window.__sbLiveAdminRefreshTimer);window.__sbLiveAdminRefreshTimer=null;}
@@ -4622,8 +4606,7 @@
             </section>
                         <div class="sb-live-admin-columns">
               <section class="sb-live-pocket" aria-label="Prévia pocket da sala">
-                <div class="sb-live-pocket-head" id="sbLivePocketDragHandle" title="Arraste para mover a prévia"><h4>👀 Prévia pocket da sala</h4><span>Arraste para mover • puxe o canto para redimensionar</span></div><div id="sbLivePocketResizeGrip" aria-label="Redimensionar prévia pocket"></div>
-                <div id="sbLivePocketPreview" class="sb-live-pocket-grid"><div class="sb-live-pocket-empty">Crie a partida para ver as cartinhas aqui.</div></div>
+                <div class="sb-live-pocket-head" id="sbLivePocketDragHandle" title="Arraste para mover a prévia"><h4>👀 Prévia pocket da sala</h4><span>Arraste para mover • puxe o canto para redimensionar</span></div><div id="sbLivePocketPreview" class="sb-live-pocket-grid"><div class="sb-live-pocket-empty">Crie a partida para ver as cartinhas aqui.</div></div><div id="sbLivePocketResizeGrip" aria-label="Redimensionar prévia pocket" title="Puxe para redimensionar"></div>
               </section>
               <div class="sb-live-participants-column">
                 <h4>Participantes</h4>
@@ -4646,6 +4629,46 @@
             </div>
           </section>
         </main>`;
+
+      // Pocket Preview interaction must be initialized after this Live panel is mounted.
+      const pocket=document.querySelector('#sbLiveIndependentScreen .sb-live-pocket');
+      const pocketHead=document.getElementById('sbLivePocketDragHandle');
+      const pocketGrip=document.getElementById('sbLivePocketResizeGrip');
+      if(pocket && pocketHead && pocketGrip && !pocket.dataset.dragReady){
+        pocket.dataset.dragReady='1';
+        pocketHead.style.touchAction='none';
+        pocketGrip.style.touchAction='none';
+        let pocketDrag=null;
+        const startPocketDrag=(event,mode)=>{
+          if(event.pointerType==='mouse' && event.button!==0)return;
+          const rect=pocket.getBoundingClientRect();
+          pocket.style.position='fixed';
+          pocket.style.left=rect.left+'px';pocket.style.top=rect.top+'px';
+          pocket.style.right='auto';pocket.style.bottom='auto';
+          pocket.style.margin='0';
+          pocketDrag={mode,pointerId:event.pointerId,x:event.clientX,y:event.clientY,
+            left:rect.left,top:rect.top,width:rect.width,height:rect.height};
+          event.preventDefault();event.stopPropagation();
+        };
+        pocketHead.addEventListener('pointerdown',event=>startPocketDrag(event,'move'));
+        pocketGrip.addEventListener('pointerdown',event=>startPocketDrag(event,'resize'));
+        document.addEventListener('pointermove',event=>{
+          if(!pocketDrag || event.pointerId!==pocketDrag.pointerId)return;
+          if(pocketDrag.mode==='move'){
+            const left=Math.max(0,Math.min(window.innerWidth-pocket.offsetWidth,pocketDrag.left+event.clientX-pocketDrag.x));
+            const top=Math.max(0,Math.min(window.innerHeight-pocket.offsetHeight,pocketDrag.top+event.clientY-pocketDrag.y));
+            pocket.style.left=left+'px';pocket.style.top=top+'px';
+          }else{
+            const width=Math.max(180,Math.min(window.innerWidth-8,pocketDrag.width+event.clientX-pocketDrag.x));
+            const height=Math.max(140,Math.min(window.innerHeight-8,pocketDrag.height+event.clientY-pocketDrag.y));
+            pocket.style.width=width+'px';pocket.style.height=height+'px';
+          }
+          event.preventDefault();
+        },{passive:false});
+        const stopPocketDrag=event=>{if(pocketDrag && (!event || event.pointerId===pocketDrag.pointerId))pocketDrag=null;};
+        document.addEventListener('pointerup',stopPocketDrag);
+        document.addEventListener('pointercancel',stopPocketDrag);
+      }
       const roundCommandBox=document.getElementById('sbLiveRoundCommandBox');
       if(roundCommandBox && window.__sbLiveRoomId)roundCommandBox.hidden=false;
       const dragHandle=document.getElementById('sbLiveRoundCommandDragHandle');
