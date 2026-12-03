@@ -4528,12 +4528,75 @@
       const art=window.SEQUESTRO_BIAS_ASSETS?.actionArt;
       if(!art)return null;
       if(resultType==='protection')return art.universalProtection?'./jogos/jogo-1/'+art.universalProtection:null;
-      const index={correctDenunciation:0,attackFailed:1,sequesterSuccess:2,recovery:3}[resultType];
+      const index={
+        correctDenunciation:0,'denunciation-correct':0,
+        attackFailed:1,'police-capture':1,
+        sequesterSuccess:2,'thief-attack-success':2,
+        recovery:3,'denunciation-recovery':3
+      }[resultType];
       if(index===undefined)return null;
-      const asian=String(artistCategory||'').includes('asiatic');
+      const category=String(artistCategory||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+      const asian=category.includes('asiat')||category.includes('bias');
       const set=asian?art.bias:art.idol;
       const path=set?.[index];
       return path?'./jogos/jogo-1/'+path:null;
+    }
+
+    function sbActionResultText(resultType) {
+      return ({
+        correctDenunciation:'Denúncia correta',
+        'denunciation-correct':'Denúncia correta',
+        attackFailed:'Ladrão capturado',
+        'police-capture':'Ladrão capturado',
+        sequesterSuccess:'Carta sequestrada',
+        'thief-attack-success':'Carta sequestrada',
+        recovery:'Carta recuperada',
+        'denunciation-recovery':'Carta recuperada',
+        protection:'Existe uma carta sob defesa'
+      })[resultType]||'Ação resolvida';
+    }
+
+    function sbAnimateActionFlight(cardElement,resultType,cardNumber,delay=0) {
+      const artSrc=sbActionArtForReveal(resultType,cardElement?.dataset?.artistCategory);
+      const rect=cardElement?.getBoundingClientRect();
+      if(!artSrc||!rect||!rect.width||!rect.height)return;
+      window.setTimeout(()=>{
+        const flight=document.createElement('div');
+        flight.className='sb-mp-action-flight';
+        flight.setAttribute('aria-hidden','true');
+        flight.style.cssText='position:fixed;z-index:999999;pointer-events:none;overflow:hidden;border:2px solid #eac36d;border-radius:10px;box-shadow:0 14px 40px #0009;perspective:900px;transition:all .75s cubic-bezier(.2,.78,.2,1);left:'+rect.left+'px;top:'+rect.top+'px;width:'+rect.width+'px;height:'+rect.height+'px';
+        const image=document.createElement('img');
+        image.src=artSrc;
+        image.alt='';
+        const face=document.createElement('div');
+        face.className='sb-flight-face';
+        const result=document.createElement('span');
+        result.textContent=sbActionResultText(resultType);
+        face.appendChild(result);
+        if(resultType!=='protection'){
+          const number=document.createElement('small');
+          number.textContent='Nº '+String(cardNumber).padStart(2,'0');
+          face.appendChild(number);
+        }
+        flight.append(image,face);
+        document.body.appendChild(flight);
+        requestAnimationFrame(()=>{
+          flight.style.left=(innerWidth/2-rect.width*1.1)+'px';
+          flight.style.top=(innerHeight/2-rect.height*1.1)+'px';
+          flight.style.width=(rect.width*2.2)+'px';
+          flight.style.height=(rect.height*2.2)+'px';
+          flight.classList.add('is-center');
+        });
+        window.setTimeout(()=>flight.classList.add('is-flipped'),820);
+        window.setTimeout(()=>{
+          flight.classList.remove('is-flipped');
+          flight.style.left=rect.left+'px';
+          flight.style.top=rect.top+'px';
+          flight.style.width=rect.width+'px';
+          flight.style.height=rect.height+'px';
+        },2100);
+        window.setTimeout(()=>flight.remove(),2920);
+      },delay);
     }
 
     window.openSequestroBias = function() {
@@ -5420,7 +5483,7 @@
             const statusColor=card.statusLabel==='SEQUESTRADO'?'#f59e0b':card.statusLabel==='REALOCADO'?'#38bdf8':card.statusLabel==='PRESO'?'#ef4444':'';
             const artist=card.imageUrl?(window.__sbLiveArtistByUrl?.[card.imageUrl]||decodeURIComponent(card.imageUrl.split('/').pop()).replace(/\\.(?:jpe?g|png|webp)$/i,'').replace(/[_-]+/g,' ')):'';
             const statusHtml=card.statusLabel&&card.revealed?'<span class="sb-card-status" style="--sb-status-color:'+statusColor+'">'+safe(artist)+'<small>'+safe(card.statusLabel)+'</small></span>':'';
-            return `<div class="sb-live-public-card sb-live-reveal${fresh&&art?' is-revealing':''}${card.statusLabel&&card.revealed?' has-status':''}" data-sb-live-reveal-card="${card.number}" data-live-card-number="${Number(card.number)}" style="${marked};--sb-status-color:${statusColor}"><img src="${safe(source||back)}" alt="Carta ${card.number}"><b>${String(card.number).padStart(2,'0')}</b>${statusHtml}</div>`;
+            return `<div class="sb-live-public-card sb-live-reveal${fresh&&art?' is-revealing':''}${card.statusLabel&&card.revealed?' has-status':''}" data-sb-live-reveal-card="${card.number}" data-live-card-number="${Number(card.number)}" data-artist-category="${safe(card.artistCategory||'')}" style="${marked};--sb-status-color:${statusColor}"><img src="${safe(source||back)}" alt="Carta ${card.number}"><b>${String(card.number).padStart(2,'0')}</b>${statusHtml}</div>`;
           }).join('');
           revealQueue.forEach(item=>{
             const el=box.querySelector('[data-sb-live-reveal-card="'+item.number+'"]'),img=el?.querySelector('img');
@@ -5428,25 +5491,22 @@
             window.setTimeout(()=>{if(item.actorSrc)img.src=item.actorSrc;},650);
             window.setTimeout(()=>{if(!item.keepActor)img.src=item.backSrc;el?.classList.remove('is-revealing');},1950);
           });
-          const liveResult=(data.roundResults||[]).find(x=>['police-capture','protection','thief-attack-success','denunciation-recovery','denunciation-correct'].includes(x.type));
-          const liveRoundKey=String(data.round||0)+':'+String(liveResult?.type||'');
-          if(liveResult&&liveRoundKey!==window.__sbLiveAnimatedRound){
+          const liveResults=(data.roundResults||[]).filter(x=>['police-capture','protection','thief-attack-success','denunciation-recovery','denunciation-correct'].includes(x.type));
+          const liveRoundKey=String(data.round||0)+':'+JSON.stringify(liveResults);
+          if(liveResults.length&&liveRoundKey!==window.__sbLiveAnimatedRound){
             window.__sbLiveAnimatedRound=liveRoundKey;
-            const cardNo=Number(liveResult.target||liveResult.source);
-            const current=box.querySelector('[data-live-card-number="'+cardNo+'"]');
-            const rect=current?current.getBoundingClientRect():null;
-            if(rect){
-              const flight=document.createElement('div');flight.className='sb-mp-action-flight';
-              flight.style.cssText='position:fixed;z-index:999999;pointer-events:none;overflow:hidden;border:2px solid #eac36d;border-radius:10px;box-shadow:0 14px 40px #0009;perspective:900px;transition:all .75s cubic-bezier(.2,.78,.2,1);left:'+rect.left+'px;top:'+rect.top+'px;width:'+rect.width+'px;height:'+rect.height+'px';
-              const sourceImage=current.querySelector('img')?.src||'';
-              const labels={'police-capture':'Ataque falhou, Bias recuperado','protection':'Existe uma carta sob defesa','thief-attack-success':'Bias sequestrado com sucesso','denunciation-recovery':'Denúncia certa, recuperou meu Bias','denunciation-correct':'Denúncia certa'};
-              flight.innerHTML='<img src="'+safe(sourceImage)+'" alt=""><div class="sb-flight-face"><span>'+safe(labels[liveResult.type]||'Ação resolvida')+'</span><small>Nº '+String(cardNo).padStart(2,'0')+'</small></div>';
-              document.body.appendChild(flight);
-              requestAnimationFrame(()=>{flight.style.left=(innerWidth/2-rect.width*1.1)+'px';flight.style.top=(innerHeight/2-rect.height*1.1)+'px';flight.style.width=(rect.width*2.2)+'px';flight.style.height=(rect.height*2.2)+'px';flight.classList.add('is-center');});
-              setTimeout(()=>flight.classList.add('is-flipped'),820);
-              setTimeout(()=>{flight.classList.remove('is-flipped');flight.style.left=rect.left+'px';flight.style.top=rect.top+'px';flight.style.width=rect.width+'px';flight.style.height=rect.height+'px';},2100);
-              setTimeout(()=>flight.remove(),2920);
-            }
+            liveResults.forEach((result,index)=>{
+              const revealType=({
+                'police-capture':'attackFailed',
+                protection:'protection',
+                'thief-attack-success':'sequesterSuccess',
+                'denunciation-recovery':'recovery',
+                'denunciation-correct':'correctDenunciation'
+              })[result.type];
+              const cardNo=Number(result.type==='police-capture'?result.source:(result.target||result.source));
+              const current=box.querySelector('[data-live-card-number="'+cardNo+'"]');
+              if(current)sbAnimateActionFlight(current,revealType,cardNo,index*3000);
+            });
           }
         }catch(error){
           const box=document.getElementById('sbLivePublicCards');
@@ -6103,7 +6163,7 @@
             const statusColor=c.statusLabel==='SEQUESTRADO'?'#f59e0b':c.statusLabel==='REALOCADO'?'#38bdf8':c.statusLabel==='PRESO'?'#ef4444':'';
             const artistName=c.imageUrl?decodeURIComponent(c.imageUrl.split('/').pop()).replace(/\\.(?:jpe?g|png|webp)$/i,'').replace(/[_-]+/g,' '):'';
             const statusHtml=c.statusLabel&&c.revealed?'<span class="sb-card-status" style="--sb-status-color:'+statusColor+'">'+esc(artistName)+'<small>'+esc(c.statusLabel)+'</small></span>':'';
-            return '<div class="sb-mp-card'+(c.active?'':' is-out')+(c.statusLabel&&c.revealed?' has-status':'')+(shouldAnimate&&artSrc?' is-revealing':'')+'" style="--sb-status-color:'+statusColor+'" data-sb-reveal-card="'+c.number+'"><img loading="lazy" src="'+esc(src)+'" alt="Carta '+c.number+'"><b>'+String(c.number).padStart(2,'0')+'</b>'+statusHtml+'</div>';
+            return '<div class="sb-mp-card'+(c.active?'':' is-out')+(c.statusLabel&&c.revealed?' has-status':'')+(shouldAnimate&&artSrc?' is-revealing':'')+'" style="--sb-status-color:'+statusColor+'" data-sb-reveal-card="'+c.number+'" data-artist-category="'+esc(c.artistCategory||'')+'"><img loading="lazy" src="'+esc(src)+'" alt="Carta '+c.number+'"><b>'+String(c.number).padStart(2,'0')+'</b>'+statusHtml+'</div>';
           }).join('');
           const playerColors=['#f472b6','#60a5fa','#a78bfa','#34d399','#fbbf24','#fb7185','#22d3ee','#c084fc','#a3e635','#f97316','#818cf8','#2dd4bf'];
           const colorFor=p=>playerColors[Math.max(0,participants.findIndex(x=>x.id===p.id))%playerColors.length];
@@ -6128,6 +6188,14 @@
           const inputValue=board.querySelector('#sbMpActionInput')?.value||'';
           board.innerHTML='<div class="sb-mp-board"><div class="sb-mp-top-players">'+topPlayers.map(playerHtml).join('')+'</div><aside class="sb-mp-side">'+left.map(playerHtml).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main></div>'+duoOutcome+'<div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 #, 07 > 11 *':'3 > 7 *, 2 > 5 #, 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+hostControls;
           revealQueue.forEach(item=>{const el=board.querySelector('[data-sb-reveal-card="'+item.number+'"]');const img=el?.querySelector('img');if(!img)return;window.setTimeout(()=>{if(item.actorSrc)img.src=item.actorSrc;},650);window.setTimeout(()=>{if(!item.keepActor)img.src=item.backSrc;if(item.removeAfter)el?.remove();else el?.classList.remove('is-revealing');},1950);});
+          const mpRevealKey=String(game.round||0)+':'+JSON.stringify(reveals.map(r=>[r.cardNumber,r.resultType]));
+          if(reveals.length&&mpRevealKey!==window.__sbMpAnimatedRound){
+            window.__sbMpAnimatedRound=mpRevealKey;
+            reveals.forEach((reveal,index)=>{
+              const el=board.querySelector('[data-sb-reveal-card="'+Number(reveal.cardNumber)+'"]');
+              if(el)sbAnimateActionFlight(el,reveal.resultType,Number(reveal.cardNumber),index*3000);
+            });
+          }
           window.sbMpEnsureNativeLeave(roomId);
           const newCards=board.querySelector('.sb-mp-cards');if(newCards)newCards.scrollTop=scrollTop;
           const newInput=board.querySelector('#sbMpActionInput');if(newInput){newInput.value=inputValue;newInput.dataset.roomId=roomId;const fit=()=>{newInput.style.height='36px';newInput.style.height=Math.min(112,Math.max(36,newInput.scrollHeight))+'px';};fit();newInput.addEventListener('input',fit);newInput.addEventListener('focus',()=>board.classList.add('sb-mp-chat-focused'));newInput.addEventListener('blur',()=>{board.classList.remove('sb-mp-chat-focused');newInput.style.height='36px';});newInput.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();window.sbMpSubmitActions(newInput.dataset.roomId);}});if(focusInput)newInput.focus();}
