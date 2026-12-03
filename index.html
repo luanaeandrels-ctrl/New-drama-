@@ -2465,6 +2465,41 @@
       .sb-bias-screen .sb-room-slot{padding:6px}
       .sb-bias-screen .sb-room-mini-cards{gap:3px}
     }
+
+    /* Quadro público de transmissão: tela cheia, responsivo e sem revelar papéis. */
+    #sbLivePublicRoot{--sb-live-size:100%;width:100vw!important;height:100dvh!important}
+    #sbLivePublicRoot .sb-live-public-head{gap:4px}
+    #sbLivePublicRoot .sb-live-public-player{flex-shrink:1}
+    #sbLivePublicRoot .sb-live-public-player.is-horizontal{min-width:0}
+    /* Painel administrativo: participantes à esquerda, controles à direita. */
+    .sb-live-admin-columns{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:10px!important;align-items:start!important}
+    .sb-live-pocket{grid-column:1!important;grid-row:3!important;max-width:100%!important}
+    .sb-live-participants-column{display:contents!important}
+    .sb-live-participants-column>h4{grid-column:1!important;grid-row:1!important;margin:0 0 4px!important}
+    .sb-live-participants-column>ol{grid-column:1!important;grid-row:2!important;min-width:0;margin:0!important;padding-left:20px!important}
+    .sb-live-participants-column>#sbLiveAdminStatus{grid-column:1!important;grid-row:4!important;min-width:0}
+    .sb-live-participants-column>#sbLiveLinks{grid-column:1!important;grid-row:5!important;min-width:0}
+    #sbLiveControls{display:contents!important}
+    #sbLiveControls[hidden]{display:none!important}
+    #sbLiveControls>hr{display:none!important}
+    #sbLiveControls>h4{grid-column:2!important;grid-row:1!important;margin:0 0 4px!important}
+    #sbLiveControls>#sbLiveSummary{grid-column:2!important;grid-row:2!important;margin:0 0 8px!important}
+    #sbLiveControls>div:not(#sbLivePrivateDetails){grid-column:2!important;grid-row:3!important;min-width:0}
+    #sbLiveControls>label{grid-column:2!important;grid-row:4!important;min-width:0}
+    #sbLiveControls>#sbLiveCommands{grid-column:2!important;grid-row:5!important;min-width:0}
+    #sbLiveControls>button{grid-column:2!important;grid-row:6!important;justify-self:start}
+    #sbLiveControls>#sbLivePrivateDetails{grid-column:1/-1!important;grid-row:7!important;min-width:0;margin:10px 0 0!important}
+    .sb-live-private-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}
+    .sb-live-private-map,.sb-live-private-history{min-width:0;padding:8px;border:1px solid rgba(120,169,232,.3);border-radius:10px;background:rgba(7,17,39,.55)}
+    .sb-live-private-map h4,.sb-live-private-history h4{margin:0 0 7px;color:#fbbf24;font-size:12px}
+    .sb-live-private-people{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+    .sb-live-private-person{min-width:0;display:flex;flex-direction:column;gap:2px;padding:5px;border-radius:6px;background:rgba(255,255,255,.04);font-size:10px;overflow-wrap:anywhere}
+    .sb-live-private-person strong{color:#f8fafc;font-size:10px}
+    .sb-live-private-person span{color:#dbe7fa;line-height:1.35}
+    .sb-live-private-round{margin:0 0 7px;font-size:10px;line-height:1.35;overflow-wrap:anywhere}
+    .sb-live-private-round>strong{display:block;color:#fbbf24;margin-bottom:2px}
+    .sb-live-private-round>div{color:#dbe7fa}
+    @media(max-width:620px){.sb-live-private-layout{grid-template-columns:minmax(0,1fr)}.sb-live-private-people{grid-template-columns:repeat(2,minmax(0,1fr))}.sb-live-admin-columns{gap:6px!important}}
 </style>
 </head>
 
@@ -4448,14 +4483,41 @@
             return `<button type="button" class="sb-live-pocket-card${out}${roleClass}" title="Carta ${card.number} — ${safeArtist}" aria-label="Carta ${card.number}, clique para ver o artista" onclick="this.classList.toggle('show-name')"><img src="${sbSafeText(source)}" alt="Carta ${card.number}"><b>${String(card.number).padStart(2,'0')}</b><span class="sb-live-pocket-name">${safeArtist}</span></button>`;
           }).join('') : '<div class="sb-live-pocket-empty">A sala ainda não tem cartinhas.</div>';
         }
-        const roleNames = { thief: 'Ladrão', police: 'Policial', victim: 'Vítima' };
-        const privateCards = cards.map(card => {
-          const role = roles[card.number] || '—';
-          return `<li>Carta ${card.number} — ${sbSafeText(card.ownerName)} — <strong>${roleNames[role] || role}</strong>${card.active ? '' : ' — eliminada'}</li>`;
-        }).join('');
-        const events = (data.privateEvents || []).slice(-10).map(event => `<li>${sbSafeText(typeof event === 'string' ? event : (event.message || event.text || JSON.stringify(event)))}</li>`).join('');
+        const roleCode = { thief: 'L', police: 'P', victim: 'V', ladrão: 'L', policial: 'P', vítima: 'V', victimRole: 'V' };
+        const map = new Map();
+        cards.forEach(card => {
+          const name = String(card.ownerName || card.participantName || 'Participante');
+          if (!map.has(name)) map.set(name, []);
+          const role = roles[card.number] || roles[String(card.number)] || '—';
+          map.get(name).push({ number: Number(card.number), role: roleCode[role] || roleCode[String(role).toLowerCase()] || '—', active: !!card.active });
+        });
+        const participantMap = Array.from(map.entries()).map(([name, owned]) =>
+          `<div class="sb-live-private-person"><strong>${sbSafeText(name)}</strong><span>${owned.sort((a,b)=>a.number-b.number).map(c=>String(c.number)+ ' ' + c.role + (c.active?'':' ×')).join(' · ')}</span></div>`
+        ).join('');
+        const events = data.privateEvents || [];
+        const rounds = new Map();
+        events.forEach(event => {
+          const round = Number(event && typeof event === 'object' ? (event.round || event.roundNumber || data.round || 0) : data.round || 0);
+          const roundLabel = round > 0 ? 'Rodada ' + round : 'Histórico';
+          if (!rounds.has(roundLabel)) rounds.set(roundLabel, []);
+          let message = typeof event === 'string' ? event : String(event.message || event.text || '');
+          if (event && typeof event === 'object' && !message) {
+            const who = event.ownerName || event.playerName || event.participantName || event.name || '';
+            const source = event.source ?? event.from ?? event.cardNumber ?? '';
+            const target = event.target ?? event.to ?? '';
+            const action = event.action || event.type || '';
+            const symbol = /defen|protect/i.test(String(action)) ? '*' : /attack|ataque/i.test(String(action)) ? '#' : /denun/i.test(String(action)) ? '!' : '';
+            if (source !== '' && target !== '') message = (who ? who + ': ' : '') + source + ' > ' + target + (symbol ? ' ' + symbol : '');
+            else message = who || action || 'Jogada registrada';
+          }
+          rounds.get(roundLabel).push(message || 'Jogada registrada');
+        });
+        const history = Array.from(rounds.entries()).map(([label, lines]) =>
+          `<section class="sb-live-private-round"><strong>${sbSafeText(label)}</strong><div>${lines.map(line=>sbSafeText(line)).join(' · ')}</div></section>`
+        ).join('');
         const participantList = participants.map(participant => `<li>${sbSafeText(participant.name || participant.id)}</li>`).join('');
-        details.innerHTML = `<h4>Participantes</h4><ul>${participantList}</ul><h4>Papéis e cartas — somente administração</h4><ul>${privateCards}</ul><h4>Histórico</h4><ul>${events || '<li>Sem eventos ainda.</li>'}</ul>`;
+        details.innerHTML = `<div class="sb-live-private-layout"><section class="sb-live-private-map"><h4>Mapa privado de participantes e cartas</h4><div class="sb-live-private-people">${participantMap || '<span>Sem cartas registradas.</span>'}</div></section><section class="sb-live-private-history"><h4>Histórico da jogada</h4><div>${history || '<span>Sem jogadas ainda.</span>'}</div></section></div>`;
+
       } catch (error) {
         if (summary) summary.textContent = error.message || 'Não foi possível atualizar a partida.';
       }
@@ -4497,54 +4559,124 @@
       const params = new URLSearchParams(location.search);
       const roomId = params.get('sb-live');
       if (!roomId) return false;
+
       const requestedSize = Math.max(40, Math.min(100, Number(params.get('size') || 90)));
-      document.documentElement.style.cssText = 'margin:0;width:100%;height:100%;background:transparent;overflow:hidden';
-      document.body.style.cssText = 'margin:0;width:100%;height:100%;min-height:100vh;background:transparent;overflow:hidden;display:grid;place-items:center';
+      document.documentElement.style.cssText = 'margin:0;width:100%;height:100%;background:#090b15;overflow:hidden';
+      document.body.style.cssText = 'margin:0;width:100%;height:100%;min-height:100%;background:#090b15;overflow:hidden;color:#f8fafc;font-family:system-ui,sans-serif';
       document.body.innerHTML = `
-        <main id="sbLivePublicRoot" style="--sb-live-size:${requestedSize}vmin;width:min(var(--sb-live-size),100vw,100vh);height:min(var(--sb-live-size),100vw,100vh);aspect-ratio:1/1;box-sizing:border-box;background:#171725;padding:1.5%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:1%;overflow:hidden">
-          <div id="sbLivePublicCards" style="display:contents"></div>
+        <main id="sbLivePublicRoot" aria-label="Quadro público de transmissão" style="--sb-live-size:${requestedSize}%;width:100vw;height:100dvh;min-height:100%;box-sizing:border-box;background:#10121d;border:clamp(3px,.7vw,10px) solid #24283a;padding:clamp(5px,1vw,14px);display:grid;grid-template-columns:minmax(0,12%) minmax(0,1fr) minmax(0,12%);grid-template-rows:minmax(0,12%) minmax(0,1fr) minmax(0,12%);gap:clamp(4px,.7vw,10px);overflow:hidden">
+          <header class="sb-live-public-head" style="grid-column:1/-1;grid-row:1;display:flex;align-items:center;justify-content:center;min-width:0;overflow:hidden">
+            <strong style="font-size:clamp(10px,1.5vw,20px);letter-spacing:.06em;color:#d9bd78;text-align:center">QUADRO PÚBLICO DE TRANSMISSÃO</strong>
+          </header>
+          <aside id="sbLivePublicLeft" aria-label="Participantes à esquerda" style="grid-column:1;grid-row:2;display:flex;flex-direction:column;justify-content:space-evenly;align-items:stretch;gap:clamp(3px,.5vw,8px);min-width:0;min-height:0;overflow:hidden"></aside>
+          <section id="sbLivePublicCards" aria-label="Cartas da partida" style="grid-column:2;grid-row:2;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:clamp(3px,.6vw,9px);min-width:0;min-height:0;overflow:hidden;align-content:stretch"></section>
+          <aside id="sbLivePublicRight" aria-label="Participantes à direita" style="grid-column:3;grid-row:2;display:flex;flex-direction:column;justify-content:space-evenly;align-items:stretch;gap:clamp(3px,.5vw,8px);min-width:0;min-height:0;overflow:hidden"></aside>
+          <footer id="sbLivePublicBottom" aria-label="Participantes na parte inferior" style="grid-column:1/-1;grid-row:3;display:flex;align-items:center;justify-content:space-evenly;gap:clamp(3px,.5vw,8px);min-width:0;min-height:0;overflow:hidden"></footer>
         </main>`;
+      const style=document.createElement('style');
+      style.textContent=`
+        #sbLivePublicRoot .sb-live-public-player{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-width:0;min-height:0;padding:clamp(3px,.5vw,8px);border:1px solid var(--sb-player-color);border-radius:9px;background:#171b2b;color:#f7f8fc;text-align:center;overflow:hidden;box-shadow:0 0 9px color-mix(in srgb,var(--sb-player-color) 25%,transparent)}
+        #sbLivePublicRoot .sb-live-public-player.is-out{border-color:#555a68!important;box-shadow:none;background:#20222a;color:#888b94;filter:grayscale(1);opacity:.7}
+        #sbLivePublicRoot .sb-live-public-dot{width:clamp(5px,.6vw,9px);height:clamp(5px,.6vw,9px);border-radius:50%;background:var(--sb-player-color);box-shadow:0 0 8px var(--sb-player-color);flex:0 0 auto}
+        #sbLivePublicRoot .sb-live-public-player.is-out .sb-live-public-dot{background:#777;box-shadow:none}
+        #sbLivePublicRoot .sb-live-public-name{font-size:clamp(7px,.85vw,12px);font-weight:800;line-height:1.1;max-width:100%;overflow-wrap:anywhere}
+        #sbLivePublicRoot .sb-live-public-numbers{font-size:clamp(6px,.7vw,10px);line-height:1.1;opacity:.92;overflow-wrap:anywhere}
+        #sbLivePublicRoot .sb-live-public-card{position:relative;min-width:0;min-height:0;overflow:hidden;border-radius:5px;background:#242638;border:1px solid rgba(255,255,255,.18);display:grid;place-items:center}
+        #sbLivePublicRoot .sb-live-public-card img{width:100%;height:100%;object-fit:contain;display:block}
+        #sbLivePublicRoot .sb-live-public-card b{position:absolute;left:3px;bottom:3px;padding:1px 3px;border-radius:3px;background:#080a12b8;color:#fff;font-size:clamp(7px,.75vw,11px);line-height:1.1}
+        #sbLivePublicRoot .sb-live-public-player.is-horizontal{flex:1;flex-direction:row;max-width:24%;min-height:0}
+        #sbLivePublicRoot .sb-live-public-player.is-horizontal .sb-live-public-numbers{white-space:normal}
+        @media(max-aspect-ratio:4/3){#sbLivePublicRoot{grid-template-columns:minmax(0,10%) minmax(0,1fr) minmax(0,10%)!important;grid-template-rows:minmax(0,10%) minmax(0,1fr) minmax(0,10%)!important}#sbLivePublicRoot .sb-live-public-name{font-size:clamp(6px,1.2vw,10px)}#sbLivePublicRoot .sb-live-public-numbers{font-size:clamp(5px,.9vw,8px)}}
+      `;
+      document.head.appendChild(style);
+      const colorSet=['#f6c85f','#66d9ef','#c792ea','#82d982','#ff8f70','#7aa8ff','#ff78b7','#b7d66d'];
+      const colorForName=name=>{let h=0;for(const c of String(name||''))h=(h*31+c.charCodeAt(0))|0;return colorSet[Math.abs(h)%colorSet.length];};
+      const safe=value=>sbSafeText(value);
       const previouslyRevealed=new Set();
-      const liveAnimationStyle=document.createElement('style');
-      liveAnimationStyle.textContent='.sb-live-reveal{transform-style:preserve-3d}.sb-live-reveal.is-revealing{animation:sbLiveRevealFlip 1.95s cubic-bezier(.2,.72,.22,1) both;z-index:4}@keyframes sbLiveRevealFlip{0%{transform:translateY(22vh) scale(.48) rotateY(0)}20%{transform:translateY(8vh) scale(1.08) rotateY(180deg)}42%{transform:translateY(0) scale(1.12) rotateY(360deg)}64%{transform:translateY(0) scale(1.1) rotateY(540deg)}82%{transform:translateY(0) scale(1.04) rotateY(720deg)}100%{transform:translateY(0) scale(1) rotateY(1080deg)}}';
-      document.head.appendChild(liveAnimationStyle);
-      const render = async () => {
-        try {
-          const data = await sbFetchPublicLive(roomId);
-          const box = document.getElementById('sbLivePublicCards');
-          const root = document.getElementById('sbLivePublicRoot');
-          if (!box || !root) return;
-          const allLiveCards=data.cards||[];
-          const revealEntries=Array.isArray(data.reveals)?data.reveals:[];
-          const liveCards=allLiveCards;;
-          const columns = Math.max(1, Math.ceil(Math.sqrt(liveCards.length)));
-          const rows = Math.max(1, Math.ceil(liveCards.length / columns));
-          root.style.gridTemplateColumns = `repeat(${columns},minmax(0,1fr))`;
-          root.style.gridTemplateRows = `repeat(${rows},minmax(0,1fr))`;
+      const render=async()=>{
+        try{
+          const data=await sbFetchPublicLive(roomId);
+          const root=document.getElementById('sbLivePublicRoot');
+          const box=document.getElementById('sbLivePublicCards');
+          if(!root||!box)return;
+          const cards=data.cards||[];
+          const reveals=Array.isArray(data.reveals)?data.reveals:[];
+          const participants=new Map();
+          cards.forEach(card=>{
+            const name=String(card.ownerName||card.participantName||card.owner||'Participante');
+            if(!participants.has(name))participants.set(name,{name,cards:[],active:false,color:colorForName(name)});
+            const p=participants.get(name);p.cards.push(Number(card.number));if(card.active)p.active=true;
+          });
+          const people=Array.from(participants.values()).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+          const left=document.getElementById('sbLivePublicLeft');
+          const right=document.getElementById('sbLivePublicRight');
+          const bottom=document.getElementById('sbLivePublicBottom');
+          const top=document.querySelector('#sbLivePublicRoot .sb-live-public-head');
+          if(left)left.innerHTML='';
+          if(right)right.innerHTML='';
+          if(bottom)bottom.innerHTML='';
+          if(top)top.innerHTML='<strong style="font-size:clamp(10px,1.5vw,20px);letter-spacing:.06em;color:#d9bd78;text-align:center">QUADRO PÚBLICO DE TRANSMISSÃO</strong>';
+          const playerHTML=p=>`<div class="sb-live-public-player${p.active?'':' is-out'}" style="--sb-player-color:${p.color}" title="${safe(p.name)}"><span class="sb-live-public-dot"></span><span class="sb-live-public-name">${safe(p.name)}</span><span class="sb-live-public-numbers">${p.cards.sort((a,b)=>a-b).join(' · ')}</span></div>`;
+          const sideCounts=[Math.ceil(people.length/4),Math.ceil(people.length/4),Math.ceil(people.length/4),Math.ceil(people.length/4)];
+          people.forEach((p,i)=>{
+            const side=i%4;
+            const target=side===0?top:side===1?right:side===2?bottom:left;
+            if(!target)return;
+            const holder=document.createElement('div');holder.innerHTML=playerHTML(p);
+            const el=holder.firstElementChild;
+            if(side===0||side===2){el.classList.add('is-horizontal');target.appendChild(el);}
+            else target.appendChild(el);
+          });
+          // The five-column grid keeps each row as one visual block of five cards.
+          box.style.gridTemplateColumns='repeat(5,minmax(0,1fr))';
+          box.style.gridTemplateRows='repeat('+Math.max(1,Math.ceil(cards.length/5))+',minmax(0,1fr))';
           const revealQueue=[];
-          box.innerHTML = liveCards.map(card => {
+          box.innerHTML=cards.map(card=>{
             const back=card.back||'./jogos/jogo-1/verso1.png';
-            const reveal=revealEntries.find(r=>Number(r.cardNumber)===Number(card.number));
+            const reveal=reveals.find(r=>Number(r.cardNumber)===Number(card.number));
             const revealKey=String(data.round||0)+'|'+card.number+'|'+(reveal?.resultType||'');
-            const justRevealed=Boolean(reveal&&!previouslyRevealed.has(revealKey));
-            if(justRevealed)previouslyRevealed.add(revealKey);
-            const artSrc=reveal?sbActionArtForReveal(reveal.resultType,card.artistCategory):null;
-            const actorSrc=reveal?.imageUrl||card.imageUrl||'';
-            const source=justRevealed&&artSrc?artSrc:(data.status==='finished'?(card.imageUrl||back):(card.active?back:(card.revealed&&card.imageUrl?card.imageUrl:back)));
-            if(justRevealed&&artSrc)revealQueue.push({number:card.number,actorSrc,backSrc:back,keepActor:!card.active||data.status==='finished',removeAfter:false});
-            const marked = card.marked ? 'border:2px solid #e34d61;' : 'border:1px solid rgba(255,255,255,.18);';
-            const opacity = '1';
-            return `<div class="sb-live-reveal${justRevealed&&artSrc?' is-revealing':''}" data-sb-live-reveal-card="${card.number}" data-live-card-number="${Number(card.number)}" style="min-width:0;min-height:0;overflow:hidden;border-radius:5px;background:#29293a;${marked}opacity:${opacity};display:grid;place-items:center"><img src="${sbSafeText(source || back)}" alt="Carta ${card.number}" style="width:100%;height:100%;object-fit:contain;display:block"></div>`;
+            const fresh=Boolean(reveal&&!previouslyRevealed.has(revealKey));
+            if(fresh)previouslyRevealed.add(revealKey);
+            const art=reveal?sbActionArtForReveal(reveal.resultType,card.artistCategory):null;
+            const actor=reveal?.imageUrl||card.imageUrl||'';
+            const source=fresh&&art?art:(data.status==='finished'?(card.imageUrl||back):(card.active?back:(card.revealed&&card.imageUrl?card.imageUrl:back)));
+            if(fresh&&art)revealQueue.push({number:card.number,actorSrc:actor,backSrc:back,keepActor:!card.active||data.status==='finished'});
+            const marked=card.marked?'border:2px solid #e34d61;':'';
+            return `<div class="sb-live-public-card sb-live-reveal${fresh&&art?' is-revealing':''}" data-sb-live-reveal-card="${card.number}" data-live-card-number="${Number(card.number)}" style="${marked}"><img src="${safe(source||back)}" alt="Carta ${card.number}"><b>${String(card.number).padStart(2,'0')}</b></div>`;
           }).join('');
-          revealQueue.forEach(item=>{const el=box.querySelector('[data-sb-live-reveal-card="'+item.number+'"]');const img=el?.querySelector('img');if(!img)return;window.setTimeout(()=>{if(item.actorSrc)img.src=item.actorSrc;},650);window.setTimeout(()=>{if(!item.keepActor)img.src=item.backSrc;if(item.removeAfter)el?.remove();else el?.classList.remove('is-revealing');},1950);});
-          const liveResult=(data.roundResults||[]).find(x=>['police-capture','protection','thief-attack-success','denunciation-recovery','denunciation-correct'].includes(x.type));const liveRoundKey=String(data.round||0)+':'+String(liveResult?.type||'');if(liveResult&&liveRoundKey!==window.__sbLiveAnimatedRound){window.__sbLiveAnimatedRound=liveRoundKey;const cardNo=Number(liveResult.target||liveResult.source);const current=box.querySelector('[data-live-card-number="'+cardNo+'"]');const rect=previousCardRects[cardNo]||(current?current.getBoundingClientRect():null);if(rect){const flight=document.createElement('div');flight.className='sb-mp-action-flight';flight.style.cssText='position:fixed;z-index:999999;pointer-events:none;overflow:hidden;border:2px solid #eac36d;border-radius:10px;box-shadow:0 14px 40px #0009;perspective:900px;transition:all .75s cubic-bezier(.2,.78,.2,1);left:'+rect.left+'px;top:'+rect.top+'px;width:'+rect.width+'px;height:'+rect.height+'px';const sourceImage=current?.querySelector('img')?.src||'';const labels={'police-capture':'Ataque falhou, Bias recuperado','protection':'Existe uma carta sob defesa','thief-attack-success':'Bias sequestrado com sucesso','denunciation-recovery':'Denúncia certa, recuperou meu Bias','denunciation-correct':'Denúncia certa'};flight.innerHTML='<img src="'+sbSafeText(sourceImage)+'" alt=""><div class="sb-flight-face"><span>'+sbSafeText(labels[liveResult.type]||'Ação resolvida')+'</span><small>Nº '+String(cardNo).padStart(2,'0')+'</small></div>';document.body.appendChild(flight);requestAnimationFrame(()=>{flight.style.left=(innerWidth/2-rect.width*1.1)+'px';flight.style.top=(innerHeight/2-rect.height*1.1)+'px';flight.style.width=(rect.width*2.2)+'px';flight.style.height=(rect.height*2.2)+'px';flight.classList.add('is-center');});setTimeout(()=>flight.classList.add('is-flipped'),820);setTimeout(()=>{flight.classList.remove('is-flipped');flight.style.left=rect.left+'px';flight.style.top=rect.top+'px';flight.style.width=rect.width+'px';flight.style.height=rect.height+'px';},2100);setTimeout(()=>flight.remove(),2920);}}
-        } catch (error) {
-          const box = document.getElementById('sbLivePublicCards');
-          if (box) box.innerHTML = `<div style="grid-column:1/-1;grid-row:1/-1;display:grid;place-items:center;color:#fff;text-align:center">Aguardando conexão com a partida...</div>`;
+          revealQueue.forEach(item=>{
+            const el=box.querySelector('[data-sb-live-reveal-card="'+item.number+'"]'),img=el?.querySelector('img');
+            if(!img)return;
+            window.setTimeout(()=>{if(item.actorSrc)img.src=item.actorSrc;},650);
+            window.setTimeout(()=>{if(!item.keepActor)img.src=item.backSrc;el?.classList.remove('is-revealing');},1950);
+          });
+          const liveResult=(data.roundResults||[]).find(x=>['police-capture','protection','thief-attack-success','denunciation-recovery','denunciation-correct'].includes(x.type));
+          const liveRoundKey=String(data.round||0)+':'+String(liveResult?.type||'');
+          if(liveResult&&liveRoundKey!==window.__sbLiveAnimatedRound){
+            window.__sbLiveAnimatedRound=liveRoundKey;
+            const cardNo=Number(liveResult.target||liveResult.source);
+            const current=box.querySelector('[data-live-card-number="'+cardNo+'"]');
+            const rect=current?current.getBoundingClientRect():null;
+            if(rect){
+              const flight=document.createElement('div');flight.className='sb-mp-action-flight';
+              flight.style.cssText='position:fixed;z-index:999999;pointer-events:none;overflow:hidden;border:2px solid #eac36d;border-radius:10px;box-shadow:0 14px 40px #0009;perspective:900px;transition:all .75s cubic-bezier(.2,.78,.2,1);left:'+rect.left+'px;top:'+rect.top+'px;width:'+rect.width+'px;height:'+rect.height+'px';
+              const sourceImage=current.querySelector('img')?.src||'';
+              const labels={'police-capture':'Ataque falhou, Bias recuperado','protection':'Existe uma carta sob defesa','thief-attack-success':'Bias sequestrado com sucesso','denunciation-recovery':'Denúncia certa, recuperou meu Bias','denunciation-correct':'Denúncia certa'};
+              flight.innerHTML='<img src="'+safe(sourceImage)+'" alt=""><div class="sb-flight-face"><span>'+safe(labels[liveResult.type]||'Ação resolvida')+'</span><small>Nº '+String(cardNo).padStart(2,'0')+'</small></div>';
+              document.body.appendChild(flight);
+              requestAnimationFrame(()=>{flight.style.left=(innerWidth/2-rect.width*1.1)+'px';flight.style.top=(innerHeight/2-rect.height*1.1)+'px';flight.style.width=(rect.width*2.2)+'px';flight.style.height=(rect.height*2.2)+'px';flight.classList.add('is-center');});
+              setTimeout(()=>flight.classList.add('is-flipped'),820);
+              setTimeout(()=>{flight.classList.remove('is-flipped');flight.style.left=rect.left+'px';flight.style.top=rect.top+'px';flight.style.width=rect.width+'px';flight.style.height=rect.height+'px';},2100);
+              setTimeout(()=>flight.remove(),2920);
+            }
+          }
+        }catch(error){
+          const box=document.getElementById('sbLivePublicCards');
+          if(box)box.innerHTML='<div style="grid-column:1/-1;grid-row:1/-1;display:grid;place-items:center;color:#fff;text-align:center">Aguardando conexão com a partida...</div>';
         }
       };
       await render();
-      window.setInterval(render, 2500);
+      window.setInterval(render,2500);
       return true;
     }
 
