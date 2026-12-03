@@ -908,6 +908,21 @@ export default {
       const admin = path.match(/^\/api\/sequestro-bias\/live\/([A-Z0-9]+)\/admin$/i);
       if (admin && (request.method === 'GET' || request.method === 'POST')) {
         const game = await adminGame(request, env, admin[1]);
+        if (request.method === 'POST') {
+          const body = await request.json().catch(() => ({}));
+          if (body.action !== 'reveal-card') return fail('Ação administrativa inválida.');
+          const cardNumber = Number(body.cardNumber);
+          if (!Number.isInteger(cardNumber)) return fail('Número de carta inválido.');
+          if (game.status === 'closed') return fail('Esta Live já foi encerrada.');
+          const card = game.private.cards.find(item => Number(item.number) === cardNumber);
+          if (!card) return fail('Carta não encontrada.', 404);
+          // A revelação altera apenas o estado canônico da face; não cria rótulo nem revela papel secreto.
+          if (!card.revealed) {
+            card.revealed = true;
+            await saveGame(env, game);
+          }
+          return json({ ok: true, cardNumber, revealed: true, public: publicState(game) });
+        }
         return json({ ok: true, ...publicState(game), participants: game.private.participants, roles: game.private.roles, events: game.private.events, lastActions: game.private.lastActions, adminCards: game.private.cards.slice().sort((a,b)=>Number(a.number)-Number(b.number)).map(c => ({ number: c.number, ownerId: c.ownerId, ownerName: c.ownerName, imageUrl: c.imageUrl, back: c.back, active: c.active, revealed: c.revealed, revealedRole: c.revealedRole, statusLabel: c.statusLabel || null })) });
       }
       const closeLive = path.match(/^\/api\/sequestro-bias\/live\/([A-Z0-9]+)\/close$/i);
