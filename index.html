@@ -2724,7 +2724,74 @@
     #sbLiveIndependentScreen .sb-live-admin-columns{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)!important}
     #sbLiveIndependentScreen .sb-live-admin-columns>.sb-live-pocket{grid-column:1!important;grid-row:1 / span 30!important}
 
-  </style>
+  
+    /* Live: área interativa e linha de entrada compacta */
+    #fullGameStageOverlay:has(#sbLiveIndependentScreen),
+    #fullGameStageOverlay:has(#sbLiveIndependentScreen) #fullGameMountBody,
+    #fullGameStageOverlay:has(#sbLiveIndependentScreen) #sbLiveIndependentScreen,
+    #fullGameStageOverlay:has(#sbLiveIndependentScreen) #sbLiveAdminPanel {
+      pointer-events:auto!important;
+    }
+    #sbLiveIndependentScreen .sb-live-entry-layout{
+      display:grid!important;
+      grid-template-columns:minmax(0,1fr) auto!important;
+      align-items:end!important;
+      gap:8px!important;
+      width:100%!important;
+      min-width:0!important;
+    }
+    #sbLiveIndependentScreen .sb-live-name-field{
+      width:auto!important;
+      max-width:none!important;
+      min-width:0!important;
+      flex:initial!important;
+    }
+    #sbLiveIndependentScreen .sb-live-entry-actions{
+      display:flex!important;
+      align-items:center!important;
+      justify-content:flex-end!important;
+      flex-wrap:nowrap!important;
+      gap:6px!important;
+      width:auto!important;
+      min-width:0!important;
+      flex:initial!important;
+    }
+    #sbLiveIndependentScreen .sb-live-entry-actions .btn-pill-gold{
+      display:inline-flex!important;
+      align-items:center!important;
+      justify-content:center!important;
+      white-space:nowrap!important;
+      min-width:0!important;
+      width:auto!important;
+      flex:0 1 auto!important;
+      padding:8px 9px!important;
+      font-size:10px!important;
+      line-height:1.15!important;
+      pointer-events:auto!important;
+      position:relative!important;
+      z-index:4!important;
+    }
+    #sbLiveIndependentScreen input,
+    #sbLiveIndependentScreen select,
+    #sbLiveIndependentScreen textarea,
+    #sbLiveIndependentScreen button,
+    #sbLiveIndependentScreen a {
+      pointer-events:auto!important;
+      touch-action:manipulation;
+    }
+    @media(max-width:620px){
+      #sbLiveIndependentScreen .sb-live-entry-layout{
+        grid-template-columns:minmax(0,1fr) auto!important;
+        gap:5px!important;
+      }
+      #sbLiveIndependentScreen .sb-live-entry-actions{gap:4px!important}
+      #sbLiveIndependentScreen .sb-live-entry-actions .btn-pill-gold{
+        padding:7px 6px!important;
+        font-size:9px!important;
+      }
+    }
+
+</style>
 </head>
 
 <body class="notranslate">
@@ -4406,14 +4473,16 @@
             </label>
             <div class="sb-live-entry-layout">
               <div class="sb-live-name-field">
-                <label for="sbLiveNameInput">Digite um nome e aperte Enter para adicionar o próximo participante:</label>
-                <input id="sbLiveNameInput" type="text" autocomplete="off" placeholder="Ex.: GPT 1,4,7,8,3" onkeydown="if(event.key==='Enter'){event.preventDefault();sbLiveAddParticipant();}">
+                <label for="sbLiveNameInput">Nome + números (Enter para adicionar):</label>
+                <input id="sbLiveNameInput" type="text" autocomplete="off" placeholder="Ex.: Ana 2 3 4 6" onkeydown="if(event.key==='Enter'){event.preventDefault();sbLiveAddParticipant();}">
                 <span id="sbLiveParticipantCounter">0 participantes adicionados</span>
               </div>
-              <button type="button" class="btn-pill-gold" id="sbLiveDistributeButton" onclick="sbLiveDistributeRemaining()">Distribuir cartas restantes</button>
-              <button type="button" class="btn-pill-gold" id="sbLiveCreateButton" onclick="sbLiveCreate()">Iniciar partida</button>
+              <div class="sb-live-entry-actions">
+                <button type="button" class="btn-pill-gold" id="sbLiveDistributeButton" onclick="sbLiveDistributeRemaining()">Distribuir cartas</button>
+                <button type="button" class="btn-pill-gold" id="sbLiveCreateButton" onclick="sbLiveCreate()">Criar sala</button>
+              </div>
             </div>
-            <span class="sb-live-number-hint">Formato: nome + números separados por vírgula. A quantidade por participante é a selecionada acima; os números restantes podem ser distribuídos aleatoriamente.</span>
+            <span class="sb-live-number-hint">Digite o nome seguido dos números separados por espaço ou vírgula. Ex.: Ana 2 3 4 6. Os números restantes podem ser distribuídos aleatoriamente.</span>
             <section id="sbLiveRoundCommandBox" class="sb-live-round-command-box" hidden>
               <div class="sb-live-round-command-head" id="sbLiveRoundCommandDragHandle">Comandos da rodada</div>
               <textarea id="sbLiveCommands" rows="5" placeholder="06 > 18 *, 07 > 11 #, 08 > 20 !"></textarea>
@@ -4508,15 +4577,15 @@
       const list = window.__sbLiveParticipants;
       for (const part of parts) {
         if (list.length >= 20) break;
-        const match = part.match(/^(.*?)\s+(\d+(?:\s*,\s*\d+){0,9})$/);
+        const match = part.match(/^(.*?)\s+(\d+(?:[\s,]+\d+){0,9})$/);
         const name = (match ? match[1] : part).trim();
-        const numbers = match ? match[2].split(',').map(value => Number(value.trim())) : [];
+        const numbers = match ? match[2].split(/[\s,]+/).map(value => Number(value.trim())) : [];
         const cardsEach=Number(document.getElementById('sbLiveCardsPerPlayer')?.value||5);
         if(numbers.length>cardsEach){const status=document.getElementById('sbLiveAdminStatus');if(status)status.textContent='Cada participante pode escolher até '+cardsEach+' números nesta sala.';return;}
         if (!name) continue;
         if (match && (numbers.some(n => !Number.isInteger(n) || n < 1) || new Set(numbers).size !== numbers.length)) {
           const status = document.getElementById('sbLiveAdminStatus');
-          if (status) status.textContent = 'Use números diferentes, separados por vírgula.';
+          if (status) status.textContent = 'Use números diferentes, separados por espaço ou vírgula.';
           return;
         }
         list.push({name,numbers});
