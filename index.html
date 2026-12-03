@@ -4498,7 +4498,7 @@
       if(!select)return;
       const allowed=count===2?[5,10]:count===3?[5,7]:count>=10&&count<=20?[1,2,3,4,5]:count===9?[2]:count===8?[3]:count===7?[4]:[5];
       select.innerHTML=allowed.map(n=>'<option value="'+n+'">'+n+' '+(n===1?'carta':'cartas')+'</option>').join('');
-      select.value=String(sbCardsPerPlayer(count));
+      select.value=String(count===3?5:sbCardsPerPlayer(count));
     };
 
     window.sbLiveAddParticipant = function() {
@@ -5167,7 +5167,8 @@
     const SB_ROOMS_COLLECTION = 'sequestro_bias_rooms';
     function sbCardsPerPlayer(count){
       count=Number(count);
-      if(count===2||count===3)return 5;
+      if(count===2)return 5;
+      if(count===3)return 7;
       if(count===6)return 5;
       if(count===7)return 4;
       if(count===8)return 3;
