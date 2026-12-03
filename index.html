@@ -2501,6 +2501,9 @@
     .sb-live-private-round>div{color:#dbe7fa}
     @media(max-width:620px){.sb-live-private-layout{grid-template-columns:minmax(0,1fr)}.sb-live-private-people{grid-template-columns:repeat(2,minmax(0,1fr))}.sb-live-admin-columns{gap:6px!important}}
 
+    #sbLiveIndependentScreen .sb-live-setup-row{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;align-items:end!important}
+    #sbLiveIndependentScreen .sb-live-setup-row label{min-width:0!important;width:100%!important}
+    #sbLiveIndependentScreen .sb-live-setup-row select{min-width:0!important;width:100%!important;padding:6px 5px!important;font-size:11px!important}
     .sb-live-setup-row{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:8px 0 12px}
     .sb-live-setup-row label{display:flex;flex-direction:column;gap:4px;color:#f2d9a5;font-size:12px;min-width:0}
     .sb-live-setup-row select{width:100%;min-width:110px;max-width:100%;padding:7px 9px;border:1px solid rgba(210,177,112,.5);border-radius:8px;background:#182342;color:#fff;font-size:12px}
@@ -2658,7 +2661,7 @@
     }
     #sbLiveIndependentScreen .sb-live-pocket{
       max-width:none!important;width:100%!important;min-width:0!important;
-      height:320px!important;min-height:180px!important;max-height:none!important;
+      height:auto!important;min-height:180px!important;max-height:none!important;
       resize:vertical!important;overflow:auto!important;align-self:start!important;
     }
     #sbLiveIndependentScreen .sb-live-pocket-grid{
@@ -2717,7 +2720,7 @@
     }
 
 
-    .sb-live-pocket{resize:both!important;overflow:auto!important;min-width:220px!important;min-height:250px!important;max-width:95vw!important;max-height:80vh!important;position:relative!important}
+    .sb-live-pocket{resize:vertical!important;overflow:auto!important;min-width:220px!important;min-height:250px!important;max-width:95vw!important;max-height:none!important;height:auto!important;position:relative!important}
     .sb-live-pocket::after{content:'↘';position:absolute;right:5px;bottom:3px;z-index:5;font-size:14px;line-height:1;color:#f4d28b;pointer-events:none;text-shadow:0 1px 4px #000}
     #sbLiveIndependentScreen .sb-live-admin-columns{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)!important}
     #sbLiveIndependentScreen .sb-live-admin-columns>.sb-live-pocket{grid-column:1!important;grid-row:1 / span 30!important}
@@ -4496,7 +4499,7 @@
       const count=Number(document.getElementById('sbLiveCount')?.value||4);
       const select=document.getElementById('sbLiveCardsPerPlayer');
       if(!select)return;
-      const allowed=count===2?[5,10]:count===3?[5,7]:count>=10&&count<=20?[1,2,3,4,5]:count===9?[2]:count===8?[3]:count===7?[4]:[5];
+      const allowed=count===2?[5,10]:count===3?[5,7]:count>=6&&count<=20?[1,2,3,4,5]:[5];
       select.innerHTML=allowed.map(n=>'<option value="'+n+'">'+n+' '+(n===1?'carta':'cartas')+'</option>').join('');
       select.value=String(count===3?5:sbCardsPerPlayer(count));
     };
@@ -4697,7 +4700,7 @@
         status.textContent = 'Escolha entre 2 e 20 participantes.';
         return;
       }
-      const allowedCards=count===2?[5,10]:count===3?[5,7]:count>=10&&count<=20?[1,2,3,4,5]:count===9?[2]:count===8?[3]:count===7?[4]:[5];
+      const allowedCards=count===2?[5,10]:count===3?[5,7]:count>=6&&count<=20?[1,2,3,4,5]:[5];
       if(!allowedCards.includes(cardsPerPlayer)){status.textContent='Quantidade de cartas inválida para este número de participantes.';return;}
       try {
         status.textContent = 'Carregando as imagens enviadas e criando a partida...';
@@ -4942,8 +4945,8 @@
       if (!roomId) return false;
 
       const requestedSize = Math.max(40, Math.min(100, Number(params.get('size') || 90)));
-      document.documentElement.style.cssText = 'margin:0;width:100%;height:100%;overflow:hidden';
-      document.body.style.cssText = 'margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;color:#f8fafc;font-family:system-ui,sans-serif';
+      document.documentElement.style.cssText = 'margin:0;width:100%;min-height:100%;overflow-x:hidden;overflow-y:auto';
+      document.body.style.cssText = 'margin:0;width:100%;min-height:100dvh;overflow-x:hidden;overflow-y:auto;color:#f8fafc;font-family:system-ui,sans-serif';
       document.body.innerHTML = `
         <main id="sbLivePublicRoot" aria-label="Quadro público de transmissão" style="--sb-live-size:${requestedSize}%;width:auto;height:auto;min-height:0;max-height:100dvh;box-sizing:border-box;background:transparent;border:0;padding:0;display:grid;grid-template-columns:80px minmax(0,1fr) 80px;grid-template-rows:auto auto auto;gap:6px;overflow:visible">
           <header class="sb-live-public-head" aria-label="Identificadores compactos dos participantes" style="grid-column:1/-1;grid-row:1;display:flex;align-items:center;justify-content:space-evenly;flex-wrap:wrap;min-width:0;min-height:0;overflow:hidden"></header>
@@ -4978,11 +4981,39 @@
         #sbLivePublicRoot .sb-live-public-card{aspect-ratio:.58!important;height:auto!important;align-self:start!important;background:transparent!important}
         #sbLivePublicRoot .sb-live-public-card img{object-fit:cover!important;object-position:center!important}
         @media(max-aspect-ratio:4/3){
-          #sbLivePublicRoot{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto auto!important;gap:4px!important}
-          #sbLivePublicRoot .sb-live-public-head{grid-column:1!important;grid-row:1!important}
-          #sbLivePublicRoot #sbLivePublicLeft,#sbLivePublicRoot #sbLivePublicRight{display:none!important}
-          #sbLivePublicRoot #sbLivePublicCards{grid-column:1!important;grid-row:2!important}
-          #sbLivePublicRoot #sbLivePublicBottom{grid-column:1!important;grid-row:3!important}
+          #sbLivePublicRoot{
+            position:relative!important;left:0!important;top:0!important;bottom:auto!important;
+            transform:none!important;width:auto!important;height:auto!important;min-height:100dvh!important;
+            max-width:100vw!important;max-height:none!important;overflow:visible!important;margin:0 auto!important;
+            grid-template-columns:56px minmax(0,1fr)!important;grid-template-rows:auto auto!important;
+            gap:2px!important;align-content:start!important;justify-items:stretch!important;
+          }
+          #sbLivePublicRoot .sb-live-public-head{
+            grid-column:1/-1!important;grid-row:1!important;display:flex!important;
+            flex-wrap:nowrap!important;justify-content:flex-start!important;align-items:stretch!important;
+            gap:2px!important;overflow-x:auto!important;overflow-y:hidden!important;
+          }
+          #sbLivePublicRoot #sbLivePublicLeft{
+            display:flex!important;grid-column:1!important;grid-row:2!important;
+            flex-direction:column!important;justify-content:flex-start!important;align-items:stretch!important;
+            gap:2px!important;overflow:visible!important;min-height:0!important;
+          }
+          #sbLivePublicRoot #sbLivePublicRight,#sbLivePublicRoot #sbLivePublicBottom{display:none!important}
+          #sbLivePublicRoot #sbLivePublicCards{
+            grid-column:2!important;grid-row:2!important;display:grid!important;
+            grid-template-columns:repeat(5,minmax(0,1fr))!important;grid-auto-rows:auto!important;
+            align-content:start!important;justify-items:stretch!important;gap:2px!important;
+            height:auto!important;min-width:0!important;min-height:0!important;overflow:visible!important;
+          }
+          #sbLivePublicRoot .sb-live-public-player,#sbLivePublicRoot .sb-live-public-player.is-horizontal{
+            flex:0 0 54px!important;flex-direction:column!important;width:54px!important;height:54px!important;
+            min-width:54px!important;min-height:54px!important;max-width:54px!important;max-height:54px!important;
+            padding:3px!important;gap:2px!important;border-radius:5px!important;
+          }
+          #sbLivePublicRoot .sb-live-public-name{font-size:7px!important;line-height:1.05!important}
+          #sbLivePublicRoot .sb-live-public-numbers{font-size:6px!important;line-height:1.05!important}
+          #sbLivePublicRoot .sb-live-public-card{aspect-ratio:2/3!important;height:auto!important;align-self:start!important}
+          #sbLivePublicRoot .sb-live-public-card img{width:100%!important;height:100%!important;object-fit:cover!important}
         }
 `;
       document.head.appendChild(style);
@@ -5028,9 +5059,9 @@
           const scale=Math.max(.4,Math.min(1,requestedSize/100));
           const availableHeight=Math.max(180,window.innerHeight-(portrait?150:170));
           const maxCardGridWidth=availableHeight*2.9/rows;
-          const widthLimit=portrait?window.innerWidth*.96:window.innerWidth*.88-160;
+          const widthLimit=portrait?Math.max(140,window.innerWidth-58):window.innerWidth*.88-160;
           const cardGridWidth=Math.max(140,Math.min(widthLimit,maxCardGridWidth))*scale;
-          const rootWidth=portrait?cardGridWidth:cardGridWidth+160;
+          const rootWidth=portrait?cardGridWidth+56:cardGridWidth+160;
           root.style.setProperty('width',rootWidth+'px','important');
           root.style.setProperty('height','auto','important');
           root.style.setProperty('max-width','100vw','important');
@@ -5038,12 +5069,12 @@
           root.style.setProperty('background','transparent','important');
           root.style.setProperty('border','0','important');
           root.style.setProperty('padding','0','important');
-          root.style.setProperty('grid-template-columns',portrait?'minmax(0,1fr)':'80px minmax(0,1fr) 80px','important');
-          root.style.setProperty('grid-template-rows','auto auto auto','important');
-          box.style.setProperty('grid-column',portrait?'1':'2','important');
+          root.style.setProperty('grid-template-columns',portrait?'56px minmax(0,1fr)':'80px minmax(0,1fr) 80px','important');
+          root.style.setProperty('grid-template-rows',portrait?'auto auto':'auto auto auto','important');
+          box.style.setProperty('grid-column','2','important');
           people.forEach((p,i)=>{
             const side=i%4;
-            const target=portrait?(i%2===0?top:bottom):(side===0?top:side===1?right:side===2?bottom:left);
+            const target=portrait?(i<Math.ceil(people.length/2)?top:left):(side===0?top:side===1?right:side===2?bottom:left);
             if(!target)return;
             const holder=document.createElement('div');holder.innerHTML=playerHTML(p);
             const el=holder.firstElementChild;
@@ -5054,6 +5085,8 @@
           box.style.setProperty('grid-template-columns','repeat(5,minmax(0,1fr))','important');
           box.style.setProperty('grid-template-rows','repeat('+rows+',auto)','important');
           box.style.setProperty('grid-auto-rows','auto','important');
+          box.style.setProperty('align-content','start','important');
+          box.style.setProperty('gap',portrait?'2px':'clamp(3px,.6vw,9px)','important');
           box.style.setProperty('height','auto','important');
           const revealQueue=[];
           box.innerHTML=cards.map(card=>{
@@ -5169,11 +5202,7 @@
       count=Number(count);
       if(count===2)return 5;
       if(count===3)return 7;
-      if(count===6)return 5;
-      if(count===7)return 4;
-      if(count===8)return 3;
-      if(count===9)return 2;
-      if(count>=10&&count<=20)return 1;
+      if(count>=6&&count<=20)return 1;
       return 5;
     }
 
@@ -5587,7 +5616,7 @@
       const count=Number(document.getElementById('sbRoomMaxPlayers')?.value||2);
       const select=document.getElementById('sbRoomCardsPerPlayer');
       if(!select)return;
-      const allowed=count===2?[5,10]:count===3?[5,7]:count>=10&&count<=20?[1,2,3,4,5]:count===9?[2]:count===8?[3]:count===7?[4]:[5];
+      const allowed=count===2?[5,10]:count===3?[5,7]:count>=6&&count<=20?[1,2,3,4,5]:[5];
       Array.from(select.options).forEach(option=>{
         const valid=allowed.includes(Number(option.value));
         option.hidden=!valid;
@@ -5610,9 +5639,9 @@
     window.createSequestroBiasLocalRoom = async function(category,label) {
       const mode=document.getElementById('sbRoomMode')?.value==='duo'?'duo':'solo';
       const maxPlayers = Math.max(2,Math.min(20,Number(document.getElementById('sbRoomMaxPlayers')?.value)||2));
-      const cardsPerPlayer = mode==='duo'?5:(Number(document.getElementById('sbRoomCardsPerPlayer')?.value)||5);
+      const cardsPerPlayer = Number(document.getElementById('sbRoomCardsPerPlayer')?.value)||5;
       if(mode==='duo'&&![4,6,8,10,12,14].includes(maxPlayers)){alert('No modo em dupla, escolha 4, 6, 8, 10, 12 ou 14 participantes.');return;}
-      const allowedCards=maxPlayers===2?[5,10]:maxPlayers===3?[5,7]:maxPlayers>=10?[1,2,3,4,5]:maxPlayers===9?[2]:maxPlayers===8?[3]:maxPlayers===7?[4]:[5];
+      const allowedCards=maxPlayers===2?[5,10]:maxPlayers===3?[5,7]:maxPlayers>=6&&maxPlayers<=20?[1,2,3,4,5]:[5];
       if(!allowedCards.includes(cardsPerPlayer)){alert('Quantidade de cartas inválida para esse número de participantes.');return;}
       const includeMiniDrama = (category==='atores-asiaticos' || category==='atrizes-asiaticas' || category==='geral-misto') && !!document.getElementById('sbIncludeMiniDrama')?.checked;
       let creationStage = 'validar participante';
