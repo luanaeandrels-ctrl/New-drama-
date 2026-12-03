@@ -2515,14 +2515,15 @@
     .sb-live-entry-actions{display:contents}
     .sb-live-entry-layout .btn-pill-gold{display:block;width:100%;height:42px;box-sizing:border-box;padding:6px 5px;font-size:10px;line-height:1.15;white-space:normal;overflow-wrap:anywhere;min-width:0;margin:0}
     .sb-live-create-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
-    .sb-live-round-command-box{container-type:inline-size;position:relative;z-index:25;box-sizing:border-box;width:min(100%,440px);min-width:220px;height:190px;min-height:150px;max-width:calc(100vw - 24px);margin:10px 0 14px;padding:9px;border:1px solid rgba(120,169,232,.55);border-radius:12px;background:rgba(9,24,56,.96);resize:both;overflow:auto}
+    .sb-live-round-command-label{display:block;margin:8px 0 4px;color:#fbbf24;font-size:12px;font-weight:700}
+    .sb-live-round-command-box{container-type:inline-size;position:relative;z-index:25;box-sizing:border-box;width:min(100%,360px);min-width:240px;height:92px;min-height:82px;max-width:calc(100vw - 16px);margin:0 0 12px;padding:7px;border:1px solid rgba(120,169,232,.55);border-radius:10px;background:rgba(9,24,56,.96);resize:both;overflow:auto}
     .sb-live-round-command-box[hidden]{display:none!important}
-    .sb-live-round-command-head{margin:0 0 8px;color:#fbbf24;font-size:12px;font-weight:700;cursor:move;touch-action:none;user-select:none}
-    .sb-live-round-command-input-row{display:flex;align-items:stretch;gap:8px;width:100%;height:calc(100% - 22px);min-height:105px}
-    .sb-live-round-command-box textarea{display:block;flex:1 1 auto;width:0;min-width:0;height:100%;min-height:105px;box-sizing:border-box;padding:9px;border:1px solid rgba(147,190,245,.55);border-radius:8px;background:#0c1b3b;color:#fff;resize:vertical}
-    .sb-live-round-send{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:0 0 auto;min-width:112px;padding:8px 10px;margin:0!important;border:1px solid #fbbf24;border-radius:8px;background:#141b34;color:#fbbf24;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
-    .sb-live-round-send svg{width:18px;height:18px;flex:0 0 18px;display:block}
-    @container (max-width:360px){.sb-live-round-send{width:38px;min-width:38px;padding:0}.sb-live-round-send span{display:none}}
+    .sb-live-round-command-move{position:absolute;top:3px;right:5px;width:22px;height:15px;display:flex;align-items:center;justify-content:center;color:#bcd6ff;font-size:16px;line-height:1;cursor:move;touch-action:none;user-select:none;z-index:2}
+    .sb-live-round-command-input-row{display:flex;align-items:center;gap:6px;width:100%;height:100%;padding-top:12px;min-height:0}
+    .sb-live-round-command-box textarea{display:block;flex:1 1 auto;width:0;min-width:0;height:100%;min-height:0;box-sizing:border-box;padding:7px;border:1px solid rgba(147,190,245,.55);border-radius:7px;background:#0c1b3b;color:#fff;resize:none;font-size:11px;line-height:1.35}
+    .sb-live-round-send{display:inline-flex;align-items:center;justify-content:center;gap:5px;align-self:center;flex:0 0 92px;width:92px;height:40px;min-width:0;padding:4px 6px;margin:0!important;border:1px solid #fbbf24;border-radius:7px;background:#141b34;color:#fbbf24;font-size:10px;font-weight:700;cursor:pointer;white-space:normal;line-height:1.1}
+    .sb-live-round-send svg{width:16px;height:16px;flex:0 0 16px;display:block}
+    @container (max-width:300px){.sb-live-round-send{flex-basis:36px;width:36px;height:36px;padding:0}.sb-live-round-send span{display:none}}
     @media(max-width:420px){.sb-live-entry-layout{gap:6px}.sb-live-name-field input{padding:6px 4px;font-size:10px}.sb-live-entry-layout .btn-pill-gold{padding:5px 3px;font-size:9px}}
 
     /* Painel independente da Live: mantém o arranjo de desktop também em celulares.
@@ -4599,13 +4600,14 @@
               </div>
             </div>
             <span class="sb-live-number-hint">Digite o nome seguido dos números separados por espaço ou vírgula. Ex.: Ana 2 3 4 6. Os números restantes podem ser distribuídos aleatoriamente.</span>
+            <div class="sb-live-round-command-label">Comandos da rodada</div>
             <section id="sbLiveRoundCommandBox" class="sb-live-round-command-box" hidden>
-              <div class="sb-live-round-command-head" id="sbLiveRoundCommandDragHandle">Comandos da rodada</div>
+              <div class="sb-live-round-command-move" id="sbLiveRoundCommandDragHandle" title="Mover comandos" aria-label="Mover comandos">⠿</div>
               <div class="sb-live-round-command-input-row">
-                <textarea id="sbLiveCommands" rows="4" aria-label="Comandos da rodada" placeholder="6 > 18 # 7 > 11 * 8 > 20 ! - 9 > 12 !"></textarea>
+                <textarea id="sbLiveCommands" rows="2" aria-label="Comandos da rodada" placeholder="6 > 18 # 7 > 11 * 8 > 20 ! - 9 > 12 !"></textarea>
                 <button type="button" class="sb-live-round-send" aria-label="Enviar rodada" title="Enviar rodada" onclick="sbLiveSubmitRound()">
                   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 2 11 13M22 2 15 22 11 13 2 9 22 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                  <span>Enviar rodada</span>
+                  <span>Enviar</span>
                 </button>
               </div>
             </section>
@@ -4669,14 +4671,21 @@
         let dragState=null;
         dragHandle.addEventListener('pointerdown',event=>{
           if(event.button!==0)return;
-          dragState={x:event.clientX,y:event.clientY,left:roundCommandBox.offsetLeft,top:roundCommandBox.offsetTop};
+          const rect=roundCommandBox.getBoundingClientRect();
+          dragState={x:event.clientX,y:event.clientY,left:rect.left,top:rect.top};
           dragHandle.setPointerCapture?.(event.pointerId);
           event.preventDefault();
         });
         dragHandle.addEventListener('pointermove',event=>{
           if(!dragState)return;
-          roundCommandBox.style.left=(dragState.left+event.clientX-dragState.x)+'px';
-          roundCommandBox.style.top=(dragState.top+event.clientY-dragState.y)+'px';
+          const maxLeft=Math.max(0,window.innerWidth-roundCommandBox.offsetWidth-8);
+          const maxTop=Math.max(0,window.innerHeight-roundCommandBox.offsetHeight-8);
+          const left=Math.max(0,Math.min(maxLeft,dragState.left+event.clientX-dragState.x));
+          const top=Math.max(0,Math.min(maxTop,dragState.top+event.clientY-dragState.y));
+          roundCommandBox.style.position='fixed';
+          roundCommandBox.style.left=left+'px';
+          roundCommandBox.style.top=top+'px';
+          roundCommandBox.style.margin='0';
         });
         const stopDrag=()=>{dragState=null;};
         dragHandle.addEventListener('pointerup',stopDrag);
@@ -4983,7 +4992,7 @@
       url.search = '';
       url.hash = '';
       url.searchParams.set('sb-live-pocket', roomId);
-      const popup = window.open(url.toString(), 'sbLivePocket_' + roomId, 'popup=yes,width=460,height=720,resizable=yes,scrollbars=yes');
+      const popup = window.open(url.toString(), 'sbLivePocket_' + roomId, 'popup=yes,width=600,height=800,resizable=yes,scrollbars=yes');
       if (!popup) {
         const status = document.getElementById('sbLiveAdminStatus');
         if (status) status.textContent = 'O navegador bloqueou a janela. Permita pop-ups para este site e tente novamente.';
@@ -4995,10 +5004,32 @@
     async function sbRenderLivePocketWindow() {
       const roomId = new URLSearchParams(location.search).get('sb-live-pocket');
       if (!roomId) return false;
-      document.documentElement.style.cssText = 'margin:0;width:100%;height:100%;overflow:hidden;background:#080d1c';
-      document.body.style.cssText = 'margin:0;width:100%;height:100%;overflow:hidden;background:#080d1c;color:#f8fafc;font-family:system-ui,sans-serif';
-      document.body.innerHTML = '<main style="height:100%;box-sizing:border-box;display:flex;flex-direction:column;padding:8px;gap:8px;background:#080d1c"><header style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 3px"><strong style="font-size:13px;color:#f4d28b">Prévia Pocket</strong><span style="font-size:10px;color:#aeb9d0">Janela independente</span></header><section id="sbLivePocketDetachedGrid" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;align-content:start;overflow:auto;min-height:0;flex:1"><div style="grid-column:1/-1;text-align:center;padding:12px;color:#b7c2d9">Carregando cartas…</div></section></main>';
+      document.documentElement.style.cssText = 'margin:0;width:100%;min-width:320px;min-height:100%;overflow:auto;background:#080d1c';
+      document.body.style.cssText = 'margin:0;width:100%;min-width:320px;min-height:100%;overflow:auto;background:#080d1c;color:#f8fafc;font-family:system-ui,sans-serif';
+      document.body.innerHTML = '<main style="width:100%;min-width:320px;min-height:calc(100vw * 4 / 3);height:auto;box-sizing:border-box;display:flex;flex-direction:column;padding:8px;gap:8px;background:#080d1c;aspect-ratio:3/4"><header style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 3px"><strong style="font-size:13px;color:#f4d28b">Prévia Pocket</strong><span style="font-size:10px;color:#aeb9d0">Janela independente</span></header><section id="sbLivePocketDetachedGrid" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;align-content:start;overflow:visible;min-height:0;flex:0 0 auto"><div style="grid-column:1/-1;text-align:center;padding:12px;color:#b7c2d9">Carregando cartas…</div></section></main>';
       const grid = document.getElementById('sbLivePocketDetachedGrid');
+      let livePocketCardCount=0;
+      const applyLivePocketWindowBounds=()=>{
+        if(!livePocketCardCount)return;
+        const columns=Math.max(1,Math.ceil(Math.sqrt(livePocketCardCount*1.125)));
+        const rows=Math.ceil(livePocketCardCount/columns);
+        const minWidth=columns*42+(columns-1)*5+16;
+        const minHeight=rows*63+(rows-1)*5+54;
+        const targetWidth=Math.max(window.innerWidth,minWidth,Math.ceil(minHeight*.75));
+        const targetHeight=Math.max(Math.ceil(targetWidth*4/3),minHeight);
+        const finalWidth=Math.max(targetWidth,Math.ceil(targetHeight*.75));
+        const finalHeight=Math.ceil(finalWidth*4/3);
+        document.documentElement.style.minWidth=finalWidth+'px';
+        document.documentElement.style.minHeight=finalHeight+'px';
+        document.body.style.minWidth=finalWidth+'px';
+        document.body.style.minHeight=finalHeight+'px';
+        const deltaW=finalWidth-window.innerWidth;
+        const deltaH=finalHeight-window.innerHeight;
+        if(Math.abs(deltaW)>12||Math.abs(deltaH)>12){
+          try{window.resizeTo(window.outerWidth+deltaW,window.outerHeight+deltaH);}catch(e){}
+        }
+      };
+      window.addEventListener('resize',applyLivePocketWindowBounds);
       const style = document.createElement('style');
       style.textContent = '#sbLivePocketDetachedGrid .sb-live-pocket-card{position:relative;display:block;aspect-ratio:2/3;min-width:0;overflow:hidden;border:1px solid #59647a;border-radius:5px;background:#20263a;padding:0;cursor:pointer}#sbLivePocketDetachedGrid img{display:block;width:100%;height:100%;object-fit:cover}#sbLivePocketDetachedGrid b{position:absolute;left:2px;top:2px;padding:1px 3px;background:#090d19d9;color:#fff;font-size:9px;border-radius:3px}#sbLivePocketDetachedGrid .sb-live-pocket-name{display:none;position:absolute;inset:auto 0 0;padding:4px 2px;background:#080d1ce8;color:#fff;font-size:11px;text-align:center;overflow-wrap:anywhere}#sbLivePocketDetachedGrid .show-name .sb-live-pocket-name{display:block}#sbLivePocketDetachedGrid .is-out{opacity:.45;filter:grayscale(.7)}';
       document.head.appendChild(style);
@@ -5009,6 +5040,10 @@
           const cards = data.adminCards || data.cards || [];
           const roles = data.roles || {};
           if (!grid) return;
+          livePocketCardCount=cards.length;
+          const columns=Math.max(1,Math.ceil(Math.sqrt(Math.max(1,cards.length)*1.125)));
+          grid.style.gridTemplateColumns='repeat('+columns+',minmax(0,1fr))';
+          applyLivePocketWindowBounds();
           grid.innerHTML = cards.length ? cards.map(card => {
             const source = card.imageUrl || card.back || './jogos/jogo-1/verso1.png';
             const artist = window.__sbLiveArtistByUrl?.[card.imageUrl] || (card.imageUrl ? decodeURIComponent(card.imageUrl.split('/').pop()).replace(/\.(?:jpe?g|png|webp)$/i,'').replace(/[_-]+/g,' ') : 'Nome não disponível');
