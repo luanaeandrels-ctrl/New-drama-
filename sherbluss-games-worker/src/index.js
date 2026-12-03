@@ -360,6 +360,50 @@ async function gameAccountByEmail(env, email) {
   await ensureGameAccountsTable(env);
   return env.DB.prepare('SELECT uid,email,handle,handle_lower,account_type FROM game_accounts WHERE email=? COLLATE NOCASE').bind(String(email || '').trim()).first();
 }
+
+async function gameAccountByUid(env, uid) {
+  await ensureGameAccountsTable(env);
+  return env.DB.prepare('SELECT uid,email,handle,handle_lower,account_type FROM game_accounts WHERE uid=?').bind(uid).first();
+}
+
+async function legacyGameHandleOwner(env, handleLower) {
+  const token = await serviceAccountAccessToken(env);
+  const response = await fetch(FIRESTORE_ROOT + '/game_handles/' + encodeURIComponent(handleLower), {
+    headers: { Authorization: 'Bearer ' + token }
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw Object.assign(new Error('Não foi possível confirmar se este @ já está reservado no cadastro antigo.'), { status: 503 });
+  const data = await response.json();
+  return data.fields?.uid?.stringValue || 'reserved';
+}
+async function gameOnlyMarkerExists(env, uid) {
+  const token = await serviceAccountAccessToken(env);
+  const response = await fetch(FIRESTORE_ROOT + '/game_only_accounts/' + encodeURIComponent(uid), {
+    headers: { Authorization: 'Bearer ' + token }
+  });
+  if (response.status === 404) return false;
+  if (!response.ok) throw Object.assign(new Error('Não foi possível confirmar o tipo seguro desta conta no Firestore.'), { status: 503 });
+  return true;
+}
+async function gameAuthSession(request, env) {
+  const user = await authenticate(request);
+  const account = await gameAccountByUid(env, user.sub);
+  const markerExists = await gameOnlyMarkerExists(env, user.sub);
+  if (account?.account_type === 'game_only') {
+    if (!markerExists) await setGameOnlyMarker(env, user.sub);
+    return json({ ok: true, accountType: 'game_only', uid: user.sub, handle: account.handle || '' });
+  }
+  if (markerExists) return json({ ok: true, accountType: 'game_only', uid: user.sub, handle: account?.handle || '' });
+  return json({ ok: true, accountType: 'social', uid: user.sub, handle: account?.handle || '' });
+}
+async function gameAuthSearchHandles(request, env) {
+  const user = await authenticate(request);
+  const term = String(new URL(request.url).searchParams.get('term') || '').trim().replace(/^@+/, '').toLowerCase();
+  if (!/^[a-z0-9._]{2,20}$/.test(term)) return fail('Digite pelo menos 2 caracteres válidos para pesquisar.');
+  await ensureGameAccountsTable(env);
+  const result = await env.DB.prepare('SELECT uid,handle,handle_lower FROM game_accounts WHERE substr(handle_lower,1,?)=? AND uid<>? ORDER BY handle_lower LIMIT 12').bind(term.length, term, user.sub).all();
+  return json({ ok: true, players: (result.results || []).map(row => ({ uid: row.uid, handle: row.handle, handleId: row.handle_lower })) });
+}
 async function gameAuthRegister(request, env) {
   const body = await request.json().catch(() => ({}));
   const email = String(body.email || '').trim().toLowerCase();
@@ -369,6 +413,7 @@ async function gameAuthRegister(request, env) {
   if (password.length < 6) return fail('A senha precisa ter pelo menos 6 caracteres.');
   await ensureGameAccountsTable(env);
   if (await gameAccountByHandle(env, handleLower)) return fail('Este @ já está em uso. Escolha outro.', 409);
+  if (await legacyGameHandleOwner(env, handleLower)) return fail('Este @ já está reservado em um cadastro anterior. Escolha outro.', 409);
   if (await gameAccountByEmail(env, email)) return fail('Este e-mail já está vinculado a uma conta de jogos.', 409);
   const auth = await identityToolkit(env, 'accounts:signUp', { email, password, returnSecureToken: true });
   try {
@@ -394,7 +439,7 @@ async function gameAuthLogin(request, env) {
   else account = await gameAccountByEmail(env, identifier.toLowerCase());
   if (!account || account.account_type !== 'game_only') return fail('E-mail/@ ou senha incorretos.', 401);
   const auth = await identityToolkit(env, 'accounts:signInWithPassword', { email: account.email, password, returnSecureToken: true });
-  return json({ ok: true, uid: auth.localId, handle: account.handle, accountType: 'game_only', idToken: auth.idToken, refreshToken: auth.refreshToken, expiresIn: auth.expiresIn });
+  return json({ ok: true, uid: auth.localId, email: account.email, handle: account.handle, accountType: 'game_only', idToken: auth.idToken, refreshToken: auth.refreshToken, expiresIn: auth.expiresIn });
 }
 async function gameAuthRegisterHandle(request, env) {
   const user = await authenticate(request);
@@ -405,6 +450,8 @@ async function gameAuthRegisterHandle(request, env) {
   if (existingUid) return fail('Esta conta já possui um @ de jogos registrado.', 409);
   const existingHandle = await gameAccountByHandle(env, handleLower);
   if (existingHandle && existingHandle.uid !== user.sub) return fail('Este @ já está em uso. Escolha outro.', 409);
+  const legacyOwner = await legacyGameHandleOwner(env, handleLower);
+  if (legacyOwner && legacyOwner !== user.sub) return fail('Este @ já está reservado em um cadastro anterior. Escolha outro.', 409);
   const email = String(user.email || '').trim().toLowerCase();
   if (!email) return fail('Não foi possível confirmar o e-mail desta conta autenticada.', 401);
   await env.DB.prepare("INSERT INTO game_accounts(uid,email,handle,handle_lower,account_type) VALUES(?,?,?,?,'social')").bind(user.sub, email, '@' + handleLower, handleLower).run();
@@ -492,9 +539,10 @@ async function startFirestoreRoom(request, env, roomId) {
     if (counts.size !== maxPlayers / 2 || Array.from(counts.values()).some(count => count !== 2)) return fail('Cada equipe precisa ter exatamente duas pessoas antes de iniciar.');
     if (players.some(player => !player.gameHandle || !player.gameHandleLower)) return fail('Todos precisam cadastrar o @ exclusivo do jogo antes de iniciar a partida em dupla.');
     for (const player of players) {
-      const handleDoc = await firestoreGet(token, `game_handles/${encodeURIComponent(player.gameHandleLower)}`);
-      const registered = firestoreFields(handleDoc.fields || {});
-      if (registered.uid !== player.uid || registered.handle !== player.gameHandle) return fail(`O @ exclusivo de ${player.publicHandle} não corresponde à conta autenticada. Volte à sala e atualize o cadastro.`);
+      const registered = await gameAccountByUid(env, player.uid);
+      if (!registered || registered.handle_lower !== player.gameHandleLower || registered.handle !== player.gameHandle) {
+        return fail(`O @ exclusivo de ${player.publicHandle} não corresponde à conta autenticada. Volte à sala e atualize o cadastro.`);
+      }
     }
     teams = Array.from(counts.keys()).sort((a,b)=>Number(a.slice(4))-Number(b.slice(4))).map(teamId=>({
       id:teamId,name:`Equipe ${teamId.slice(4)}`,memberUids:players.filter(p=>p.teamId===teamId).map(p=>p.uid)
@@ -746,6 +794,8 @@ export default {
       if (path === '/health' && request.method === 'GET') return json({ ok: true, service: 'sherbluss-games', version: '1.0.0' });
       if (path === '/api/sequestro-bias/live/create' && request.method === 'POST') return await createLive(request, env);
 
+      if (path === '/api/game-auth/session' && request.method === 'GET') return await gameAuthSession(request, env);
+      if (path === '/api/game-auth/search-handles' && request.method === 'GET') return await gameAuthSearchHandles(request, env);
       if (path === '/api/game-auth/register' && request.method === 'POST') return await gameAuthRegister(request, env);
       if (path === '/api/game-auth/login' && request.method === 'POST') return await gameAuthLogin(request, env);
       if (path === '/api/game-auth/register-handle' && request.method === 'POST') return await gameAuthRegisterHandle(request, env);

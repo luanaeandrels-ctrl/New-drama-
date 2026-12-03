@@ -3135,7 +3135,14 @@
     <section class="view-section" id="view-jogos">
       <div class="glass-panel section-header-bar">
         <span class="section-title">Jogos</span>
-        <button class="btn-pill-gold" onclick="switchView('feed')">Feed</button>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <button class="btn-pill-gold" id="sbOpenGameAuthButton" type="button" onclick="openSherBlussGameAuthPanel()">Fazer login em jogos</button>
+          <button class="btn-pill-gold" id="sbGameLogoutButton" type="button" onclick="logoutAccount()" style="display:none">Sair dos jogos</button>
+          <button class="btn-pill-gold" id="sbGamesFeedButton" onclick="switchView('feed')">Feed</button>
+        </div>
+      </div>
+      <div class="glass-panel" id="sbGameAuthPanel" hidden style="margin:0 0 12px;padding:14px;border:1px solid var(--gold-border)">
+        <div id="sbGameAuthPanelContent"></div>
       </div>
 
       <div class="sherbluss-games-grid" id="sherblussGamesGrid">
@@ -4956,35 +4963,115 @@
       return data;
     }
 
+    window.sbGameOnlyAccount = false;
+    window.sbGameAuthUnavailable = false;
+    async function sbCallGameAuth(path, payload = null, method = 'POST', authenticated = false) {
+      if (!SB_GAME_WORKER_URL) throw new Error('O motor de jogos ainda não está configurado.');
+      const headers = {};
+      if (payload !== null) headers['Content-Type'] = 'application/json';
+      if (authenticated) {
+        const user = auth?.currentUser;
+        if (!user) throw new Error('Entre na sua conta para continuar.');
+        headers.Authorization = 'Bearer ' + await user.getIdToken();
+      }
+      const response = await fetch(SB_GAME_WORKER_URL.replace(/\/$/, '') + path, { method, headers, body: payload === null ? undefined : JSON.stringify(payload), cache: 'no-store' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Não foi possível concluir a operação de conta de jogos.');
+      return data;
+    }
+    window.syncSherBlussGameAuthHeader = function() {
+      const login = document.getElementById('sbOpenGameAuthButton');
+      const logout = document.getElementById('sbGameLogoutButton');
+      const feed = document.getElementById('sbGamesFeedButton');
+      const locked = window.sbGameOnlyAccount || window.sbGameAuthUnavailable;
+      if (login) login.style.display = auth?.currentUser || locked ? 'none' : '';
+      if (logout) logout.style.display = locked ? '' : 'none';
+      if (feed) feed.style.display = locked ? 'none' : '';
+    };
+    window.openSherBlussGameAuthPanel = function(mode = 'login') {
+      const panel = document.getElementById('sbGameAuthPanel');
+      const content = document.getElementById('sbGameAuthPanelContent');
+      if (!panel || !content) return;
+      panel.hidden = false;
+      if (mode === 'register') {
+        content.innerHTML = "<strong style='color:var(--gold-accent)'>Criar conta somente para jogos</strong><p style='margin:6px 0 10px'>Use um e-mail privado para recuperação e escolha o @ que aparecerá nas partidas.</p><input id='sbGameRegisterEmail' class='glass-input' type='email' autocomplete='email' placeholder='Seu e-mail'><input id='sbGameRegisterHandle' class='glass-input' maxlength='20' autocomplete='off' placeholder='Seu @ exclusivo (sem espaços)'><input id='sbGameRegisterPassword' class='glass-input' type='password' autocomplete='new-password' placeholder='Crie uma senha (mín. 6 caracteres)'><button class='btn-gold' type='button' onclick='submitSherBlussGameRegister()'>Criar conta de jogos</button><button class='btn-pill-gold' type='button' onclick=\"openSherBlussGameAuthPanel('login')\">Já tenho conta de jogos</button>";
+      } else if (mode === 'reset') {
+        content.innerHTML = "<strong style='color:var(--gold-accent)'>Recuperar senha da conta de jogos</strong><p style='margin:6px 0 10px'>Informe o e-mail usado no cadastro. Ele não será exibido aos outros jogadores.</p><input id='sbGameResetEmail' class='glass-input' type='email' autocomplete='email' placeholder='Seu e-mail'><button class='btn-gold' type='button' onclick='submitSherBlussGamePasswordReset()'>Enviar recuperação</button><button class='btn-pill-gold' type='button' onclick=\"openSherBlussGameAuthPanel('login')\">Voltar</button>";
+      } else {
+        content.innerHTML = "<strong style='color:var(--gold-accent)'>Entrar nos jogos</strong><p style='margin:6px 0 10px'>Entre com seu @ de jogos ou com o e-mail privado cadastrado.</p><input id='sbGameLoginIdentifier' class='glass-input' autocomplete='username' placeholder='Seu @ ou e-mail'><input id='sbGameLoginPassword' class='glass-input' type='password' autocomplete='current-password' placeholder='Sua senha'><button class='btn-gold' type='button' onclick='submitSherBlussGameLogin()'>Entrar nos jogos</button><button class='btn-pill-gold' type='button' onclick=\"openSherBlussGameAuthPanel('register')\">Criar conta somente para jogos</button><button class='btn-pill-gold' type='button' onclick=\"openSherBlussGameAuthPanel('reset')\">Esqueci minha senha</button>";
+      }
+    };
+    window.closeSherBlussGameAuthPanel = function() { const panel = document.getElementById('sbGameAuthPanel'); if (panel) panel.hidden = true; };
+    window.submitSherBlussGameRegister = async function() {
+      const email = String(document.getElementById('sbGameRegisterEmail')?.value || '').trim();
+      const handle = String(document.getElementById('sbGameRegisterHandle')?.value || '').trim();
+      const password = String(document.getElementById('sbGameRegisterPassword')?.value || '');
+      if (!email || !handle || !password) return showSherBlussModal({ title: 'Cadastro de jogos', htmlBody: 'Preencha e-mail, @ e senha.' });
+      try { await sbCallGameAuth('/api/game-auth/register', { email, handle, password }); await signInWithEmailAndPassword(auth, email, password); window.closeSherBlussGameAuthPanel(); window.switchView('jogos'); }
+      catch (error) { showSherBlussModal({ title: 'Não foi possível criar a conta', htmlBody: escapeHtml(error.message || 'Tente novamente.') }); }
+    };
+    window.submitSherBlussGameLogin = async function() {
+      const identifier = String(document.getElementById('sbGameLoginIdentifier')?.value || '').trim();
+      const password = String(document.getElementById('sbGameLoginPassword')?.value || '');
+      if (!identifier || !password) return showSherBlussModal({ title: 'Login de jogos', htmlBody: 'Informe seu @ ou e-mail e a senha.' });
+      try { const result = await sbCallGameAuth('/api/game-auth/login', { identifier, password }); await signInWithEmailAndPassword(auth, result.email, password); window.closeSherBlussGameAuthPanel(); window.switchView('jogos'); }
+      catch (error) { showSherBlussModal({ title: 'Não foi possível entrar', htmlBody: escapeHtml(error.message || 'Confira os dados e tente novamente.') }); }
+    };
+    window.submitSherBlussGamePasswordReset = async function() {
+      const email = String(document.getElementById('sbGameResetEmail')?.value || '').trim();
+      if (!email) return showSherBlussModal({ title: 'Recuperar senha', htmlBody: 'Informe o e-mail usado no cadastro.' });
+      try { const result = await sbCallGameAuth('/api/game-auth/password-reset', { email }); showSherBlussModal({ title: 'Recuperação de senha', htmlBody: escapeHtml(result.message || 'Se houver uma conta de jogos vinculada, enviaremos as instruções.') }); }
+      catch (error) { showSherBlussModal({ title: 'Recuperação de senha', htmlBody: escapeHtml(error.message || 'Não foi possível solicitar a recuperação.') }); }
+    };
+    window.sbGetGameAuthSession = async function(user = auth?.currentUser) {
+      if (!user) return null;
+      return await sbCallGameAuth('/api/game-auth/session', null, 'GET', true);
+    };
+    async function sbRegisterSocialGameHandle(handle) {
+      const result = await sbCallGameAuth('/api/game-auth/register-handle', { handle }, 'POST', true);
+      localStorage.setItem('sherbluss_game_handle_' + auth.currentUser.uid, result.handle);
+      return result;
+    }
+
     window.ensureSherBlussGameHandle = async function() {
-      const user=auth?.currentUser, games=document.getElementById('view-jogos'); if(!user||!games)return;
-      let panel=document.getElementById('sbGameHandleRegistration');
-      if(!panel){panel=document.createElement('div');panel.id='sbGameHandleRegistration';panel.style.cssText='margin:12px 0;padding:14px;border:1px solid rgba(210,177,112,.45);border-radius:14px;background:rgba(12,28,62,.82);color:#f5dfb2';const header=games.querySelector('.section-header-bar');if(header)header.insertAdjacentElement('afterend',panel);else games.prepend(panel);}
-      try{
-        const ownRef=doc(db,'game_handle_users',user.uid),own=await getDoc(ownRef);
-        if(own.exists()){const mapping=own.data(),handleSnap=await getDoc(doc(db,'game_handles',mapping.handleLower));const d=handleSnap.exists()?handleSnap.data():null;if(d){localStorage.setItem('sherbluss_game_handle_'+user.uid,d.handle);panel.innerHTML='<strong>Seu @ exclusivo dos jogos</strong><p style="margin:6px 0 0">'+sbSafeText(d.handle)+'</p><small>Separado do @ principal do SherBluss.</small>';return;}}
-        panel.innerHTML='<strong>Cadastre seu @ exclusivo dos jogos</strong><p>Use este identificador para ser encontrado e receber convites. Ele não altera seu perfil principal.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><span>@</span><input id="sbGameHandleInput" maxlength="20" autocomplete="off" placeholder="seu identificador" style="flex:1;min-width:160px;padding:10px;border-radius:8px"><button class="btn-pill-gold" type="button" onclick="saveSherBlussGameHandle()">Salvar @ do jogo</button></div><small>3 a 20 caracteres: letras, números, ponto ou underline.</small>';
-      }catch(e){console.error('Cadastro do @ do jogo:',e);panel.innerHTML='<strong>Não foi possível carregar seu @ de jogo.</strong><p>Confira a conexão e as regras da coleção game_handles.</p>';}
+      const user = auth?.currentUser, games = document.getElementById('view-jogos');
+      if (!user || !games) return;
+      let panel = document.getElementById('sbGameHandleRegistration');
+      if (!panel) { panel = document.createElement('div'); panel.id = 'sbGameHandleRegistration'; panel.style.cssText = 'margin:12px 0;padding:14px;border:1px solid rgba(210,177,112,.45);border-radius:14px;background:rgba(12,28,62,.82);color:#f5dfb2'; const header = games.querySelector('.section-header-bar'); if (header) header.insertAdjacentElement('afterend', panel); else games.prepend(panel); }
+      try {
+        const session = await window.sbGetGameAuthSession(user);
+        if (session.accountType === 'game_only') window.sbGameOnlyAccount = true;
+        const savedHandle = session.handle || localStorage.getItem('sherbluss_game_handle_' + user.uid) || '';
+        if (savedHandle) { localStorage.setItem('sherbluss_game_handle_' + user.uid, savedHandle); panel.innerHTML = '<strong>Seu @ exclusivo dos jogos</strong><p style="margin:6px 0 0">' + sbSafeText(savedHandle) + '</p><small>Esse é o identificador que aparece nas partidas. Seu e-mail fica privado.</small>'; window.syncSherBlussGameAuthHeader(); return; }
+        const legacyOwn = await getDoc(doc(db, 'game_handle_users', user.uid));
+        if (legacyOwn.exists()) {
+          const legacyHandle = String(legacyOwn.data().handle || '').trim();
+          if (legacyHandle) { const migrated = await sbRegisterSocialGameHandle(legacyHandle); panel.innerHTML = '<strong>Seu @ exclusivo dos jogos</strong><p style="margin:6px 0 0">' + sbSafeText(migrated.handle) + '</p><small>Cadastro anterior preservado e vinculado à sua conta.</small>'; return; }
+        }
+        if (session.accountType === 'game_only') { panel.innerHTML = '<strong>Não foi possível recuperar seu @ de jogos.</strong><p>Entre em contato com o suporte antes de criar outro cadastro.</p>'; return; }
+        panel.innerHTML = '<strong>Cadastre seu @ exclusivo dos jogos</strong><p>Seu @ dos jogos é separado do @ principal do SherBluss.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="sbGameHandleInput" maxlength="20" autocomplete="off" placeholder="seu identificador" style="flex:1;min-width:160px;padding:10px;border-radius:8px"><button class="btn-pill-gold" type="button" onclick="saveSherBlussGameHandle()">Salvar @ do jogo</button></div><small>3 a 20 caracteres: letras, números, ponto ou underline.</small>';
+      } catch (error) { console.error('Cadastro do @ do jogo:', error); panel.innerHTML = '<strong>Não foi possível carregar seu @ de jogo.</strong><p>' + sbSafeText(error.message || 'Confira se o Worker foi publicado e configurado.') + '</p>'; }
     };
-    window.saveSherBlussGameHandle = async function(){
-      const user=auth?.currentUser,input=document.getElementById('sbGameHandleInput');if(!user||!input)return;
-      const handle=String(input.value||'').trim().replace(/^@/,'');
-      if(!/^[a-zA-Z0-9._]{3,20}$/.test(handle)){alert('Use de 3 a 20 caracteres: letras, números, ponto ou underline.');return;}
-      const lower=handle.toLowerCase();
-      try{const ref=doc(db,'game_handles',lower),userRef=doc(db,'game_handle_users',user.uid);
-        await runTransaction(db,async tx=>{const [existing,userMapping]=await Promise.all([tx.get(ref),tx.get(userRef)]);if(userMapping.exists()){if(userMapping.data().handleLower!==lower)throw new Error('Você já possui um @ de jogo cadastrado.');return;}if(existing.exists()&&existing.data().uid!==user.uid)throw new Error('Esse @ já está sendo usado. Escolha outro.');tx.set(ref,{uid:user.uid,handle:'@'+handle,handleLower:lower,createdAt:serverTimestamp()});tx.set(userRef,{uid:user.uid,handle:'@'+handle,handleLower:lower,createdAt:serverTimestamp()});});
-        localStorage.setItem('sherbluss_game_handle_'+user.uid,'@'+handle);
-        await window.ensureSherBlussGameHandle();
-      }catch(e){alert(e.message||'Não foi possível salvar seu @ exclusivo.');}
+    window.saveSherBlussGameHandle = async function() {
+      const user = auth?.currentUser, input = document.getElementById('sbGameHandleInput');
+      if (!user || !input) return;
+      const handle = String(input.value || '').trim().replace(/^@/, '');
+      if (!/^[a-zA-Z0-9._]{3,20}$/.test(handle)) { alert('Use de 3 a 20 caracteres: letras, números, ponto ou underline.'); return; }
+      try { await sbRegisterSocialGameHandle(handle); await window.ensureSherBlussGameHandle(); }
+      catch (error) { alert(error.message || 'Não foi possível salvar seu @ exclusivo.'); }
     };
-    window.sbSearchDuoPlayers = async function(inputId,resultsId,roomId,teamId){
-      const input=document.getElementById(inputId),box=document.getElementById(resultsId),user=auth?.currentUser;if(!input||!box||!user)return;
-      const term=String(input.value||'').trim().replace(/^@/,'').toLowerCase();if(term.length<2){box.innerHTML='';return;}
-      try{const snap=await getDocs(query(collection(db,'game_handles'),where('handleLower','>=',term),where('handleLower','<=',term+'\uf8ff')));
-        const rows=snap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.uid!==user.uid);
-        box.innerHTML=rows.length?rows.map(x=>'<button type="button" class="btn-pill-gold" style="margin:4px" onclick="sbSendDuoInvite(\''+sbSafeText(x.uid)+'\',\''+sbSafeText(x.handle)+'\',\''+sbSafeText(x.id)+'\',\''+sbSafeText(roomId)+'\',\''+sbSafeText(teamId)+'\')">'+sbSafeText(x.handle)+'</button>').join(''):'<small>Nenhum @ encontrado.</small>';
-      }catch(e){console.error(e);box.innerHTML='<small>Não foi possível pesquisar os @ do jogo.</small>';}
+    window.sbSearchDuoPlayers = async function(inputId, resultsId, roomId, teamId) {
+      const input = document.getElementById(inputId), box = document.getElementById(resultsId), user = auth?.currentUser;
+      if (!input || !box || !user) return;
+      const term = String(input.value || '').trim().replace(/^@/, '').toLowerCase();
+      if (term.length < 2) { box.innerHTML = ''; return; }
+      try {
+        const result = await sbCallGameAuth('/api/game-auth/search-handles?term=' + encodeURIComponent(term), null, 'GET', true);
+        const rows = result.players || [];
+        box.innerHTML = rows.length ? rows.map(x => '<button type="button" class="btn-pill-gold" style="margin:4px" onclick="sbSendDuoInvite(\'' + sbSafeText(x.uid) + '\',\'' + sbSafeText(x.handle) + '\',\'' + sbSafeText(x.handleId) + '\',\'' + sbSafeText(roomId) + '\',\'' + sbSafeText(teamId) + '\')">' + sbSafeText(x.handle) + '</button>').join('') : '<small>Nenhum @ encontrado.</small>';
+      } catch (error) { console.error(error); box.innerHTML = '<small>' + sbSafeText(error.message || 'Não foi possível pesquisar os @ do jogo.') + '</small>'; }
     };
+
     window.sbSendDuoInvite = async function(toUid,toHandle,toHandleId,roomId,teamId){
       const user=auth?.currentUser;if(!user||toUid===user.uid)return;
       try{const roomSnap=await getDoc(sbRoomPath(roomId));if(!roomSnap.exists()||roomSnap.data().mode!=='duo')throw new Error('Esta sala não está configurada para duplas.');
@@ -5011,6 +5098,7 @@
       catch(e){alert('Não foi possível recusar o convite.');}
     };
 
+    window.syncSherBlussGameAuthHeader?.();
     if (new URLSearchParams(location.search).has('sb-live')) { sbRenderLivePublicBoard(); }
 
     const sbCategoryFolders = {
@@ -6899,6 +6987,26 @@
 
     onAuthStateChanged(auth, async user => {
       if (user) {
+        let accountSession;
+        try { accountSession = await window.sbGetGameAuthSession(user); window.sbGameAuthUnavailable = false; }
+        catch (sessionError) {
+          window.sbGameAuthUnavailable = true; window.sbGameOnlyAccount = false;
+          appState.user.uid = user.uid; appState.user.loggedIn = false; appState.user.email = '';
+          stopAdminReportsListener(); stopChallengeModeratorAdminListeners(); challengeEditorAuthorizedUid = '';
+          saveLocal(); window.syncSherBlussGameAuthHeader(); window.switchView('jogos');
+          const panel = document.getElementById('sbGameHandleRegistration');
+          if (panel) panel.innerHTML = '<strong>Não foi possível validar sua conta.</strong><p>' + escapeHtml(sessionError.message || 'O Worker precisa estar publicado e configurado.') + '</p>';
+          return;
+        }
+        if (accountSession.accountType === 'game_only') {
+          window.sbGameOnlyAccount = true; appState.user.uid = user.uid; appState.user.loggedIn = false;
+          appState.user.name = 'Jogadora'; appState.user.handle = accountSession.handle || localStorage.getItem('sherbluss_game_handle_' + user.uid) || '@jogadora';
+          appState.user.email = ''; challengeEditorAuthorizedUid = ''; stopAdminReportsListener(); stopChallengeModeratorAdminListeners(); biasesDatabase = [];
+          saveLocal(); window.syncSherBlussGameAuthHeader(); window.switchView('jogos');
+          await window.ensureSherBlussGameHandle(); await window.sbRenderPendingGameInvites?.(); return;
+        }
+        window.sbGameOnlyAccount = false; window.sbGameAuthUnavailable = false; window.syncSherBlussGameAuthHeader();
+
         appState.user.uid = user.uid;
         appState.user.loggedIn = true;
         appState.user.name = user.displayName || user.email.split('@')[0];
@@ -6979,6 +7087,7 @@
         if (window.__subscribePrivatePosts) window.__subscribePrivatePosts();
         if (window.__subscribeMyBiases) window.__subscribeMyBiases();
       } else {
+        window.sbGameOnlyAccount = false; window.sbGameAuthUnavailable = false; window.syncSherBlussGameAuthHeader();
         appState.user.loggedIn = false;
         stopAdminReportsListener();
         stopChallengeModeratorAdminListeners();
@@ -9075,6 +9184,7 @@
     };
 
     window.switchView = function(viewName) {
+      if ((window.sbGameOnlyAccount || window.sbGameAuthUnavailable) && viewName !== 'jogos') { alert('Esta conta tem acesso somente à área de jogos.'); viewName = 'jogos'; }
       if(viewName==='jogos')window.ensureSherBlussGameHandle?.();
       pauseAllVideos();
       collapseFullGameStage();
@@ -9083,6 +9193,7 @@
 
       document.getElementById('headerProfileBtn').classList.remove('hidden-in-profile-view');
       document.getElementById('carouselWrapper').classList.remove('hidden-in-profile');
+      if (window.sbGameOnlyAccount || window.sbGameAuthUnavailable) { document.getElementById('headerProfileBtn').classList.add('hidden-in-profile-view'); document.getElementById('carouselWrapper').classList.add('hidden-in-profile'); }
       document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
 
       const t = document.getElementById('view-' + viewName);
