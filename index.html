@@ -2659,6 +2659,49 @@
       #sbLivePublicRoot .sb-live-public-numbers{font-size:clamp(6px,.9vw,10px)!important}
     }
 
+
+    /* Ajustes aprovados do painel da transmissão e do quadro público. */
+    .sb-live-admin-columns{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)!important;gap:8px!important;align-items:stretch!important}
+    .sb-live-admin-columns>.sb-live-pocket{grid-column:1!important;grid-row:1 / span 30!important;align-self:start!important}
+    .sb-live-participants-column{display:contents!important}
+    .sb-live-participants-column>h4,.sb-live-participants-column>ol{display:none!important}
+    .sb-live-participants-column>#sbLiveAdminStatus{grid-column:2!important;grid-row:7!important;min-width:0!important;margin-top:4px!important}
+    .sb-live-participants-column>#sbLiveLinks{grid-column:2!important;grid-row:8!important;min-width:0!important;margin-top:4px!important;overflow-wrap:anywhere!important}
+    #sbLiveControls{display:contents!important}
+    #sbLiveControls[hidden]{display:none!important}
+    #sbLiveControls>hr{display:none!important}
+    #sbLiveControls>h4{grid-column:2!important;grid-row:1!important;margin:0 0 4px!important}
+    #sbLiveControls>#sbLiveSummary{grid-column:2!important;grid-row:2!important;margin:0 0 6px!important;font-size:11px!important;overflow-wrap:anywhere!important}
+    #sbLiveControls>div:not(#sbLivePrivateDetails){grid-column:2!important;grid-row:3!important;display:flex!important;flex-wrap:wrap!important;gap:6px!important;min-width:0!important}
+    #sbLiveControls>div:not(#sbLivePrivateDetails) label{font-size:10px!important;display:flex!important;align-items:center!important;gap:5px!important;flex-wrap:wrap!important}
+    #sbLiveControls>label{grid-column:2!important;grid-row:4!important;min-width:0!important;margin-top:8px!important}
+    #sbLiveControls>#sbLiveCommands{grid-column:2!important;grid-row:5!important;min-width:0!important;width:100%!important}
+    #sbLiveControls>button{grid-column:2!important;grid-row:6!important;justify-self:start!important;margin-top:6px!important}
+    #sbLiveControls>#sbLivePrivateDetails{display:contents!important}
+    .sb-live-private-layout{display:contents!important}
+    .sb-live-private-map{grid-column:3!important;grid-row:1 / span 30!important;min-width:0!important}
+    .sb-live-private-history{grid-column:2!important;grid-row:9!important;min-width:0!important}
+    .sb-live-private-people{grid-template-columns:minmax(0,1fr)!important}
+    .sb-live-private-person{padding:5px!important}
+    #sbLivePublicRoot .sb-live-public-head,#sbLivePublicRoot #sbLivePublicBottom{display:flex!important;align-items:center!important;justify-content:space-evenly!important;flex-wrap:wrap!important;gap:5px!important;min-width:0!important;min-height:0!important;overflow:hidden!important}
+    #sbLivePublicRoot .sb-live-public-player{flex:0 0 62px!important;width:62px!important;height:58px!important;min-width:62px!important;min-height:58px!important;max-width:62px!important;max-height:58px!important;padding:4px!important;border-radius:8px!important}
+    #sbLivePublicRoot .sb-live-public-player.is-horizontal{flex:0 0 62px!important;flex-direction:column!important;width:62px!important;height:58px!important;max-width:62px!important}
+    #sbLivePublicRoot .sb-live-public-player.is-horizontal .sb-live-public-name{font-size:9px!important}
+    #sbLivePublicRoot .sb-live-public-player.is-horizontal .sb-live-public-numbers{font-size:8px!important}
+    #sbLivePublicRoot .sb-live-public-card img{object-fit:fill!important}
+    #sbLivePublicRoot{position:fixed!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;width:var(--sb-live-size)!important;height:var(--sb-live-size)!important;max-width:var(--sb-live-size)!important;max-height:var(--sb-live-size)!important}
+    .sb-live-history-action.is-valid{color:#86efac!important;font-weight:700!important}
+    @media(max-width:760px){
+      .sb-live-admin-columns{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)!important;gap:5px!important}
+      #sbLiveIndependentScreen .sb-live-admin-columns{column-gap:5px!important;row-gap:6px!important}
+      .sb-live-private-map,.sb-live-private-history{padding:5px!important}
+      .sb-live-private-map h4,.sb-live-private-history h4{font-size:10px!important}
+      .sb-live-private-person strong{font-size:10px!important}
+      .sb-live-private-person span{font-size:9px!important}
+      #sbLivePublicRoot .sb-live-public-player{flex-basis:54px!important;width:54px!important;height:52px!important;min-width:54px!important;min-height:52px!important;max-width:54px!important;max-height:52px!important}
+      #sbLivePublicRoot .sb-live-public-player.is-horizontal{flex-basis:54px!important;width:54px!important;height:52px!important;max-width:54px!important}
+    }
+
   </style>
 </head>
 
@@ -4348,7 +4391,7 @@
               <div class="sb-live-entry-actions">
                 <button type="button" class="btn-pill-gold" onclick="sbLiveAddParticipant()">Adicionar nome e números</button>
                 <button type="button" class="btn-pill-gold" onclick="sbLiveDistributeRemaining()">Distribuir cartas restantes</button>
-                <button type="button" class="btn-pill-gold" id="sbLiveSaveParticipantsButton" onclick="sbLiveSaveParticipants()">Salvar participantes</button>
+                
                 <span id="sbLiveParticipantCounter">0 participantes adicionados</span>
               </div>
             </div>
@@ -4370,11 +4413,11 @@
               <p id="sbLiveSummary">Carregando partida...</p>
               <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
                 <label for="sbLiveBoardSize">Tamanho do quadro público <strong id="sbLiveBoardSizeValue">90%</strong></label>
-                <input id="sbLiveBoardSize" type="range" min="40" max="100" value="90" oninput="sbLiveUpdateBoardSize(this.value)" style="min-width:180px;max-width:320px">
+                <input id="sbLiveBoardSize" type="number" min="40" max="100" value="90" oninput="sbLiveUpdateBoardSize(this.value)" style="width:76px;min-width:76px;max-width:76px">
                 <button type="button" class="btn-pill-gold" onclick="sbLiveRefreshAdmin()">Atualizar estado</button>
                 <button type="button" class="btn-pill-gold" onclick="sbLiveReset()">Reiniciar partida</button>
               </div>
-              <label for="sbLiveCommands" style="display:block;margin-top:14px">Comandos da rodada (ações separadas por vírgula; exemplo: 06 &gt; 18 *, 07 &gt; 11 #, 08 &gt; 20 !)</label>
+              <label for="sbLiveCommands" style="display:block;margin-top:14px">Comandos da rodada</label>
               <textarea id="sbLiveCommands" rows="8" style="width:100%;box-sizing:border-box" placeholder="06 > 18 *, 07 > 11 #, 08 > 20 !"></textarea>
               <button type="button" class="btn-pill-gold" onclick="sbLiveSubmitRound()" style="margin-top:10px">Enviar rodada</button>
               <div id="sbLivePrivateDetails" style="margin-top:14px"></div>
@@ -4431,12 +4474,22 @@
       const listEl = document.getElementById('sbLiveParticipantList');
       const counter = document.getElementById('sbLiveParticipantCounter');
       const count = Number(document.getElementById('sbLiveCount')?.value || 4);
-      if (listEl) listEl.innerHTML = list.map((item, index) => {
-        const name = typeof item === 'string' ? item : item.name;
-        const numbers = typeof item === 'string' ? [] : (item.numbers || []);
-        return `<li><strong>${sbSafeText(name)}</strong>${numbers.length ? ` — cartas ${numbers.join(', ')}` : ' — números automáticos'} <button type="button" aria-label="Remover ${sbSafeText(name)}" onclick="sbLiveRemoveParticipant(${index})" style="margin-left:6px">×</button></li>`;
-      }).join('');
+      if (listEl) { listEl.innerHTML = ''; listEl.hidden = true; }
       if (counter) counter.textContent = `${list.length} de ${count} participantes`;
+      const controls = document.getElementById('sbLiveControls');
+      if (controls && list.length) controls.hidden = false;
+      const details = document.getElementById('sbLivePrivateDetails');
+      if (details && !window.__sbLiveRoomId) {
+        const people = list.map(item => {
+          const name = typeof item === 'string' ? item : item.name;
+          const numbers = typeof item === 'string' ? [] : (item.numbers || []);
+          const shown = numbers.length ? numbers.map(n=>String(n).padStart(2,'0')).join(' · ') : 'Sem cartas escolhidas';
+          return `<div class="sb-live-private-person"><strong>${sbSafeText(name)}</strong><span>${sbSafeText(shown)}</span></div>`;
+        }).join('');
+        details.innerHTML = `<div class="sb-live-private-layout"><section class="sb-live-private-map"><h4>Mapa privado de participantes</h4><div class="sb-live-private-people">${people || '<span>Adicione participantes para preencher o mapa.</span>'}</div></section><section class="sb-live-private-history"><h4>Histórico da rodada</h4><div><span>A partida ainda não começou.</span></div></section></div>`;
+      }
+      const textarea = document.getElementById('sbLiveChatPaste');
+      if (textarea) textarea.value = list.slice(0,count).map(item => typeof item === 'string' ? item : item.name + (item.numbers?.length ? ' | ' + item.numbers.join(',') : '')).join('\\n');
     };
 
     window.sbLiveRemoveParticipant = function(index) {
@@ -4659,14 +4712,18 @@
         }
         const roleCode = { thief: 'L', police: 'P', victim: 'V', ladrão: 'L', policial: 'P', vítima: 'V', victimRole: 'V' };
         const map = new Map();
+        participants.forEach(participant => {
+          const name = String(participant.name || participant.ownerName || participant.handle || participant.id || 'Participante');
+          if (!map.has(name)) map.set(name, []);
+        });
         cards.forEach(card => {
-          const name = String(card.ownerName || card.participantName || 'Participante');
+          const name = String(card.ownerName || card.participantName || card.owner || 'Participante');
           if (!map.has(name)) map.set(name, []);
           const role = roles[card.number] || roles[String(card.number)] || '—';
           map.get(name).push({ number: Number(card.number), role: roleCode[role] || roleCode[String(role).toLowerCase()] || '—', active: !!card.active });
         });
         const participantMap = Array.from(map.entries()).map(([name, owned]) =>
-          `<div class="sb-live-private-person"><strong>${sbSafeText(name)}</strong><span>${owned.sort((a,b)=>a.number-b.number).map(c=>String(c.number)+ ' ' + c.role + (c.active?'':' ×')).join(' · ')}</span></div>`
+          `<div class="sb-live-private-person"><strong>${sbSafeText(name)}</strong><span>${owned.length ? owned.sort((a,b)=>a.number-b.number).map(c=>String(c.number)+ ' ' + c.role + (c.active?'':' ×')).join(' · ') : 'Sem cartas escolhidas'}</span></div>`
         ).join('');
         const events = data.events || [];
         const rounds = new Map();
@@ -4684,10 +4741,11 @@
             if (source !== '' && target !== '') message = (who ? who + ': ' : '') + source + ' > ' + target + (symbol ? ' ' + symbol : '');
             else message = who || action || 'Jogada registrada';
           }
-          rounds.get(roundLabel).push(message || 'Jogada registrada');
+          const valid = !!(event && typeof event === 'object' && (event.valid === true || event.isValid === true || event.validated === true || String(event.status || event.result || '').toLowerCase() === 'valid'));
+          rounds.get(roundLabel).push({ message: message || 'Jogada registrada', valid });
         });
         const history = Array.from(rounds.entries()).map(([label, lines]) =>
-          `<section class="sb-live-private-round"><strong>${sbSafeText(label)}</strong><div>${lines.map(line=>sbSafeText(line)).join(' · ')}</div></section>`
+          `<section class="sb-live-private-round"><strong>${sbSafeText(label)}</strong><div>${lines.map(line=>`<span class="sb-live-history-action${line.valid?' is-valid':''}">${sbSafeText(line.message)}</span>`).join(' · ')}</div></section>`
         ).join('');
         const participantList = participants.map(participant => `<li>${sbSafeText(participant.name || participant.id)}</li>`).join('');
         details.innerHTML = `<div class="sb-live-private-layout"><section class="sb-live-private-map"><h4>Mapa privado de participantes e cartas</h4><div class="sb-live-private-people">${participantMap || '<span>Sem cartas registradas.</span>'}</div></section><section class="sb-live-private-history"><h4>Histórico da jogada</h4><div>${history || '<span>Sem jogadas ainda.</span>'}</div></section></div>`;
@@ -4738,10 +4796,8 @@
       document.documentElement.style.cssText = 'margin:0;width:100%;height:100%;background:#090b15;overflow:hidden';
       document.body.style.cssText = 'margin:0;width:100%;height:100%;min-height:100%;background:#090b15;overflow:hidden;color:#f8fafc;font-family:system-ui,sans-serif';
       document.body.innerHTML = `
-        <main id="sbLivePublicRoot" aria-label="Quadro público de transmissão" style="--sb-live-size:${requestedSize}%;width:100vw;height:100dvh;min-height:100%;box-sizing:border-box;background:#10121d;border:clamp(3px,.7vw,10px) solid #24283a;padding:clamp(5px,1vw,14px);display:grid;grid-template-columns:minmax(0,12%) minmax(0,1fr) minmax(0,12%);grid-template-rows:minmax(0,12%) minmax(0,1fr) minmax(0,12%);gap:clamp(4px,.7vw,10px);overflow:hidden">
-          <header class="sb-live-public-head" style="grid-column:1/-1;grid-row:1;display:flex;align-items:center;justify-content:center;min-width:0;overflow:hidden">
-            <strong style="font-size:clamp(10px,1.5vw,20px);letter-spacing:.06em;color:#d9bd78;text-align:center">QUADRO PÚBLICO DE TRANSMISSÃO</strong>
-          </header>
+        <main id="sbLivePublicRoot" aria-label="Quadro público de transmissão" style="--sb-live-size:${requestedSize}%;width:100vw;height:100dvh;min-height:100%;box-sizing:border-box;background:#10121d;border:clamp(3px,.7vw,10px) solid #24283a;padding:clamp(5px,1vw,14px);display:grid;grid-template-columns:minmax(0,10%) minmax(0,1fr) minmax(0,10%);grid-template-rows:minmax(0,9%) minmax(0,1fr) minmax(0,9%);gap:clamp(4px,.7vw,10px);overflow:hidden">
+          <header class="sb-live-public-head" aria-label="Identificadores compactos dos participantes" style="grid-column:1/-1;grid-row:1;display:flex;align-items:center;justify-content:space-evenly;flex-wrap:wrap;min-width:0;min-height:0;overflow:hidden"></header>
           <aside id="sbLivePublicLeft" aria-label="Participantes à esquerda" style="grid-column:1;grid-row:2;display:flex;flex-direction:column;justify-content:space-evenly;align-items:stretch;gap:clamp(3px,.5vw,8px);min-width:0;min-height:0;overflow:hidden"></aside>
           <section id="sbLivePublicCards" aria-label="Cartas da partida" style="grid-column:2;grid-row:2;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:clamp(3px,.6vw,9px);min-width:0;min-height:0;overflow:hidden;align-content:stretch"></section>
           <aside id="sbLivePublicRight" aria-label="Participantes à direita" style="grid-column:3;grid-row:2;display:flex;flex-direction:column;justify-content:space-evenly;align-items:stretch;gap:clamp(3px,.5vw,8px);min-width:0;min-height:0;overflow:hidden"></aside>
@@ -4749,16 +4805,16 @@
         </main>`;
       const style=document.createElement('style');
       style.textContent=`
-        #sbLivePublicRoot .sb-live-public-player{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-width:0;min-height:0;padding:clamp(3px,.5vw,8px);border:1px solid var(--sb-player-color);border-radius:9px;background:#171b2b;color:#f7f8fc;text-align:center;overflow:hidden;box-shadow:0 0 9px color-mix(in srgb,var(--sb-player-color) 25%,transparent)}
+        #sbLivePublicRoot .sb-live-public-player{display:flex;flex:0 0 62px;flex-direction:column;justify-content:center;align-items:center;gap:3px;width:62px;height:58px;min-width:62px;min-height:58px;max-width:62px;max-height:58px;padding:4px;border:1px solid var(--sb-player-color);border-radius:8px;background:#171b2b;color:#f7f8fc;text-align:center;overflow:hidden;box-shadow:0 0 9px color-mix(in srgb,var(--sb-player-color) 25%,transparent)}
         #sbLivePublicRoot .sb-live-public-player.is-out{border-color:#555a68!important;box-shadow:none;background:#20222a;color:#888b94;filter:grayscale(1);opacity:.7}
         #sbLivePublicRoot .sb-live-public-dot{width:clamp(5px,.6vw,9px);height:clamp(5px,.6vw,9px);border-radius:50%;background:var(--sb-player-color);box-shadow:0 0 8px var(--sb-player-color);flex:0 0 auto}
         #sbLivePublicRoot .sb-live-public-player.is-out .sb-live-public-dot{background:#777;box-shadow:none}
-        #sbLivePublicRoot .sb-live-public-name{font-size:clamp(7px,.85vw,12px);font-weight:800;line-height:1.1;max-width:100%;overflow-wrap:anywhere}
-        #sbLivePublicRoot .sb-live-public-numbers{font-size:clamp(6px,.7vw,10px);line-height:1.1;opacity:.92;overflow-wrap:anywhere}
+        #sbLivePublicRoot .sb-live-public-name{font-size:9px;font-weight:800;line-height:1.1;max-width:100%;overflow-wrap:anywhere}
+        #sbLivePublicRoot .sb-live-public-numbers{font-size:8px;line-height:1.1;opacity:.92;overflow-wrap:anywhere}
         #sbLivePublicRoot .sb-live-public-card{position:relative;min-width:0;min-height:0;overflow:hidden;border-radius:5px;background:#242638;border:1px solid rgba(255,255,255,.18);display:grid;place-items:center}
-        #sbLivePublicRoot .sb-live-public-card img{width:100%;height:100%;object-fit:contain;display:block}
+        #sbLivePublicRoot .sb-live-public-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block}
         #sbLivePublicRoot .sb-live-public-card b{position:absolute;left:3px;bottom:3px;padding:1px 3px;border-radius:3px;background:#080a12b8;color:#fff;font-size:clamp(7px,.75vw,11px);line-height:1.1}
-        #sbLivePublicRoot .sb-live-public-player.is-horizontal{flex:1;flex-direction:row;max-width:24%;min-height:0}
+        #sbLivePublicRoot .sb-live-public-player.is-horizontal{flex:0 0 62px;flex-direction:column;width:62px;height:58px;max-width:62px;min-height:58px}
         #sbLivePublicRoot .sb-live-public-player.is-horizontal .sb-live-public-numbers{white-space:normal}
         @media(max-aspect-ratio:4/3){#sbLivePublicRoot{grid-template-columns:minmax(0,10%) minmax(0,1fr) minmax(0,10%)!important;grid-template-rows:minmax(0,10%) minmax(0,1fr) minmax(0,10%)!important}#sbLivePublicRoot .sb-live-public-name{font-size:clamp(6px,1.2vw,10px)}#sbLivePublicRoot .sb-live-public-numbers{font-size:clamp(5px,.9vw,8px)}}
       `;
@@ -4798,7 +4854,7 @@
           if(left)left.innerHTML='';
           if(right)right.innerHTML='';
           if(bottom)bottom.innerHTML='';
-          if(top)top.innerHTML='<strong style="font-size:clamp(10px,1.5vw,20px);letter-spacing:.06em;color:#d9bd78;text-align:center">QUADRO PÚBLICO DE TRANSMISSÃO</strong>';
+          if(top)top.innerHTML='';
           const playerHTML=p=>`<div class="sb-live-public-player${p.active?'':' is-out'}" style="--sb-player-color:${p.color}" title="${safe(p.name)}"><span class="sb-live-public-dot"></span><span class="sb-live-public-name">${safe(p.name)}</span><span class="sb-live-public-numbers">${p.cards.sort((a,b)=>a-b).join(' · ')}</span></div>`;
           const sideCounts=[Math.ceil(people.length/4),Math.ceil(people.length/4),Math.ceil(people.length/4),Math.ceil(people.length/4)];
           people.forEach((p,i)=>{
