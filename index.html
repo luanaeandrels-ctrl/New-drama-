@@ -2509,7 +2509,101 @@
     .sb-live-entry-actions .btn-pill-gold{padding:7px 10px;font-size:10px;white-space:nowrap}
     .sb-live-entry-actions #sbLiveParticipantCounter{font-size:10px;color:#dbe7fa}
     @media(max-width:760px){.sb-live-entry-layout{align-items:stretch}.sb-live-name-field{flex-basis:100%;max-width:none}.sb-live-entry-actions{width:100%}}
-</style>
+
+    /* Painel independente da Live: mantém o arranjo de desktop também em celulares.
+       As regras ficam limitadas ao painel aberto pelo botão específico da Live. */
+    #sbLiveIndependentScreen{
+      width:100%!important;max-width:none!important;min-width:0!important;
+    }
+    #sbLiveIndependentScreen .sb-live-admin-columns{
+      position:relative!important;
+      display:grid!important;
+      grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+      column-gap:14px!important;row-gap:8px!important;
+      align-items:start!important;
+    }
+    #sbLiveIndependentScreen .sb-live-admin-columns::before{
+      content:"";position:absolute;left:calc(50% - .5px);top:0;bottom:0;
+      border-left:1px solid rgba(147,190,245,.52);
+      pointer-events:none;z-index:2;
+    }
+    #sbLiveIndependentScreen .sb-live-participants-column{
+      display:contents!important;
+    }
+    #sbLiveIndependentScreen #sbLiveControls{
+      display:contents!important;
+    }
+    #sbLiveIndependentScreen #sbLiveControls[hidden]{
+      display:none!important;
+    }
+    #sbLiveIndependentScreen #sbLiveControls>hr{
+      display:none!important;
+    }
+    #sbLiveIndependentScreen #sbLiveControls>h4{
+      grid-column:2!important;grid-row:1!important;
+      margin:0 0 4px!important;min-width:0;
+    }
+    #sbLiveIndependentScreen #sbLiveControls>#sbLiveSummary{
+      grid-column:2!important;grid-row:2!important;
+      margin:0 0 8px!important;min-width:0;
+    }
+    #sbLiveIndependentScreen #sbLiveControls>div:not(#sbLivePrivateDetails){
+      grid-column:2!important;grid-row:3!important;min-width:0;
+    }
+    #sbLiveIndependentScreen #sbLiveControls>label{
+      grid-column:2!important;grid-row:4!important;min-width:0;
+    }
+    #sbLiveIndependentScreen #sbLiveControls>#sbLiveCommands{
+      grid-column:2!important;grid-row:5!important;min-width:0;
+    }
+    #sbLiveIndependentScreen #sbLiveControls>button{
+      grid-column:2!important;grid-row:6!important;justify-self:start;
+    }
+    #sbLiveIndependentScreen #sbLiveControls>#sbLivePrivateDetails{
+      grid-column:1/-1!important;grid-row:7!important;
+      min-width:0;margin:10px 0 0!important;
+    }
+    #sbLiveIndependentScreen .sb-live-private-layout{
+      grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+      gap:12px!important;align-items:start!important;
+    }
+    #sbLiveIndependentScreen .sb-live-private-map,
+    #sbLiveIndependentScreen .sb-live-private-history{
+      min-width:0!important;
+    }
+    #sbLiveIndependentScreen .sb-live-private-history{
+      border-left:1px solid rgba(147,190,245,.42)!important;
+      padding-left:10px!important;
+    }
+    #sbLiveIndependentScreen .sb-live-entry-layout{
+      align-items:flex-end!important;gap:8px!important;
+    }
+    #sbLiveIndependentScreen .sb-live-name-field{
+      flex:0 0 160px!important;min-width:0!important;max-width:160px!important;
+    }
+    #sbLiveIndependentScreen #sbLiveNameInput{
+      width:100%!important;min-width:0!important;
+    }
+    #sbLiveIndependentScreen .sb-live-entry-actions{
+      width:auto!important;min-width:0!important;flex:1 1 0!important;
+      flex-wrap:wrap!important;
+    }
+    #sbLiveIndependentScreen #sbLiveSaveParticipantsButton{
+      width:160px!important;min-width:160px!important;flex:0 0 160px!important;
+    }
+    @media(max-width:620px){
+      #sbLiveIndependentScreen .sb-live-admin-columns{column-gap:14px!important;row-gap:8px!important}
+      #sbLiveIndependentScreen .sb-live-private-layout{
+        grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+      }
+      #sbLiveIndependentScreen .sb-live-entry-layout{flex-wrap:wrap!important}
+      #sbLiveIndependentScreen .sb-live-name-field{
+        flex:0 0 160px!important;max-width:160px!important;
+      }
+      #sbLiveIndependentScreen .sb-live-entry-actions{width:auto!important}
+    }
+
+  </style>
 </head>
 
 <body class="notranslate">
@@ -4187,7 +4281,7 @@
               <div class="sb-live-entry-actions">
                 <button type="button" class="btn-pill-gold" onclick="sbLiveAddParticipant()">Adicionar nome e números</button>
                 <button type="button" class="btn-pill-gold" onclick="sbLiveDistributeRemaining()">Distribuir cartas restantes</button>
-                <button type="button" class="btn-pill-gold" onclick="sbLiveSaveParticipants()">Salvar participantes</button>
+                <button type="button" class="btn-pill-gold" id="sbLiveSaveParticipantsButton" onclick="sbLiveSaveParticipants()">Salvar participantes</button>
                 <span id="sbLiveParticipantCounter">0 participantes adicionados</span>
               </div>
             </div>
