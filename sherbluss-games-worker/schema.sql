@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS games (
   mode TEXT NOT NULL CHECK (mode IN ('live','multiplayer')),
   status TEXT NOT NULL DEFAULT 'waiting',
   host_uid TEXT NOT NULL,
-  participant_count INTEGER NOT NULL CHECK (participant_count BETWEEN 4 AND 20),
+  participant_count INTEGER NOT NULL CHECK (participant_count BETWEEN 1 AND 20),
   chat_text TEXT NOT NULL DEFAULT '',
   public_state TEXT NOT NULL DEFAULT '{}',
   private_state TEXT NOT NULL DEFAULT '{}',
