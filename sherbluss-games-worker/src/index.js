@@ -168,6 +168,27 @@ function parseActionLine(line) {
   const kind = raw === '*' ? 'defesa' : raw === '#' ? 'ataque' : raw === '!' ? 'denuncia' : raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   return { source: Number(m[1]), target: Number(m[2]), type: kind.startsWith('ata') || kind === 'attack' ? 'attack' : kind.startsWith('def') ? 'defense' : 'denunciation' };
 }
+function parseLiveRoundCommands(value) {
+  const blocks = String(value || '').split(/\s*-\s*/);
+  const actions = [];
+  const commandPattern = /(\d{1,3})\s*>\s*(\d{1,3})\s*(#|\*|!|atacar|defender|denunciar)/gi;
+  for (const block of blocks) {
+    const matches = [...block.matchAll(commandPattern)];
+    const remainder = block.replace(commandPattern, '').replace(/[\s,，]/g, '');
+    if (!matches.length || remainder) {
+      throw new Error('Comando inválido. Use número > número e #/atacar, */defender ou !/denunciar. Separe os participantes com hífen (-).');
+    }
+    for (const match of matches) {
+      const action = match[3].toLowerCase();
+      actions.push({
+        source: Number(match[1]),
+        target: Number(match[2]),
+        type: action === '#' || action === 'atacar' ? 'attack' : action === '*' || action === 'defender' ? 'defense' : 'denunciation'
+      });
+    }
+  }
+  return actions;
+}
 function eliminate(card, role) {
   card.active = false; card.revealed = true; card.revealedRole = role;
 }
@@ -605,7 +626,12 @@ async function startFirestoreRoom(request, env, roomId) {
 async function submitRound(request, env, roomId) {
   const game = await adminGame(request, env, roomId);
   const b = await request.json().catch(() => ({}));
-  const lines = Array.isArray(b.actions) ? b.actions : String(b.commands || '').split(/[，,\r\n]+/).map(x => x.trim()).filter(Boolean);
+  let lines;
+  if (Array.isArray(b.actions)) {
+    lines = b.actions.flatMap(x => typeof x === 'string' ? parseLiveRoundCommands(x) : [x]);
+  } else {
+    lines = parseLiveRoundCommands(String(b.commands || ''));
+  }
   return processRound(game, env, roomId, lines, ADMIN_UID);
 }
 async function submitMultiplayerActions(request, env, roomId) {
