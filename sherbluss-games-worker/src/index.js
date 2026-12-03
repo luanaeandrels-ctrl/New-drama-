@@ -340,6 +340,14 @@ async function setGameOnlyMarker(env, uid) {
   });
   if (!response.ok) throw Object.assign(new Error('A conta foi criada, mas não foi possível registrar sua proteção no Firestore. Não entre nos recursos sociais até a configuração ser corrigida.'), { status: 503 });
 }
+async function deleteGameOnlyMarker(env, uid) {
+  const token = await serviceAccountAccessToken(env);
+  const response = await fetch(FIRESTORE_ROOT + '/game_only_accounts/' + encodeURIComponent(uid), {
+    method: 'DELETE',
+    headers: { Authorization: 'Bearer ' + token }
+  });
+  if (!response.ok && response.status !== 404) throw new Error('Não foi possível limpar o marcador incompleto da conta.');
+}
 async function ensureGameAccountsTable(env) {
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS game_accounts (uid TEXT PRIMARY KEY, email TEXT NOT NULL COLLATE NOCASE, handle TEXT NOT NULL, handle_lower TEXT NOT NULL UNIQUE, account_type TEXT NOT NULL CHECK(account_type IN ('game_only','social')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
   await env.DB.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_game_accounts_email ON game_accounts(email COLLATE NOCASE)').run();
@@ -367,7 +375,10 @@ async function gameAuthRegister(request, env) {
     await env.DB.prepare("INSERT INTO game_accounts(uid,email,handle,handle_lower,account_type) VALUES(?,?,?,?, 'game_only')").bind(auth.localId, email, '@' + handleLower, handleLower).run();
     await setGameOnlyMarker(env, auth.localId);
   } catch (error) {
+    // Se qualquer etapa falhar, não deixa uma conta Firebase órfã nem um @ reservado no D1.
     await env.DB.prepare('DELETE FROM game_accounts WHERE uid=?').bind(auth.localId).run().catch(() => {});
+    await deleteGameOnlyMarker(env, auth.localId).catch(() => {});
+    await identityToolkit(env, 'accounts:delete', { idToken: auth.idToken }).catch(() => {});
     throw error;
   }
   return json({ ok: true, uid: auth.localId, handle: '@' + handleLower, accountType: 'game_only', idToken: auth.idToken, refreshToken: auth.refreshToken, expiresIn: auth.expiresIn }, 201);
