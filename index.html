@@ -2879,29 +2879,28 @@
       #sbLiveIndependentScreen .sb-live-pocket{width:min(290px,92vw)!important;height:235px!important}
     }
 
-    /* Pocket Preview: posição inicial à esquerda e redimensionamento pelo canto inferior direito. */
+    /* Pocket Preview permanece no fluxo original, abaixo dos controles de entrada. */
     #sbLiveIndependentScreen .sb-live-pocket{
-      position:fixed!important;left:16px!important;top:110px!important;right:auto!important;bottom:auto!important;
-      z-index:2147483000!important;isolation:isolate!important;
-      width:min(290px,84vw)!important;height:230px!important;
+      position:relative!important;left:auto!important;top:auto!important;right:auto!important;bottom:auto!important;
+      z-index:20!important;isolation:isolate!important;
+      width:min(312px,100%)!important;height:230px!important;
       min-width:180px!important;min-height:140px!important;
-      max-width:calc(100vw - 8px)!important;max-height:calc(100dvh - 8px)!important;
+      max-width:none!important;max-height:calc(100dvh - 24px)!important;
       margin:0!important;box-sizing:border-box!important;
       display:flex!important;flex-direction:column!important;
       resize:none!important;overflow:hidden!important;
     }
     #sbLiveIndependentScreen .sb-live-pocket-head{
-      flex:0 0 auto!important;cursor:grab!important;touch-action:none!important;
+      flex:0 0 auto!important;cursor:default!important;touch-action:auto!important;
       user-select:none!important;-webkit-user-select:none!important;
     }
-    #sbLiveIndependentScreen .sb-live-pocket-head:active{cursor:grabbing!important}
     #sbLiveIndependentScreen #sbLivePocketPreview{
       flex:1 1 auto!important;min-height:0!important;overflow:auto!important;
     }
     #sbLiveIndependentScreen #sbLivePocketResizeGrip{
       position:absolute!important;right:0!important;bottom:0!important;
-      width:30px!important;height:30px!important;z-index:2147483001!important;
-      cursor:nwse-resize!important;touch-action:none!important;
+      flex:0 0 30px!important;width:30px!important;height:30px!important;margin:0!important;
+      z-index:25!important;cursor:nwse-resize!important;touch-action:none!important;
       background:linear-gradient(135deg,transparent 0 35%,rgba(251,191,36,.55) 38% 46%,transparent 49% 58%,rgba(251,191,36,.95) 61% 72%,transparent 75%)!important;
     }
 </style>
@@ -4628,46 +4627,32 @@
           </section>
         </main>`;
 
-      // Pocket Preview: inicia à esquerda; arrastar pelo cabeçalho e redimensionar pelo canto.
+      // Pocket fica no fluxo original; apenas a perninha inferior direita redimensiona.
       const pocket=document.querySelector('#sbLiveIndependentScreen .sb-live-pocket');
-      const pocketHead=document.getElementById('sbLivePocketDragHandle');
       const pocketGrip=document.getElementById('sbLivePocketResizeGrip');
-      if(pocket && pocketHead && pocketGrip && !pocket.dataset.dragReady){
-        pocket.dataset.dragReady='1';
-        pocket.style.left='16px';pocket.style.top='110px';
-        pocket.style.right='auto';pocket.style.bottom='auto';
-        pocketHead.style.touchAction='none';
-        pocketGrip.style.touchAction='none';
-        let pocketDrag=null;
-        const startPocketDrag=(event,mode)=>{
+      if(pocket && pocketGrip && !pocket.dataset.resizeReady){
+        pocket.dataset.resizeReady='1';
+        let pocketResize=null;
+        pocketGrip.addEventListener('pointerdown',event=>{
           if(event.pointerType==='mouse' && event.button!==0)return;
           const rect=pocket.getBoundingClientRect();
-          pocket.style.position='fixed';
-          pocket.style.left=rect.left+'px';pocket.style.top=rect.top+'px';
-          pocket.style.right='auto';pocket.style.bottom='auto';pocket.style.margin='0';
-          pocketDrag={mode,pointerId:event.pointerId,x:event.clientX,y:event.clientY,
-            left:rect.left,top:rect.top,width:rect.width,height:rect.height};
-          try{event.currentTarget.setPointerCapture(event.pointerId);}catch(_){}
+          pocketResize={pointerId:event.pointerId,x:event.clientX,y:event.clientY,width:rect.width,height:rect.height};
+          try{pocketGrip.setPointerCapture(event.pointerId);}catch(_){}
           event.preventDefault();event.stopPropagation();
-        };
-        pocketHead.addEventListener('pointerdown',event=>startPocketDrag(event,'move'));
-        pocketGrip.addEventListener('pointerdown',event=>startPocketDrag(event,'resize'));
+        });
         window.addEventListener('pointermove',event=>{
-          if(!pocketDrag || event.pointerId!==pocketDrag.pointerId)return;
-          if(pocketDrag.mode==='move'){
-            const left=Math.max(0,Math.min(window.innerWidth-pocket.offsetWidth,pocketDrag.left+event.clientX-pocketDrag.x));
-            const top=Math.max(0,Math.min(window.innerHeight-pocket.offsetHeight,pocketDrag.top+event.clientY-pocketDrag.y));
-            pocket.style.left=left+'px';pocket.style.top=top+'px';
-          }else{
-            const width=Math.max(180,Math.min(window.innerWidth-pocketDrag.left-4,pocketDrag.width+event.clientX-pocketDrag.x));
-            const height=Math.max(140,Math.min(window.innerHeight-pocketDrag.top-4,pocketDrag.height+event.clientY-pocketDrag.y));
-            pocket.style.width=width+'px';pocket.style.height=height+'px';
-          }
+          if(!pocketResize || event.pointerId!==pocketResize.pointerId)return;
+          const maxWidth=Math.max(180,window.innerWidth-pocket.getBoundingClientRect().left-8);
+          const maxHeight=Math.max(140,window.innerHeight-pocket.getBoundingClientRect().top-8);
+          const width=Math.max(180,Math.min(maxWidth,pocketResize.width+event.clientX-pocketResize.x));
+          const height=Math.max(140,Math.min(maxHeight,pocketResize.height+event.clientY-pocketResize.y));
+          pocket.style.setProperty('width',width+'px','important');
+          pocket.style.setProperty('height',height+'px','important');
           event.preventDefault();
         },{capture:true,passive:false});
-        const stopPocketDrag=event=>{if(pocketDrag && (!event || event.pointerId===pocketDrag.pointerId))pocketDrag=null;};
-        window.addEventListener('pointerup',stopPocketDrag,true);
-        window.addEventListener('pointercancel',stopPocketDrag,true);
+        const stopPocketResize=event=>{if(pocketResize && (!event || event.pointerId===pocketResize.pointerId))pocketResize=null;};
+        window.addEventListener('pointerup',stopPocketResize,true);
+        window.addEventListener('pointercancel',stopPocketResize,true);
       }
       const roundCommandBox=document.getElementById('sbLiveRoundCommandBox');
       if(roundCommandBox && window.__sbLiveRoomId)roundCommandBox.hidden=false;
