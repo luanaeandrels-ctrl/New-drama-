@@ -155,6 +155,7 @@ function publicState(game) {
       actedLastRound: (p.lastRoundParticipantIds || []).includes(x.id) })),
     cards: p.cards.slice().sort((a,b)=>Number(a.number)-Number(b.number)).map(c => ({ number: c.number, ownerName: publicName(c.ownerName), back: c.back,
       imageUrl: c.revealed ? c.imageUrl : null, revealed: c.revealed, revealedRole: c.revealedRole,
+      statusLabel: c.statusLabel || null,
       active: c.active, marked: p.marked.includes(c.number), artistCategory: c.artistCategory || null,
       ownerActedLastRound: (p.lastRoundParticipantIds || []).includes(c.ownerId) })),
     roundResults: p.roundResults || [], events: p.events.slice(-8), ranking: p.ranking || null,
@@ -761,15 +762,17 @@ async function processRound(game, env, roomId, lines, actorUid) {
   if (thiefAttack) {
     const target = p.cards.find(c => c.number === Number(thiefAttack.target));
     if (target.number === policeCard.number) {
-      eliminate(thiefCard, 'thief'); captured = true;
-      p.events.push('O ladrão atacou o policial e foi capturado automaticamente.');
+      eliminate(thiefCard, 'thief'); thiefCard.statusLabel = 'PRESO'; captured = true;
+      policeCard.revealed = true; policeCard.statusLabel = 'REALOCADO';
+      p.events.push({ type:'police-capture', round:p.round, message:'PRESO', statusLabel:'PRESO' });
+      p.events.push({ type:'role-reallocated', round:p.round, message:'REALOCADO', statusLabel:'REALOCADO' });
       p.roundResults.push({type:'police-capture',source:Number(thiefCard.number),target:Number(policeCard.number)});
     } else if (protectedNo === target.number) {
     } else if (roles[target.number] === 'victim') {
       p.stolenCardsByOwner = p.stolenCardsByOwner || {};
       p.stolenCardsByOwner[target.ownerId] = target.number;
-      eliminate(target, 'victim'); eliminatedVictim = target.number;
-      p.events.push('Bias sequestrado com sucesso.');
+      eliminate(target, 'victim'); target.statusLabel = 'SEQUESTRADO'; eliminatedVictim = target.number;
+      p.events.push({ type:'thief-attack-success', round:p.round, message:'SEQUESTRADO', statusLabel:'SEQUESTRADO' });
       p.roundResults.push({type:'thief-attack-success',source:Number(thiefCard.number),target:Number(target.number)});
       reveals.push({cardNumber:target.number,resultType:'sequesterSuccess',showActor:true,returnFaceDown:false});
     }
@@ -905,7 +908,7 @@ export default {
       const admin = path.match(/^\/api\/sequestro-bias\/live\/([A-Z0-9]+)\/admin$/i);
       if (admin && (request.method === 'GET' || request.method === 'POST')) {
         const game = await adminGame(request, env, admin[1]);
-        return json({ ok: true, ...publicState(game), participants: game.private.participants, roles: game.private.roles, events: game.private.events, lastActions: game.private.lastActions, adminCards: game.private.cards.slice().sort((a,b)=>Number(a.number)-Number(b.number)).map(c => ({ number: c.number, ownerId: c.ownerId, ownerName: c.ownerName, imageUrl: c.imageUrl, back: c.back, active: c.active, revealed: c.revealed, revealedRole: c.revealedRole })) });
+        return json({ ok: true, ...publicState(game), participants: game.private.participants, roles: game.private.roles, events: game.private.events, lastActions: game.private.lastActions, adminCards: game.private.cards.slice().sort((a,b)=>Number(a.number)-Number(b.number)).map(c => ({ number: c.number, ownerId: c.ownerId, ownerName: c.ownerName, imageUrl: c.imageUrl, back: c.back, active: c.active, revealed: c.revealed, revealedRole: c.revealedRole, statusLabel: c.statusLabel || null })) });
       }
       const closeLive = path.match(/^\/api\/sequestro-bias\/live\/([A-Z0-9]+)\/close$/i);
       if (closeLive && request.method === 'POST') {

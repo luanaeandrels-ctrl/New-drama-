@@ -2716,6 +2716,12 @@
     #sbLivePublicRoot .sb-live-public-card img{object-fit:cover!important;object-position:center!important}
     #sbLivePublicRoot{position:fixed!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;width:auto!important;height:auto!important;max-width:100vw!important;max-height:100dvh!important;background:transparent!important;border:0!important;padding:0!important}
     .sb-live-history-action.is-valid{color:#86efac!important;font-weight:700!important}
+    .sb-live-history-action.is-sequestered{color:#f59e0b!important;font-weight:900!important}
+    .sb-live-history-action.is-reallocated{color:#38bdf8!important;font-weight:900!important}
+    .sb-live-history-action.is-captured{color:#ef4444!important;font-weight:900!important}
+    .sb-mp-card.has-status,.sb-live-public-card.has-status{border:4px solid var(--sb-status-color)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--sb-status-color) 45%,transparent),0 0 15px color-mix(in srgb,var(--sb-status-color) 70%,transparent)}
+    .sb-card-status{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:4px 2px;background:rgba(5,10,22,.9);color:var(--sb-status-color);font-size:clamp(8px,1.4vw,12px);font-weight:900;line-height:1.15;text-align:center;text-shadow:0 1px 2px #000;overflow-wrap:anywhere}
+    .sb-card-status small{display:block;color:#fff;font-size:.92em;font-weight:700}
     @media(max-width:760px){
       .sb-live-admin-columns{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)!important;gap:5px!important}
       #sbLiveIndependentScreen .sb-live-admin-columns{column-gap:5px!important;row-gap:6px!important}
@@ -5139,10 +5145,11 @@
             else message = who || action || 'Jogada registrada';
           }
           const valid = !!(event && typeof event === 'object' && (event.valid === true || event.isValid === true || event.validated === true || String(event.status || event.result || '').toLowerCase() === 'valid'));
-          rounds.get(roundLabel).push({ message: message || 'Jogada registrada', valid });
+          const statusColor = event?.statusLabel === 'SEQUESTRADO' ? 'is-sequestered' : event?.statusLabel === 'REALOCADO' ? 'is-reallocated' : event?.statusLabel === 'PRESO' ? 'is-captured' : '';
+          rounds.get(roundLabel).push({ message: message || 'Jogada registrada', valid, statusColor });
         });
         const history = Array.from(rounds.entries()).map(([label, lines]) =>
-          `<section class="sb-live-private-round"><strong>${sbSafeText(label)}</strong><div>${lines.map(line=>`<span class="sb-live-history-action${line.valid?' is-valid':''}">${sbSafeText(line.message)}</span>`).join(' · ')}</div></section>`
+          `<section class="sb-live-private-round"><strong>${sbSafeText(label)}</strong><div>${lines.map(line=>`<span class="sb-live-history-action${line.valid?' is-valid':''} ${line.statusColor||''}">${sbSafeText(line.message)}</span>`).join(' · ')}</div></section>`
         ).join('');
         const participantList = participants.map(participant => `<li>${sbSafeText(participant.name || participant.id)}</li>`).join('');
         details.innerHTML = `<div class="sb-live-private-layout"><section class="sb-live-private-map"><h4>Mapa privado de participantes e cartas</h4><div class="sb-live-private-people">${participantMap || '<span>Sem cartas registradas.</span>'}</div></section><section class="sb-live-private-history"><h4>Histórico da jogada</h4><div>${history || '<span>Sem jogadas ainda.</span>'}</div></section></div>`;
@@ -5407,10 +5414,13 @@
             if(fresh)previouslyRevealed.add(revealKey);
             const art=reveal?sbActionArtForReveal(reveal.resultType,card.artistCategory):null;
             const actor=reveal?.imageUrl||card.imageUrl||'';
-            const source=fresh&&art?art:(data.status==='finished'?(card.imageUrl||back):(card.active?back:(card.revealed&&card.imageUrl?card.imageUrl:back)));
-            if(fresh&&art)revealQueue.push({number:card.number,actorSrc:actor,backSrc:back,keepActor:!card.active||data.status==='finished'});
+            const source=fresh&&art?art:(card.revealed&&card.imageUrl?card.imageUrl:(data.status==='finished'?(card.imageUrl||back):(card.active?back:(card.revealed&&card.imageUrl?card.imageUrl:back))));
+            if(fresh&&art)revealQueue.push({number:card.number,actorSrc:actor,backSrc:back,keepActor:!card.active||Boolean(card.statusLabel)||data.status==='finished'});
             const marked=card.marked?'border:2px solid #e34d61;':'';
-            return `<div class="sb-live-public-card sb-live-reveal${fresh&&art?' is-revealing':''}" data-sb-live-reveal-card="${card.number}" data-live-card-number="${Number(card.number)}" style="${marked}"><img src="${safe(source||back)}" alt="Carta ${card.number}"><b>${String(card.number).padStart(2,'0')}</b></div>`;
+            const statusColor=card.statusLabel==='SEQUESTRADO'?'#f59e0b':card.statusLabel==='REALOCADO'?'#38bdf8':card.statusLabel==='PRESO'?'#ef4444':'';
+            const artist=card.imageUrl?(window.__sbLiveArtistByUrl?.[card.imageUrl]||decodeURIComponent(card.imageUrl.split('/').pop()).replace(/\\.(?:jpe?g|png|webp)$/i,'').replace(/[_-]+/g,' ')):'';
+            const statusHtml=card.statusLabel&&card.revealed?'<span class="sb-card-status" style="--sb-status-color:'+statusColor+'">'+safe(artist)+'<small>'+safe(card.statusLabel)+'</small></span>':'';
+            return `<div class="sb-live-public-card sb-live-reveal${fresh&&art?' is-revealing':''}${card.statusLabel&&card.revealed?' has-status':''}" data-sb-live-reveal-card="${card.number}" data-live-card-number="${Number(card.number)}" style="${marked};--sb-status-color:${statusColor}"><img src="${safe(source||back)}" alt="Carta ${card.number}"><b>${String(card.number).padStart(2,'0')}</b>${statusHtml}</div>`;
           }).join('');
           revealQueue.forEach(item=>{
             const el=box.querySelector('[data-sb-live-reveal-card="'+item.number+'"]'),img=el?.querySelector('img');
@@ -6088,9 +6098,12 @@
             if(shouldAnimate)revealSeen.add(revealKey);
             const artSrc=reveal?sbActionArtForReveal(reveal.resultType,c.artistCategory):null;
             const actorSrc=reveal?.imageUrl||c.imageUrl||'';
-            const src=shouldAnimate&&artSrc?artSrc:(game.status==='finished'?(c.imageUrl||backSrc):(c.active?backSrc:(c.imageUrl||backSrc)));
-            if(shouldAnimate&&artSrc)revealQueue.push({number:c.number,actorSrc,backSrc,keepActor:!c.active||game.status==='finished',removeAfter:false});
-            return '<div class="sb-mp-card'+(c.active?'':' is-out')+(shouldAnimate&&artSrc?' is-revealing':'')+'" data-sb-reveal-card="'+c.number+'"><img loading="lazy" src="'+esc(src)+'" alt="Carta '+c.number+'"><b>'+String(c.number).padStart(2,'0')+'</b></div>';
+            const src=shouldAnimate&&artSrc?artSrc:(c.revealed&&c.imageUrl?c.imageUrl:(game.status==='finished'?(c.imageUrl||backSrc):(c.active?backSrc:(c.imageUrl||backSrc))));
+            if(shouldAnimate&&artSrc)revealQueue.push({number:c.number,actorSrc,backSrc,keepActor:!c.active||Boolean(c.statusLabel)||game.status==='finished',removeAfter:false});
+            const statusColor=c.statusLabel==='SEQUESTRADO'?'#f59e0b':c.statusLabel==='REALOCADO'?'#38bdf8':c.statusLabel==='PRESO'?'#ef4444':'';
+            const artistName=c.imageUrl?decodeURIComponent(c.imageUrl.split('/').pop()).replace(/\\.(?:jpe?g|png|webp)$/i,'').replace(/[_-]+/g,' '):'';
+            const statusHtml=c.statusLabel&&c.revealed?'<span class="sb-card-status" style="--sb-status-color:'+statusColor+'">'+esc(artistName)+'<small>'+esc(c.statusLabel)+'</small></span>':'';
+            return '<div class="sb-mp-card'+(c.active?'':' is-out')+(c.statusLabel&&c.revealed?' has-status':'')+(shouldAnimate&&artSrc?' is-revealing':'')+'" style="--sb-status-color:'+statusColor+'" data-sb-reveal-card="'+c.number+'"><img loading="lazy" src="'+esc(src)+'" alt="Carta '+c.number+'"><b>'+String(c.number).padStart(2,'0')+'</b>'+statusHtml+'</div>';
           }).join('');
           const playerColors=['#f472b6','#60a5fa','#a78bfa','#34d399','#fbbf24','#fb7185','#22d3ee','#c084fc','#a3e635','#f97316','#818cf8','#2dd4bf'];
           const colorFor=p=>playerColors[Math.max(0,participants.findIndex(x=>x.id===p.id))%playerColors.length];
