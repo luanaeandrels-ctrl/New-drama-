@@ -4880,6 +4880,7 @@
           </div>
           <h4>${intent === 'criar' ? 'Criar uma sala' : 'Entrar em uma sala'}</h4>
           ${intent === 'entrar' ? `<div class="sb-room-code-entry"><input id="sbRoomCodeInput" type="text" inputmode="numeric" maxlength="6" placeholder="Digite o código de 6 números"><button type="button" class="btn-pill-gold" onclick="joinSequestroBiasRoomByCode()">Entrar pelo código</button></div>` : ''}
+          <div id="sbPendingGameInvites" style="margin:10px 0;padding:10px;border-radius:10px;background:rgba(12,28,62,.7)">Carregando convites...</div>
           <div class="sb-bias-category-grid">
             ${categories.map(([key, label]) => `
               <button type="button" class="sb-bias-category" onclick="selectSequestroBiasCategory('${intent}','${key}','${label}')">
@@ -4888,6 +4889,7 @@
           </div>
           <div id="sequestroBiasCategoryResult" class="sb-bias-category-result">Selecione uma categoria.</div>
         </div>`;
+      window.sbRenderPendingGameInvites?.();
     };
 
     window.joinSequestroBiasRoomByCode = async function() {
@@ -4954,6 +4956,61 @@
       return data;
     }
 
+    window.ensureSherBlussGameHandle = async function() {
+      const user=auth?.currentUser, games=document.getElementById('view-jogos'); if(!user||!games)return;
+      let panel=document.getElementById('sbGameHandleRegistration');
+      if(!panel){panel=document.createElement('div');panel.id='sbGameHandleRegistration';panel.style.cssText='margin:12px 0;padding:14px;border:1px solid rgba(210,177,112,.45);border-radius:14px;background:rgba(12,28,62,.82);color:#f5dfb2';const header=games.querySelector('.section-header-bar');if(header)header.insertAdjacentElement('afterend',panel);else games.prepend(panel);}
+      try{
+        const ownRef=doc(db,'game_handle_users',user.uid),own=await getDoc(ownRef);
+        if(own.exists()){const mapping=own.data(),handleSnap=await getDoc(doc(db,'game_handles',mapping.handleLower));const d=handleSnap.exists()?handleSnap.data():null;if(d){localStorage.setItem('sherbluss_game_handle_'+user.uid,d.handle);panel.innerHTML='<strong>Seu @ exclusivo dos jogos</strong><p style="margin:6px 0 0">'+sbSafeText(d.handle)+'</p><small>Separado do @ principal do SherBluss.</small>';return;}}
+        panel.innerHTML='<strong>Cadastre seu @ exclusivo dos jogos</strong><p>Use este identificador para ser encontrado e receber convites. Ele não altera seu perfil principal.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><span>@</span><input id="sbGameHandleInput" maxlength="20" autocomplete="off" placeholder="seu identificador" style="flex:1;min-width:160px;padding:10px;border-radius:8px"><button class="btn-pill-gold" type="button" onclick="saveSherBlussGameHandle()">Salvar @ do jogo</button></div><small>3 a 20 caracteres: letras, números, ponto ou underline.</small>';
+      }catch(e){console.error('Cadastro do @ do jogo:',e);panel.innerHTML='<strong>Não foi possível carregar seu @ de jogo.</strong><p>Confira a conexão e as regras da coleção game_handles.</p>';}
+    };
+    window.saveSherBlussGameHandle = async function(){
+      const user=auth?.currentUser,input=document.getElementById('sbGameHandleInput');if(!user||!input)return;
+      const handle=String(input.value||'').trim().replace(/^@/,'');
+      if(!/^[a-zA-Z0-9._]{3,20}$/.test(handle)){alert('Use de 3 a 20 caracteres: letras, números, ponto ou underline.');return;}
+      const lower=handle.toLowerCase();
+      try{const ref=doc(db,'game_handles',lower),userRef=doc(db,'game_handle_users',user.uid);
+        await runTransaction(db,async tx=>{const [existing,userMapping]=await Promise.all([tx.get(ref),tx.get(userRef)]);if(userMapping.exists()){if(userMapping.data().handleLower!==lower)throw new Error('Você já possui um @ de jogo cadastrado.');return;}if(existing.exists()&&existing.data().uid!==user.uid)throw new Error('Esse @ já está sendo usado. Escolha outro.');tx.set(ref,{uid:user.uid,handle:'@'+handle,handleLower:lower,createdAt:serverTimestamp()});tx.set(userRef,{uid:user.uid,handle:'@'+handle,handleLower:lower,createdAt:serverTimestamp()});});
+        localStorage.setItem('sherbluss_game_handle_'+user.uid,'@'+handle);
+        await window.ensureSherBlussGameHandle();
+      }catch(e){alert(e.message||'Não foi possível salvar seu @ exclusivo.');}
+    };
+    window.sbSearchDuoPlayers = async function(inputId,resultsId,roomId,teamId){
+      const input=document.getElementById(inputId),box=document.getElementById(resultsId),user=auth?.currentUser;if(!input||!box||!user)return;
+      const term=String(input.value||'').trim().replace(/^@/,'').toLowerCase();if(term.length<2){box.innerHTML='';return;}
+      try{const snap=await getDocs(query(collection(db,'game_handles'),where('handleLower','>=',term),where('handleLower','<=',term+'\uf8ff')));
+        const rows=snap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.uid!==user.uid);
+        box.innerHTML=rows.length?rows.map(x=>'<button type="button" class="btn-pill-gold" style="margin:4px" onclick="sbSendDuoInvite(\''+sbSafeText(x.uid)+'\',\''+sbSafeText(x.handle)+'\',\''+sbSafeText(x.id)+'\',\''+sbSafeText(roomId)+'\',\''+sbSafeText(teamId)+'\')">'+sbSafeText(x.handle)+'</button>').join(''):'<small>Nenhum @ encontrado.</small>';
+      }catch(e){console.error(e);box.innerHTML='<small>Não foi possível pesquisar os @ do jogo.</small>';}
+    };
+    window.sbSendDuoInvite = async function(toUid,toHandle,toHandleId,roomId,teamId){
+      const user=auth?.currentUser;if(!user||toUid===user.uid)return;
+      try{const roomSnap=await getDoc(sbRoomPath(roomId));if(!roomSnap.exists()||roomSnap.data().mode!=='duo')throw new Error('Esta sala não está configurada para duplas.');
+        const members=await getDocs(sbPlayersPath(roomId));const mine=members.docs.find(d=>d.id===user.uid);if(!mine||mine.data().teamId!==teamId)throw new Error('Você não pertence a esta equipe.');if(members.docs.filter(d=>d.data().teamId===teamId).length>=2)throw new Error('Sua equipe já tem duas pessoas.');
+        const duplicate=await getDocs(query(collection(db,'sequestro_bias_invites'),where('fromUid','==',user.uid),where('roomId','==',roomId),where('toUid','==',toUid),where('status','==','pending')));
+        if(!duplicate.empty)throw new Error('Já existe um convite pendente para essa pessoa.');
+        await addDoc(collection(db,'sequestro_bias_invites'),{roomId,fromUid:user.uid,toUid,toHandleId,fromHandle:localStorage.getItem('sherbluss_game_handle_'+user.uid)||'@participante',toHandle,teamId,status:'pending',createdAt:serverTimestamp()});
+        alert('Convite enviado para '+toHandle+'.');
+      }catch(e){alert(e.message||'Não foi possível enviar o convite.');}
+    };
+    window.sbRenderPendingGameInvites = async function(){
+      const user=auth?.currentUser,box=document.getElementById('sbPendingGameInvites');if(!user||!box)return;
+      try{const snap=await getDocs(query(collection(db,'sequestro_bias_invites'),where('toUid','==',user.uid),where('status','==','pending')));
+        box.innerHTML=snap.empty?'<small>Você não tem convites pendentes.</small>':'<strong>Convites para jogar em dupla</strong>'+snap.docs.map(d=>{const x=d.data();return '<div style="padding:8px 0;border-bottom:1px solid #65708a"><span>'+sbSafeText(x.fromHandle||'@participante')+' convidou você para uma equipe.</span><div><button class="btn-pill-gold" onclick="sbAcceptDuoInvite(\''+d.id+'\')">Aceitar</button> <button class="btn-pill-gold" onclick="sbRejectDuoInvite(\''+d.id+'\')">Recusar</button></div></div>';}).join('');
+      }catch(e){console.error(e);box.innerHTML='<small>Não foi possível carregar os convites.</small>';}
+    };
+    window.sbAcceptDuoInvite = async function(inviteId){
+      try{const ref=doc(db,'sequestro_bias_invites',inviteId),snap=await getDoc(ref);if(!snap.exists()||snap.data().toUid!==auth.currentUser?.uid||snap.data().status!=='pending')throw new Error('Este convite não está mais disponível.');
+        const x=snap.data();await window.joinSequestroBiasLocalRoom(x.roomId,x.teamId,inviteId);
+      }catch(e){alert(e.message||'Não foi possível aceitar o convite.');}
+    };
+    window.sbRejectDuoInvite = async function(inviteId){
+      try{await updateDoc(doc(db,'sequestro_bias_invites',inviteId),{status:'rejected',respondedAt:serverTimestamp()});await window.sbRenderPendingGameInvites();}
+      catch(e){alert('Não foi possível recusar o convite.');}
+    };
+
     if (new URLSearchParams(location.search).has('sb-live')) { sbRenderLivePublicBoard(); }
 
     const sbCategoryFolders = {
@@ -4981,12 +5038,14 @@
     function sbRoomPlayer() {
       const user = auth?.currentUser;
       if (!user) throw new Error('Entre na sua conta para usar as salas multiplayer.');
-      const rawHandle = String(appState?.user?.handle || appState?.user?.username || '').trim();
+      const rawHandle = String(localStorage.getItem('sherbluss_game_handle_' + user.uid) || '').trim();
+      if(!rawHandle)throw new Error('Antes de jogar, cadastre seu @ exclusivo na aba Jogos.');
       const name = rawHandle && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawHandle)
         ? (rawHandle.startsWith('@') ? rawHandle : '@'+rawHandle).slice(0,40)
         : '@participante';
-      localStorage.setItem(SB_LOCAL_PLAYER_KEY + '_' + user.uid, JSON.stringify({id:user.uid,name}));
-      return {id:user.uid,name};
+      const gameHandleLower=rawHandle.replace(/^@/,'').toLowerCase();
+      localStorage.setItem(SB_LOCAL_PLAYER_KEY + '_' + user.uid, JSON.stringify({id:user.uid,name,gameHandleLower}));
+      return {id:user.uid,name,gameHandleLower};
     }
     function sbPublicRoomHandle(value) {
       const name=String(value||'').trim();
@@ -5119,7 +5178,9 @@
                <span>Você deseja incluir artistas de mini dramas asiáticos nesta partida?</span>
              </label>` : '';
         result.innerHTML = `<strong>${sbSafeText(label)}</strong>
-          <p>Você será o Participante 1. Escolha o total de participantes, incluindo você:</p>
+          <p>Você será o Participante 1. Escolha a modalidade:</p>
+          <label for="sbRoomMode" class="sb-room-muted" style="display:block;margin:10px 0 5px">Modalidade</label>
+          <select id="sbRoomMode" class="form-control" onchange="sbUpdateSequestroBiasMode()" style="width:100%;max-width:260px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)"><option value="solo">Individual</option><option value="duo">Jogar em dupla (2 equipes de 2)</option></select>
           <label for="sbRoomMaxPlayers" class="sb-room-muted" style="display:block;margin:10px 0 5px">Quantidade de participantes</label>
           <select id="sbRoomMaxPlayers" class="form-control" onchange="sbUpdateSequestroBiasCardCount()" style="width:100%;max-width:260px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)">
             ${Array.from({length:14},(_,i)=>`<option value="${i+2}" ${i===0?'selected':''}>${i+2} participantes</option>`).join('')}
@@ -5149,18 +5210,21 @@
     };
 
 
+    window.sbUpdateSequestroBiasMode = function(){const duo=document.getElementById('sbRoomMode')?.value==='duo',players=document.getElementById('sbRoomMaxPlayers'),cards=document.getElementById('sbRoomCardsPerPlayer');if(players){if(duo)players.value='4';players.disabled=duo;}if(cards){if(duo)cards.value='5';cards.disabled=duo;}};
     window.createSequestroBiasLocalRoom = async function(category,label) {
-      const maxPlayers = Math.max(2,Math.min(15,Number(document.getElementById('sbRoomMaxPlayers')?.value)||2));
-      const cardsPerPlayer = Number(document.getElementById('sbRoomCardsPerPlayer')?.value)||5;
+      const mode=document.getElementById('sbRoomMode')?.value==='duo'?'duo':'solo';
+      const maxPlayers = mode==='duo'?4:Math.max(2,Math.min(15,Number(document.getElementById('sbRoomMaxPlayers')?.value)||2));
+      const cardsPerPlayer = mode==='duo'?5:(Number(document.getElementById('sbRoomCardsPerPlayer')?.value)||5);
       if ((maxPlayers===2 && ![5,10].includes(cardsPerPlayer)) || (maxPlayers===3 && ![5,7].includes(cardsPerPlayer)) || (maxPlayers>=4 && cardsPerPlayer!==5)) { alert('Quantidade de cartas inválida para esse número de participantes.'); return; }
       const includeMiniDrama = (category==='atores-asiaticos' || category==='atrizes-asiaticas' || category==='geral-misto') && !!document.getElementById('sbIncludeMiniDrama')?.checked;
       let creationStage = 'validar participante';
       try {
+        await window.ensureSherBlussGameHandle?.();
         const player = sbRoomPlayer();
         const code = String(Math.floor(100000+Math.random()*900000));
         const roomRef = doc(collection(db,SB_ROOMS_COLLECTION));
         const roomData = {
-          hostUid:player.id, category, status:'waiting', roomCode:code,
+          hostUid:player.id, category, status:'waiting', roomCode:code, mode,
           createdAt:serverTimestamp(), minPlayers:2, maxPlayers, cardsPerPlayer,
           playerCount:1, lastActivityAt:serverTimestamp(), gameVersion:includeMiniDrama?'1.0-mini':'1.0'
         };
@@ -5168,7 +5232,7 @@
         await setDoc(roomRef,roomData);
         creationStage = 'gravar participante na subcoleção players';
         await setDoc(doc(db,SB_ROOMS_COLLECTION,roomRef.id,'players',player.id),{
-          uid:player.id, displayName:player.name, selectedNumbers:[], ready:false, joinedAt:serverTimestamp()
+          uid:player.id, displayName:player.name, gameHandle:player.name, gameHandleLower:player.gameHandleLower, teamId:mode==='duo'?'team1':null, selectedNumbers:[], ready:false, joinedAt:serverTimestamp()
         });
         sbCurrentRoomData={id:roomRef.id,...roomData};
         sbCurrentRoomId=roomRef.id;
@@ -5183,8 +5247,9 @@
       }
     };
 
-    window.joinSequestroBiasLocalRoom = async function(roomId) {
+    window.joinSequestroBiasLocalRoom = async function(roomId, invitedTeamId=null, inviteId=null) {
       try {
+        await window.ensureSherBlussGameHandle?.();
         const player=sbRoomPlayer();
         const roomSnap=await getDoc(sbRoomPath(roomId));
         if(!roomSnap.exists()) throw new Error('Sala não encontrada.');
@@ -5195,9 +5260,18 @@
         const playerRef=doc(db,SB_ROOMS_COLLECTION,roomId,'players',player.id);
         const existing=await getDoc(playerRef);
         if(room.status!=='waiting' && !(room.status==='active'&&existing.exists())) throw new Error('Esta sala não está mais aguardando jogadores. Só quem já participava pode retomar uma partida ativa.');
+        const joinedBefore=await getDocs(sbPlayersPath(roomId));
+        let teamId=null;
+        if(room.mode==='duo'){
+          teamId=invitedTeamId||'team2';
+          const sameTeam=joinedBefore.docs.filter(d=>d.id!==player.id&&d.data().teamId===teamId);
+          if(sameTeam.length>=2)throw new Error('Esta equipe já tem duas pessoas.');
+          if(joinedBefore.size>=4&&!existing.exists())throw new Error('A sala em dupla já tem quatro participantes.');
+        }
         if(!existing.exists()) {
-          await setDoc(playerRef,{uid:player.id,displayName:player.name,selectedNumbers:[],ready:false,joinedAt:serverTimestamp(),connected:true,lastSeen:serverTimestamp()});
-        }else{await setDoc(playerRef,{connected:true,lastSeen:serverTimestamp(),leftAt:null},{merge:true});}
+          await setDoc(playerRef,{uid:player.id,displayName:player.name,gameHandle:player.name,gameHandleLower:player.gameHandleLower,teamId,acceptedInviteId:inviteId||null,selectedNumbers:[],ready:false,joinedAt:serverTimestamp(),connected:true,lastSeen:serverTimestamp()});
+        }else{await setDoc(playerRef,{connected:true,lastSeen:serverTimestamp(),leftAt:null,...(teamId?{teamId,acceptedInviteId:inviteId||null}: {})},{merge:true});}
+        if(inviteId)await updateDoc(doc(db,'sequestro_bias_invites',inviteId),{status:'accepted',respondedAt:serverTimestamp()});
         // Depois de entrar, o próprio jogador já pode consultar a lista de membros.
         const joinedPlayers = await getDocs(sbPlayersPath(roomId));
         if (joinedPlayers.size > Number(room.maxPlayers || 20)) {
@@ -5267,11 +5341,12 @@
           }).join('');
           const playerColors=['#f472b6','#60a5fa','#a78bfa','#34d399','#fbbf24','#fb7185','#22d3ee','#c084fc','#a3e635','#f97316','#818cf8','#2dd4bf'];
           const colorFor=p=>playerColors[Math.max(0,participants.findIndex(x=>x.id===p.id))%playerColors.length];
-          const playerHtml=p=>'<div class="sb-mp-player'+(p.id===player.id?' is-me':'')+(p.submitted?' is-submitted':'')+(p.actedLastRound?' is-acted':'')+'" style="--mp-player-color:'+colorFor(p)+'" title="'+esc(handle(p.name))+'"><span class="sb-mp-player-dot"></span><span class="sb-mp-player-handle">'+esc(handle(p.name))+'</span><small class="sb-mp-player-numbers">'+esc((p.numbers||[]).join(' · '))+'</small></div>';
+          const playerHtml=p=>'<div class="sb-mp-player'+(p.id===player.id?' is-me':'')+(p.submitted?' is-submitted':'')+(p.actedLastRound?' is-acted':'')+'" style="--mp-player-color:'+colorFor(p)+'" title="'+esc(handle(p.name))+'"><span class="sb-mp-player-dot"></span><span class="sb-mp-player-handle">'+esc(handle(p.name))+'</span>'+(game.mode==='duo'&&p.teamId?'<small class="sb-mp-player-numbers">'+(p.teamId==='team1'?'Equipe 1':'Equipe 2')+'</small>':'')+'<small class="sb-mp-player-numbers">'+esc((p.numbers||[]).join(' · '))+'</small></div>';
           const isFinal=game.phase==='final';
+          const duoOutcome=game.mode==='duo'&&game.teamResult?'<div class="sb-mp-final-notice"><strong>Vitória: '+esc(game.teamResult.winnerTeamName||'Equipe vencedora')+'</strong></div>':'';
           const activeCardCount=Number(game.activeCardCount||cards.filter(c=>c.active).length);
           const activeParticipantCount=Number(game.activeParticipantCount||participants.filter(p=>p.active!==false).length);
-          const finalNotice=isFinal?'<div class="sb-mp-final-notice"><strong>Apenas '+activeCardCount+' cartas na mesa ('+activeParticipantCount+' participantes ativos).</strong><br>Envie uma ação para cada carta ativa que você controla; se tiver duas cartas, envie duas ações separadas por vírgula.</div>':'';
+          const finalNotice=duoOutcome+(isFinal?'<div class="sb-mp-final-notice"><strong>Apenas '+activeCardCount+' cartas na mesa ('+activeParticipantCount+' participantes ativos).</strong><br>Envie uma ação para cada carta ativa que você controla; se tiver duas cartas, envie duas ações separadas por vírgula.</div>':'');
           const actionPanel=me&&me.submitted
             ? '<div class="sb-mp-action-panel">'+finalNotice+'<p class="sb-mp-action-status">Sua jogada foi enviada. Aguardando os outros participantes.</p><button type="button" onclick="sbMpEditActions()">Editar jogada</button></div>'
             : '<div class="sb-mp-action-panel">'+finalNotice+'<strong>Enviar sua jogada</strong><p class="sb-mp-action-status">'+(isFinal?'No mata-mata, envie uma ação para cada carta ativa sua, separadas por vírgulas. Ex.: 06 > 18 #, 07 > 11 *':'Na rodada normal, envie ataque, defesa e denúncia juntos, separados por vírgulas. Ex.: 06 > 18 *, 07 > 11 #, 08 > 20 !')+'</p><textarea id="sbMpActionInput" placeholder="'+(isFinal?'06 > 18 #, 07 > 11 *':'06 > 18 *, 07 > 11 #, 08 > 20 !')+'"></textarea><div class="sb-mp-action-status" id="sbMpActionStatus"></div><button type="button" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">Enviar jogada</button></div>';
@@ -5279,13 +5354,13 @@
           const allSent=Number(game.submittedCount||0)>=activeParticipantCount;
           const bottomName=me?'<span class="sb-mp-chatbar-name" style="--mp-player-color:'+colorFor(me)+'"><span class="sb-mp-player-dot"></span>'+esc(handle(me.name))+'</span>':'';
           const hostControls=isHost?'<button type="button" '+(allSent?'':'disabled')+' onclick="sbMpResolveRound(\''+esc(roomId)+'\')">'+(allSent?'Resolver rodada':'Aguardando jogadas')+'</button>':'';
-          const signature=JSON.stringify({status:game.status,round:game.round,phase:game.phase,cards:cards.map(c=>[c.number,c.active,c.revealed,c.imageUrl]),participants:participants.map(p=>[p.id,p.name,p.numbers,p.active,p.submitted,p.actedLastRound]),submitted:game.submittedCount});
+          const signature=JSON.stringify({status:game.status,round:game.round,phase:game.phase,teamResult:game.teamResult,cards:cards.map(c=>[c.number,c.active,c.revealed,c.imageUrl]),participants:participants.map(p=>[p.id,p.name,p.teamId,p.numbers,p.active,p.submitted,p.actedLastRound]),submitted:game.submittedCount});
           if(signature===lastSignature)return;
           lastSignature=signature;
           const scrollTop=board.querySelector('.sb-mp-cards')?.scrollTop||0;
           const focusInput=board.querySelector('#sbMpActionInput')===document.activeElement;
           const inputValue=board.querySelector('#sbMpActionInput')?.value||'';
-          board.innerHTML='<div class="sb-mp-board"><aside class="sb-mp-side">'+left.map(playerHtml).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main><aside class="sb-mp-side">'+right.map(playerHtml).join('')+'</aside></div><div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 #, 07 > 11 *':'3 > 7 *, 2 > 5 #, 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+hostControls;
+          board.innerHTML='<div class="sb-mp-board"><aside class="sb-mp-side">'+left.map(playerHtml).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main><aside class="sb-mp-side">'+right.map(playerHtml).join('')+'</aside></div>'+duoOutcome+'<div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 #, 07 > 11 *':'3 > 7 *, 2 > 5 #, 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+hostControls;
           revealQueue.forEach(item=>{const el=board.querySelector('[data-sb-reveal-card="'+item.number+'"]');const img=el?.querySelector('img');if(!img)return;window.setTimeout(()=>{if(item.actorSrc)img.src=item.actorSrc;},650);window.setTimeout(()=>{if(!item.keepActor)img.src=item.backSrc;if(item.removeAfter)el?.remove();else el?.classList.remove('is-revealing');},1950);});
           window.sbMpEnsureNativeLeave(roomId);
           const newCards=board.querySelector('.sb-mp-cards');if(newCards)newCards.scrollTop=scrollTop;
@@ -5329,7 +5404,7 @@
       sbCurrentRoomId=roomId;
       const presencePlayer=sbRoomPlayer();
       const presenceRef=doc(db,SB_ROOMS_COLLECTION,roomId,'players',presencePlayer.id);
-      const pulsePresence=()=>{setDoc(presenceRef,{uid:presencePlayer.id,handle:presencePlayer.name,displayName:presencePlayer.name,connected:true,lastSeen:serverTimestamp(),lastActivityAt:serverTimestamp()},{merge:true}).catch(e=>console.warn('Presença multiplayer:',e.code||e.message));sbCallGameWorker('/api/sequestro-bias/rooms/'+encodeURIComponent(roomId)+'/presence',{connected:true}).catch(()=>{});};
+      const pulsePresence=()=>{setDoc(presenceRef,{uid:presencePlayer.id,displayName:presencePlayer.name,connected:true,lastSeen:serverTimestamp(),lastActivityAt:serverTimestamp()},{merge:true}).catch(e=>console.warn('Presença multiplayer:',e.code||e.message));sbCallGameWorker('/api/sequestro-bias/rooms/'+encodeURIComponent(roomId)+'/presence',{connected:true}).catch(()=>{});};
       await pulsePresence();
       if(window.__sbRoomPagehideHandler)window.removeEventListener('pagehide',window.__sbRoomPagehideHandler);
       window.__sbRoomPagehideHandler=()=>{setDoc(presenceRef,{connected:false,lastSeen:serverTimestamp(),leftAt:serverTimestamp()},{merge:true}).then(async()=>{try{const parent=await getDoc(sbRoomPath(roomId));const rows=await getDocs(sbPlayersPath(roomId));const others=rows.docs.filter(d=>d.id!==presencePlayer.id&&d.data().connected===true).map(d=>({uid:d.id,...d.data()}));if(parent.exists()&&parent.data().hostUid===presencePlayer.id&&others.length){others.sort((a,b)=>(a.joinedAt?.toMillis?.()||0)-(b.joinedAt?.toMillis?.()||0));await updateDoc(sbRoomPath(roomId),{hostUid:others[0].uid,inactiveSince:null,expiresAt:null});}else if(parent.exists()&&!others.length){await updateDoc(sbRoomPath(roomId),{inactiveSince:serverTimestamp(),expiresAt:new Date(Date.now()+30*60*1000)});}}catch(e){}}).catch(()=>{});sbCallGameWorker('/api/sequestro-bias/rooms/'+encodeURIComponent(roomId)+'/presence',{connected:false}).catch(()=>{});};
@@ -5344,12 +5419,8 @@
       const hydrateHandles=async rows=>{
         const hydrated=await Promise.all(rows.map(async p=>{
           if(handleCache.has(p.uid)) return {...p,handle:handleCache.get(p.uid)};
-          let handle='';
-          try{
-            const profileSnap=await getDoc(doc(db,'users',p.uid));
-            if(profileSnap.exists()) handle=String(profileSnap.data().handle||'').trim();
-          }catch(profileError){console.warn('Não foi possível carregar o @ público do participante:',profileError.code||profileError.message);}
-          if(!handle) handle=String(p.handle||p.displayName||'').trim();
+          let handle=String(p.gameHandle||p.displayName||'').trim();
+          if(!handle) handle=String(p.handle||'').trim();
           if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(handle)) handle='';
           if(!handle || !handle.startsWith('@')) handle=handle ? '@'+handle : '@participante';
           handle=handle.slice(0,40);
@@ -5393,13 +5464,14 @@
             ? `<div class="sb-room-wait-slot ${p.ready?'is-ready':''}"><b>${sbSafeText(p.handle||'@participante')}</b><small>${p.ready?'✓ Confirmado':'Escolhendo cartas'}</small></div>`
             : `<div class="sb-room-wait-slot is-empty"><b>Vaga ${i+1}</b><small>Aguardando</small></div>`;
         }).join('');
+        const duoInviteHtml=roomData.mode==='duo'&&playerDocs.filter(p=>p.teamId===mine.teamId).length<2?`<div style="margin:12px 0;padding:10px;border:1px solid rgba(210,177,112,.4);border-radius:10px"><strong>Convide sua dupla</strong><input id="sbDuoSearchInput" oninput="sbSearchDuoPlayers('sbDuoSearchInput','sbDuoSearchResults','${roomId}','${mine.teamId||'team1'}')" placeholder="Buscar pelo @ exclusivo do jogo" style="width:100%;padding:10px;margin-top:7px;border-radius:8px"><div id="sbDuoSearchResults"></div></div>`:'';
         if(mine.ready===true){
           result.innerHTML=`<section class="sb-room-screen sb-room-waiting">
             <div class="sb-room-wait-indicator" role="status"><span class="sb-room-wait-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Aguardando</span></div>
             <div class="sb-room-top"><div><strong>${sbSafeText(roomData.category)}</strong><div class="sb-room-muted">Sala • ${playerDocs.length}/${roomData.maxPlayers} participantes</div></div><div><div class="sb-room-muted">Código</div><div class="sb-room-code">${sbSafeText(roomData.roomCode)}</div></div></div>
             <h3 style="margin:14px 0 5px;color:#f4d28b">Você já confirmou suas ${cardsEach} cartas!</h3>
             <p class="sb-room-muted">Você já está dentro da sala do jogo. Ela começa quando todos os participantes presentes confirmarem.</p>
-            <div class="sb-room-wait-grid">${waitingSlots}</div>
+            <div class="sb-room-wait-grid">${waitingSlots}</div>${duoInviteHtml}
             <div class="sb-room-wait-note">${readyCount} de ${playerDocs.length} participantes confirmaram. ${allJoinedReady?'A anfitriã já pode iniciar a partida.':'Aguardando os outros participantes…'}</div>
             ${player.id===roomData.hostUid?`<div class="sb-bias-actions"><button class="btn-pill-gold" type="button" ${allJoinedReady?'':'disabled'} onclick="startSequestroBiasFirestoreRoom('${roomId}')">${allJoinedReady?'Iniciar partida':'Aguardando confirmações'}</button><button class="btn-pill-gold" type="button" onclick="leaveSequestroBiasLocalRoom('${roomId}')">Sair da sala</button></div>`:`<div class="sb-bias-actions"><button class="btn-pill-gold" type="button" onclick="leaveSequestroBiasLocalRoom('${roomId}')">Sair da sala</button></div>`}
           </section>`;
@@ -5408,6 +5480,7 @@
         result.innerHTML=`<section class="sb-room-screen" style="background-image:linear-gradient(135deg,rgba(10,34,82,.80),rgba(10,34,82,.80)),url('./jogos/jogo-1/fundo.png');background-size:cover;background-position:center">
           <div class="sb-room-top"><div><strong>${sbSafeText(roomData.category)}</strong><div class="sb-room-muted">Sala • ${playerDocs.length}/${roomData.maxPlayers} participantes • mínimo ${roomData.minPlayers||2}</div></div><div><div class="sb-room-muted">Código da sala</div><div class="sb-room-code">${sbSafeText(roomData.roomCode)}</div><button type="button" class="btn-pill-gold" style="margin-top:6px" onclick="navigator.clipboard.writeText('${sbSafeText(roomData.roomCode)}').then(()=>alert('Código copiado.')).catch(()=>prompt('Copie o código da sala:', '${sbSafeText(roomData.roomCode)}'))">Copiar código</button></div></div>
           <p class="sb-room-muted">${includeMiniDrama?'Inclui atores de mini dramas.':'Sem atores de mini dramas.'} Escolha ${cardsEach} números. Os atores ficam secretos até a carta ser eliminada.</p>
+          ${duoInviteHtml}
           <div class="sb-room-slots">${Array.from({length:Number(roomData.maxPlayers)||4},(_,i)=>{
             const p=playerDocs[i];
             return `<div class="sb-room-slot"><b>${p?sbSafeText(p.handle||'@participante'):'Aguardando jogador'}</b><div class="sb-room-mini-cards">${cardHtml(p)}</div><span>${p?(p.selectedNumbers||[]).length+'/'+cardsEach+' números'+(p.ready?' • pronto':''):'Vaga '+(i+1)}</span></div>`;
@@ -5426,7 +5499,7 @@
       },error=>{console.error(error);result.innerHTML='<p class="sb-room-muted">Erro ao acompanhar a sala no Firestore.</p>';}));
       sbRoomUnsubscribers.push(onSnapshot(sbPlayersPath(roomId),snap=>{
         const rawPlayers=snap.docs.map(d=>({uid:d.id,...d.data()}));
-        playerDocs=rawPlayers.map(p=>({...p,handle:sbPublicRoomHandle(p.handle||p.displayName)}));
+        playerDocs=rawPlayers.map(p=>({...p,handle:sbPublicRoomHandle(p.gameHandle||p.displayName||p.handle)}));
         draw();
         hydrateHandles(rawPlayers);
       },error=>{console.error(error);result.innerHTML='<p class="sb-room-muted">Não foi possível sincronizar os participantes. Verifique a permissão de leitura da subcoleção players.</p>';}));
@@ -5465,7 +5538,7 @@
         const latest=await getDocs(sbPlayersPath(roomId));
         const claimed=new Set(latest.docs.filter(d=>d.id!==player.id).flatMap(d=>Array.isArray(d.data().selectedNumbers)?d.data().selectedNumbers.map(Number):[]));
         if(sbSelectedLocalPhotos.some(n=>claimed.has(Number(n))))throw new Error('Um dos seus números acabou de ser escolhido por outra pessoa. Atualize a sala e escolha números livres.');
-        await updateDoc(doc(db,SB_ROOMS_COLLECTION,roomId,'players',player.id),{selectedNumbers:sbSelectedLocalPhotos.slice().sort((a,b)=>a-b),ready:true,handle:player.name,displayName:player.name});
+        await updateDoc(doc(db,SB_ROOMS_COLLECTION,roomId,'players',player.id),{selectedNumbers:sbSelectedLocalPhotos.slice().sort((a,b)=>a-b),ready:true,displayName:player.name});
         // O listener muda esta tela para o painel de espera assim que o Firestore confirmar.
       }catch(error){console.error(error);alert('Não foi possível salvar seus números no Firestore.');}
     };
@@ -5478,6 +5551,7 @@
         const players=playersSnap.docs.map(d=>d.data());
         const room=roomSnap.data();
         const cardsEach=sbCardsPerPlayer(players.length);
+        if(room.mode==='duo'&&(players.length!==4||players.filter(p=>p.teamId==='team1').length!==2||players.filter(p=>p.teamId==='team2').length!==2))throw new Error('Para jogar em dupla, são necessárias duas equipes completas com duas pessoas cada.');
         if(players.length<2)throw new Error('São necessários pelo menos 2 participantes.');
         if(players.length!==Number(room.maxPlayers||players.length))throw new Error('A sala precisa estar completa antes de iniciar.');
         if(players.some(p=>p.ready!==true||!Array.isArray(p.selectedNumbers)||p.selectedNumbers.length!==cardsEach))throw new Error('Todos precisam confirmar exatamente '+cardsEach+' números.');
@@ -8969,6 +9043,7 @@
     };
 
     window.switchView = function(viewName) {
+      if(viewName==='jogos')window.ensureSherBlussGameHandle?.();
       pauseAllVideos();
       collapseFullGameStage();
       activeVisitedUserUid = null;

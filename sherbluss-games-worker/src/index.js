@@ -108,16 +108,24 @@ function makeCards(participants, cardCount = 5) {
     active: true, revealed: false, revealedRole: null
   })));
 }
-function assignRoles(cards) {
+function assignRoles(cards, teamByOwner = null) {
   const eligible = [...cards];
   const thief = pick(eligible);
-  const policeOptions = eligible.filter(c => c.ownerId !== thief.ownerId);
-  if (!policeOptions.length) throw new Error('Não foi possível separar ladrão e policial em participantes diferentes.');
+  const thiefTeam = teamByOwner ? teamByOwner[thief.ownerId] : null;
+  const policeOptions = eligible.filter(c => c.ownerId !== thief.ownerId && (!teamByOwner || teamByOwner[c.ownerId] !== thiefTeam));
+  if (!policeOptions.length) throw new Error('Não foi possível separar ladrão e policial em participantes/equipes diferentes.');
   const police = pick(policeOptions);
   const roles = Object.fromEntries(cards.map(c => [c.number, 'victim']));
-  roles[thief.number] = 'thief';
-  roles[police.number] = 'police';
+  roles[thief.number] = 'thief'; roles[police.number] = 'police';
   return roles;
+}
+function setDuoWinner(p, winningRole) {
+  if (p.mode !== 'duo') return;
+  const winningCard = p.cards.find(c => p.roles[Number(c.number)] === winningRole);
+  const winningTeamId = winningCard && p.participants.find(x => x.id === winningCard.ownerId)?.teamId;
+  const team = (p.teams || []).find(t => t.id === winningTeamId);
+  p.teamResult = { winnerTeamId: winningTeamId || null, winnerTeamName: team?.name || null, reason: winningRole === 'police' ? 'police-captured-thief' : 'thief-escaped' };
+  p.events.push(team ? `${team.name} venceu a partida em dupla.` : 'Partida em dupla encerrada.');
 }
 function publicState(game) {
   const p = game.private;
@@ -130,8 +138,9 @@ function publicState(game) {
   return {
     roomId: game.roomId, status: game.status, round: p.round, phase: p.phase,
     participantCount: p.participants.length, activeParticipantCount, activeCardCount, submittedCount,
+    mode: p.mode || 'solo', teams: (p.teams || []).map(t => ({ id:t.id, name:t.name, members:(t.memberUids || []).map(uid => p.participants.find(x => x.id === uid)?.name || '@participante') })), teamResult: p.teamResult || null,
     hostUid: p.hostUid || null,
-    participants: p.participants.map(x => ({ id: x.id, name: publicName(x.name), numbers: p.cards.filter(c => c.ownerId === x.id).map(c => Number(c.number)).sort((a,b)=>a-b), connected: x.connected !== false, active: activeOwnerIds.has(x.id),
+    participants: p.participants.map(x => ({ id: x.id, name: publicName(x.name), teamId:x.teamId || null, numbers: p.cards.filter(c => c.ownerId === x.id).map(c => Number(c.number)).sort((a,b)=>a-b), connected: x.connected !== false, active: activeOwnerIds.has(x.id),
       submitted: Boolean(p.pendingActions && p.pendingActions[x.id]),
       actedLastRound: (p.lastRoundParticipantIds || []).includes(x.id) })),
     cards: p.cards.map(c => ({ number: c.number, ownerName: publicName(c.ownerName), back: c.back,
@@ -287,18 +296,26 @@ async function startFirestoreRoom(request, env, roomId) {
   if (room.hostUid !== user.sub) return fail('Somente o criador da sala pode iniciar a partida.', 403);
   if (room.status !== 'waiting') return fail('Esta sala não está mais aguardando o início.');
   const playerDocs = await firestoreList(token, `sequestro_bias_rooms/${encodeURIComponent(roomId)}/players`);
-  const players = await Promise.all(playerDocs.map(async d => {
+  const players = playerDocs.map(d => {
     const player = { uid: d.name.split('/').pop(), ...firestoreFields(d.fields || {}) };
-    let profileHandle = '';
-    try {
-      const profileDoc = await firestoreGet(token, `users/${encodeURIComponent(player.uid)}`);
-      profileHandle = String(firestoreFields(profileDoc.fields || {}).handle || '');
-    } catch (profileError) {
-      // O perfil pode ter regras de leitura restritas; nunca mostramos email como fallback.
-    }
-    player.publicHandle = safePublicHandle(profileHandle || player.handle);
+    player.publicHandle = safePublicHandle(player.gameHandle || player.handle || player.displayName);
     return player;
-  }));
+  });
+  const mode = room.mode === 'duo' ? 'duo' : 'solo';
+  let teams = [];
+  if (mode === 'duo') {
+    if (players.length !== 4 || Number(room.maxPlayers) !== 4) return fail('No modo em dupla, a sala precisa ter exatamente quatro participantes: duas equipes de duas pessoas.');
+    const counts = {team1:0,team2:0};
+    for (const player of players) if (player.teamId === 'team1' || player.teamId === 'team2') counts[player.teamId]++;
+    if (counts.team1 !== 2 || counts.team2 !== 2) return fail('Cada equipe precisa ter exatamente duas pessoas antes de iniciar.');
+    if (players.some(player => !player.gameHandle || !player.gameHandleLower)) return fail('Todos precisam cadastrar o @ exclusivo do jogo antes de iniciar a partida em dupla.');
+    for (const player of players) {
+      const handleDoc = await firestoreGet(token, `game_handles/${encodeURIComponent(player.gameHandleLower)}`);
+      const registered = firestoreFields(handleDoc.fields || {});
+      if (registered.uid !== player.uid || registered.handle !== player.gameHandle) return fail(`O @ exclusivo de ${player.publicHandle} não corresponde à conta autenticada. Volte à sala e atualize o cadastro.`);
+    }
+    teams = [{id:'team1',name:'Equipe 1',memberUids:players.filter(p=>p.teamId==='team1').map(p=>p.uid)},{id:'team2',name:'Equipe 2',memberUids:players.filter(p=>p.teamId==='team2').map(p=>p.uid)}];
+  }
   if (players.length < Number(room.minPlayers || 2)) return fail(`São necessários pelo menos ${Number(room.minPlayers || 2)} participantes.`);
   if (players.length > Number(room.maxPlayers || 20)) return fail('A sala ultrapassou o limite de participantes.');
   const cardCount = Number(room.cardsPerPlayer || cardsPerPlayer(players.length));
@@ -329,8 +346,9 @@ async function startFirestoreRoom(request, env, roomId) {
     }
   }
   cards.sort((a,b) => a.number-b.number);
-  const roles = assignRoles(cards);
-  const priv = { participants: players.map(p => ({ id:p.uid, name:p.publicHandle||'@participante', active:true, connected:true, lastSeenAt:Date.now() })), cards, roles, round:0, phase:'normal', marked:[], events:['Partida multiplayer iniciada.'], ranking:null, lastActions:[], pendingActions:{}, lastRoundParticipantIds:[], hostUid:user.sub, publicHandleMode:true };
+  const teamByOwner = mode === 'duo' ? Object.fromEntries(players.map(p=>[p.uid,p.teamId])) : null;
+  const roles = assignRoles(cards, teamByOwner);
+  const priv = { mode, teams, teamResult:null, participants: players.map(p => ({ id:p.uid, name:p.publicHandle||'@participante', teamId:p.teamId||null, active:true, connected:true, lastSeenAt:Date.now() })), cards, roles, round:0, phase:'normal', marked:[], events:['Partida multiplayer iniciada.'], ranking:null, lastActions:[], pendingActions:{}, lastRoundParticipantIds:[], hostUid:user.sub, publicHandleMode:true };
   const game = { roomId, status:'active', private:priv };
   const pub = publicState(game);
   try {
@@ -509,12 +527,14 @@ async function processRound(game, env, roomId, lines, actorUid) {
       const special = Boolean(p.lastCorrectReporter);
       if (special) makeRanking(p, 'special-denunciation', thiefCard.number, policeCard.number, p.lastCorrectReporter, p.marked.find(n => n !== thiefCard.number && n !== policeCard.number));
       else makeRanking(p, 'police-capture', thiefCard.number, policeCard.number, null, eliminatedVictim);
+      setDuoWinner(p, 'police');
       game.status = 'finished'; p.phase = 'finished'; p.events.push('Partida encerrada.');
       for (const c of p.cards) if (!c.revealed) { c.revealed = true; c.revealedRole = roles[c.number]; }
     }
   } else if (eliminatedVictim && wasFinalPhase) {
     // Condição B: na fase final, o ladrão elimina uma vítima sem ser capturado.
     makeRanking(p, 'thief-escape', thiefCard.number, policeCard.number, null, eliminatedVictim);
+    setDuoWinner(p, 'thief');
     game.status = 'finished'; p.phase = 'finished';
     p.events.push('O ladrão eliminou uma vítima e escapou. Partida encerrada.');
     for (const c of p.cards) if (!c.revealed) { c.revealed = true; c.revealedRole = roles[c.number]; }
