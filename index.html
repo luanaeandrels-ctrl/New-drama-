@@ -4783,9 +4783,9 @@
       if(liveCloseButton){liveCloseButton.hidden=!window.__sbLiveRoomId;liveCloseButton.style.display=window.__sbLiveRoomId?'inline-flex':'none';liveCloseButton.disabled=false;}
       if(window.__sbLiveAdminRefreshTimer)clearInterval(window.__sbLiveAdminRefreshTimer);
       window.__sbLiveAdminRefreshTimer=setInterval(()=>{
-        if(document.getElementById('sbLiveIndependentScreen'))window.sbLiveRefreshAdmin();
-        else{clearInterval(window.__sbLiveAdminRefreshTimer);window.__sbLiveAdminRefreshTimer=null;}
-      },2500);
+        if(!document.hidden&&document.getElementById('sbLiveIndependentScreen'))window.sbLiveRefreshAdmin();
+        else if(!document.getElementById('sbLiveIndependentScreen')){clearInterval(window.__sbLiveAdminRefreshTimer);window.__sbLiveAdminRefreshTimer=null;}
+      },2000);
       if(typeof window.sbLiveCheckLastOpenRoom==='function')window.sbLiveCheckLastOpenRoom();
     };
 
@@ -5164,7 +5164,10 @@
       style.textContent = '#sbLivePocketDetachedGrid .sb-live-pocket-card{position:relative;display:block;aspect-ratio:2/3;min-width:0;overflow:hidden;border:1px solid #59647a;border-radius:5px;background:#20263a;padding:0;cursor:pointer}#sbLivePocketDetachedGrid img{display:block;width:100%;height:100%;object-fit:cover}#sbLivePocketDetachedGrid b{position:absolute;left:2px;top:2px;padding:1px 3px;background:#090d19d9;color:#fff;font-size:9px;border-radius:3px}#sbLivePocketDetachedGrid .sb-live-pocket-name{display:none;position:absolute;inset:auto 0 0;padding:4px 2px;background:#080d1ce8;color:#fff;font-size:11px;text-align:center;overflow-wrap:anywhere}#sbLivePocketDetachedGrid .show-name .sb-live-pocket-name{display:block}#sbLivePocketDetachedGrid .is-out{opacity:.45;filter:grayscale(.7)}';
       document.head.appendChild(style);
       const safe = value => sbSafeText(value);
+      let pocketRenderBusy=false;
       const render = async () => {
+        if(pocketRenderBusy||document.hidden)return;
+        pocketRenderBusy=true;
         try {
           const data = await sbGetGameWorker('/api/sequestro-bias/live/' + encodeURIComponent(roomId) + '/admin');
           const cards = data.adminCards || data.cards || [];
@@ -5184,11 +5187,13 @@
           }).join('') : '<div style="grid-column:1/-1;text-align:center;padding:12px;color:#b7c2d9">A partida ainda não tem cartas.</div>';
         } catch (error) {
           if (grid) grid.innerHTML = '<div style="grid-column:1/-1;color:#fff;padding:12px">Falha ao atualizar a prévia: ' + safe(error?.message || 'erro desconhecido') + '</div>';
+        } finally {
+          pocketRenderBusy=false;
         }
       };
       window.__sbLivePocketDetachedRender=render;
       await render();
-      window.setInterval(render, 1800);
+      window.setInterval(render, 2000);
       return true;
     }
 
@@ -5236,6 +5241,20 @@
         const participantMap = Array.from(map.entries()).map(([name, owned]) =>
           `<div class="sb-live-private-person"><strong>${sbSafeText(name)}</strong><span>${owned.length ? owned.sort((a,b)=>a.number-b.number).map(c=>String(c.number)+ ' ' + c.role + (c.active?'':' ×')).join(' · ') : 'Sem cartas escolhidas'}</span></div>`
         ).join('');
+        const roundResults = Array.isArray(data.roundResults) ? data.roundResults : [];
+        const resultMessages = {
+          'denunciation-correct':'Denúncia correta — suspeitos identificados.',
+          'police-capture':'O ladrão foi capturado pelo policial.',
+          protection:'Ataque bloqueado — existe uma carta sob defesa.',
+          'thief-attack-success':'Ataque bem-sucedido — uma carta foi sequestrada.',
+          'denunciation-recovery':'Denúncia correta — carta recuperada.'
+        };
+        const resultNotices = roundResults.map(result => {
+          const message = resultMessages[result.type];
+          if (!message) return '';
+          const color = result.type === 'police-capture' ? '#ef4444' : result.type === 'thief-attack-success' ? '#f59e0b' : result.type === 'denunciation-correct' || result.type === 'denunciation-recovery' ? '#38bdf8' : '#a1a1aa';
+          return '<div style="padding:6px 9px;margin:4px 0;border-left:3px solid '+color+';background:rgba(255,255,255,.045);border-radius:5px;color:'+color+'">'+sbSafeText(message)+'</div>';
+        }).filter(Boolean).join('');
         const events = data.events || [];
         const rounds = new Map();
         events.forEach(event => {
@@ -5260,7 +5279,7 @@
           `<section class="sb-live-private-round"><strong>${sbSafeText(label)}</strong><div>${lines.map(line=>`<span class="sb-live-history-action${line.valid?' is-valid':''} ${line.statusColor||''}">${sbSafeText(line.message)}</span>`).join(' · ')}</div></section>`
         ).join('');
         const participantList = participants.map(participant => `<li>${sbSafeText(participant.name || participant.id)}</li>`).join('');
-        details.innerHTML = `<div class="sb-live-private-layout"><section class="sb-live-private-map"><h4>Mapa privado de participantes e cartas</h4><div class="sb-live-private-people">${participantMap || '<span>Sem cartas registradas.</span>'}</div></section><section class="sb-live-private-history"><h4>Histórico da jogada</h4><div>${history || '<span>Sem jogadas ainda.</span>'}</div></section></div>`;
+        details.innerHTML = `<div class="sb-live-private-layout">${resultNotices ? '<section class="sb-live-private-history"><h4>Resultados da rodada '+Number(data.round||0)+'</h4>'+resultNotices+'</section>' : ''}<section class="sb-live-private-map"><h4>Mapa privado de participantes e cartas</h4><div class="sb-live-private-people">${participantMap || '<span>Sem cartas registradas.</span>'}</div></section><section class="sb-live-private-history"><h4>Histórico da jogada</h4><div>${history || '<span>Sem jogadas ainda.</span>'}</div></section></div>`;
 
       } catch (error) {
         if (summary) summary.textContent = error.message || 'Não foi possível atualizar a partida.';
@@ -5455,7 +5474,10 @@
       const colorForName=name=>colorSet[0];
       const safe=value=>sbSafeText(value);
       const previouslyRevealed=new Set();
+      let publicRenderBusy=false;
       const render=async()=>{
+        if(publicRenderBusy||document.hidden)return;
+        publicRenderBusy=true;
         try{
           const data=await sbFetchPublicLive(roomId);
           const root=document.getElementById('sbLivePublicRoot');
@@ -5556,10 +5578,12 @@
         }catch(error){
           const box=document.getElementById('sbLivePublicCards');
           if(box)box.innerHTML='<div style="grid-column:1/-1;grid-row:1/-1;display:grid;place-items:center;color:#fff;text-align:center;padding:12px">Falha ao conectar à partida: '+sbSafeText(error?.message||'erro desconhecido')+'</div>';
+        }finally{
+          publicRenderBusy=false;
         }
       };
       await render();
-      window.setInterval(render,2500);
+      window.setInterval(render,2000);
       return true;
     }
 
@@ -6178,7 +6202,10 @@
         if(!name||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(name)) return '@participante';
         return name.startsWith('@')?name:'@'+name;
       };
+      let multiplayerDrawBusy=false;
       const draw=async()=>{
+        if(multiplayerDrawBusy||document.hidden)return;
+        multiplayerDrawBusy=true;
         try{
           const game=await sbFetchMultiplayerPublic(roomId);
           if(!board.isConnected)return;
@@ -6245,6 +6272,7 @@
           const newCards=board.querySelector('.sb-mp-cards');if(newCards)newCards.scrollTop=scrollTop;
           const newInput=board.querySelector('#sbMpActionInput');if(newInput){newInput.value=inputValue;newInput.dataset.roomId=roomId;const fit=()=>{newInput.style.height='36px';newInput.style.height=Math.min(112,Math.max(36,newInput.scrollHeight))+'px';};fit();newInput.addEventListener('input',fit);newInput.addEventListener('focus',()=>board.classList.add('sb-mp-chat-focused'));newInput.addEventListener('blur',()=>{board.classList.remove('sb-mp-chat-focused');newInput.style.height='36px';});newInput.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();window.sbMpSubmitActions(newInput.dataset.roomId);}});if(focusInput)newInput.focus();}
         }catch(error){const status=board.querySelector('.sb-mp-status');if(status)status.textContent=error.message||'Falha ao atualizar a partida.';}
+        finally{multiplayerDrawBusy=false;}
       };
       window.sbMpEnsureNativeLeave=function(id){
         const topbar=document.querySelector('#fullGameStageOverlay .full-game-topbar');if(!topbar)return;
@@ -6272,7 +6300,7 @@
         catch(error){alert(error.message||'Não foi possível resolver a rodada.');}
       };
       await draw();
-      sbMultiplayerGamePollTimer=setInterval(draw,2500);
+      sbMultiplayerGamePollTimer=setInterval(draw,2000);
     };
 
     window.renderSequestroBiasLocalRoom = async function(roomId) {
