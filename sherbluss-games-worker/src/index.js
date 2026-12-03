@@ -199,7 +199,15 @@ function reallocate(p) {
   const survivors = p.cards.filter(c => c.active);
   const eligible = survivors.filter(c => c.number !== undefined);
   const pairs = [];
-  for (const a of eligible) for (const b of eligible) if (a.number !== b.number && a.ownerId !== b.ownerId) pairs.push([a, b]);
+  for (const a of eligible) for (const b of eligible) {
+    if (a.number === b.number || a.ownerId === b.ownerId) continue;
+    if (p.mode === 'duo') {
+      const teamA = p.participants.find(x => x.id === a.ownerId)?.teamId;
+      const teamB = p.participants.find(x => x.id === b.ownerId)?.teamId;
+      if (!teamA || !teamB || teamA === teamB) continue;
+    }
+    pairs.push([a, b]);
+  }
   if (!pairs.length) { p.events.push('Não há participantes elegíveis para realocar os papéis. A partida foi pausada.'); return false; }
   p.roles = Object.fromEntries(survivors.map(c => [c.number, 'victim']));
   const [thief, police] = pick(pairs);
@@ -304,17 +312,24 @@ async function startFirestoreRoom(request, env, roomId) {
   const mode = room.mode === 'duo' ? 'duo' : 'solo';
   let teams = [];
   if (mode === 'duo') {
-    if (players.length !== 4 || Number(room.maxPlayers) !== 4) return fail('No modo em dupla, a sala precisa ter exatamente quatro participantes: duas equipes de duas pessoas.');
-    const counts = {team1:0,team2:0};
-    for (const player of players) if (player.teamId === 'team1' || player.teamId === 'team2') counts[player.teamId]++;
-    if (counts.team1 !== 2 || counts.team2 !== 2) return fail('Cada equipe precisa ter exatamente duas pessoas antes de iniciar.');
+    const maxPlayers = Number(room.maxPlayers);
+    if (![4,6,8,10,12,14].includes(maxPlayers) || players.length !== maxPlayers) return fail('No modo em dupla, escolha uma sala completa com 4, 6, 8, 10, 12 ou 14 participantes.');
+    const counts = new Map();
+    for (const player of players) {
+      const teamId = String(player.teamId || '');
+      if (!/^team[1-7]$/.test(teamId) || Number(teamId.slice(4)) > maxPlayers / 2) return fail('Há participante sem equipe válida. Cada equipe precisa ter exatamente duas pessoas.');
+      counts.set(teamId, (counts.get(teamId) || 0) + 1);
+    }
+    if (counts.size !== maxPlayers / 2 || Array.from(counts.values()).some(count => count !== 2)) return fail('Cada equipe precisa ter exatamente duas pessoas antes de iniciar.');
     if (players.some(player => !player.gameHandle || !player.gameHandleLower)) return fail('Todos precisam cadastrar o @ exclusivo do jogo antes de iniciar a partida em dupla.');
     for (const player of players) {
       const handleDoc = await firestoreGet(token, `game_handles/${encodeURIComponent(player.gameHandleLower)}`);
       const registered = firestoreFields(handleDoc.fields || {});
       if (registered.uid !== player.uid || registered.handle !== player.gameHandle) return fail(`O @ exclusivo de ${player.publicHandle} não corresponde à conta autenticada. Volte à sala e atualize o cadastro.`);
     }
-    teams = [{id:'team1',name:'Equipe 1',memberUids:players.filter(p=>p.teamId==='team1').map(p=>p.uid)},{id:'team2',name:'Equipe 2',memberUids:players.filter(p=>p.teamId==='team2').map(p=>p.uid)}];
+    teams = Array.from(counts.keys()).sort((a,b)=>Number(a.slice(4))-Number(b.slice(4))).map(teamId=>({
+      id:teamId,name:`Equipe ${teamId.slice(4)}`,memberUids:players.filter(p=>p.teamId===teamId).map(p=>p.uid)
+    }));
   }
   if (players.length < Number(room.minPlayers || 2)) return fail(`São necessários pelo menos ${Number(room.minPlayers || 2)} participantes.`);
   if (players.length > Number(room.maxPlayers || 20)) return fail('A sala ultrapassou o limite de participantes.');

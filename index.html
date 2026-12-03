@@ -5210,11 +5210,22 @@
     };
 
 
-    window.sbUpdateSequestroBiasMode = function(){const duo=document.getElementById('sbRoomMode')?.value==='duo',players=document.getElementById('sbRoomMaxPlayers'),cards=document.getElementById('sbRoomCardsPerPlayer');if(players){if(duo)players.value='4';players.disabled=duo;}if(cards){if(duo)cards.value='5';cards.disabled=duo;}};
+    window.sbUpdateSequestroBiasMode = function(){
+      const duo=document.getElementById('sbRoomMode')?.value==='duo';
+      const players=document.getElementById('sbRoomMaxPlayers');
+      const cards=document.getElementById('sbRoomCardsPerPlayer');
+      if(players){
+        Array.from(players.options).forEach(option=>{option.disabled=duo&&(Number(option.value)<4||Number(option.value)>14||Number(option.value)%2!==0);});
+        if(duo&&(![4,6,8,10,12,14].includes(Number(players.value))))players.value='4';
+        players.disabled=false;
+      }
+      if(cards){if(duo)cards.value='5';cards.disabled=duo;}
+    };
     window.createSequestroBiasLocalRoom = async function(category,label) {
       const mode=document.getElementById('sbRoomMode')?.value==='duo'?'duo':'solo';
-      const maxPlayers = mode==='duo'?4:Math.max(2,Math.min(15,Number(document.getElementById('sbRoomMaxPlayers')?.value)||2));
+      const maxPlayers = Math.max(2,Math.min(15,Number(document.getElementById('sbRoomMaxPlayers')?.value)||2));
       const cardsPerPlayer = mode==='duo'?5:(Number(document.getElementById('sbRoomCardsPerPlayer')?.value)||5);
+      if(mode==='duo'&&![4,6,8,10,12,14].includes(maxPlayers)){alert('No modo em dupla, escolha 4, 6, 8, 10, 12 ou 14 participantes.');return;}
       if ((maxPlayers===2 && ![5,10].includes(cardsPerPlayer)) || (maxPlayers===3 && ![5,7].includes(cardsPerPlayer)) || (maxPlayers>=4 && cardsPerPlayer!==5)) { alert('Quantidade de cartas inválida para esse número de participantes.'); return; }
       const includeMiniDrama = (category==='atores-asiaticos' || category==='atrizes-asiaticas' || category==='geral-misto') && !!document.getElementById('sbIncludeMiniDrama')?.checked;
       let creationStage = 'validar participante';
@@ -5263,10 +5274,26 @@
         const joinedBefore=await getDocs(sbPlayersPath(roomId));
         let teamId=null;
         if(room.mode==='duo'){
-          teamId=invitedTeamId||'team2';
+          const maxTeams=Math.floor(Number(room.maxPlayers||4)/2);
+          const counts=new Map();
+          joinedBefore.docs.forEach(d=>{
+            if(d.id===player.id)return;
+            const id=String(d.data().teamId||'');
+            if(/^team[1-7]$/.test(id))counts.set(id,(counts.get(id)||0)+1);
+          });
+          if(existing.exists()&&!invitedTeamId){
+            teamId=existing.data().teamId||null;
+          }else if(invitedTeamId){
+            teamId=String(invitedTeamId);
+          }else{
+            const empty=Array.from({length:maxTeams},(_,i)=>'team'+(i+1)).find(id=>(counts.get(id)||0)===0);
+            const halfFull=Array.from({length:maxTeams},(_,i)=>'team'+(i+1)).find(id=>(counts.get(id)||0)===1);
+            teamId=empty||halfFull||null;
+          }
+          if(!teamId||!/^team[1-7]$/.test(teamId)||Number(teamId.slice(4))>maxTeams)throw new Error('Não há equipe disponível nesta sala.');
           const sameTeam=joinedBefore.docs.filter(d=>d.id!==player.id&&d.data().teamId===teamId);
           if(sameTeam.length>=2)throw new Error('Esta equipe já tem duas pessoas.');
-          if(joinedBefore.size>=4&&!existing.exists())throw new Error('A sala em dupla já tem quatro participantes.');
+          if(joinedBefore.size>=Number(room.maxPlayers||4)&&!existing.exists())throw new Error('A sala em dupla já atingiu o limite de participantes.');
         }
         if(!existing.exists()) {
           await setDoc(playerRef,{uid:player.id,displayName:player.name,gameHandle:player.name,gameHandleLower:player.gameHandleLower,teamId,acceptedInviteId:inviteId||null,selectedNumbers:[],ready:false,joinedAt:serverTimestamp(),connected:true,lastSeen:serverTimestamp()});
@@ -5341,7 +5368,7 @@
           }).join('');
           const playerColors=['#f472b6','#60a5fa','#a78bfa','#34d399','#fbbf24','#fb7185','#22d3ee','#c084fc','#a3e635','#f97316','#818cf8','#2dd4bf'];
           const colorFor=p=>playerColors[Math.max(0,participants.findIndex(x=>x.id===p.id))%playerColors.length];
-          const playerHtml=p=>'<div class="sb-mp-player'+(p.id===player.id?' is-me':'')+(p.submitted?' is-submitted':'')+(p.actedLastRound?' is-acted':'')+'" style="--mp-player-color:'+colorFor(p)+'" title="'+esc(handle(p.name))+'"><span class="sb-mp-player-dot"></span><span class="sb-mp-player-handle">'+esc(handle(p.name))+'</span>'+(game.mode==='duo'&&p.teamId?'<small class="sb-mp-player-numbers">'+(p.teamId==='team1'?'Equipe 1':'Equipe 2')+'</small>':'')+'<small class="sb-mp-player-numbers">'+esc((p.numbers||[]).join(' · '))+'</small></div>';
+          const playerHtml=p=>'<div class="sb-mp-player'+(p.id===player.id?' is-me':'')+(p.submitted?' is-submitted':'')+(p.actedLastRound?' is-acted':'')+'" style="--mp-player-color:'+colorFor(p)+'" title="'+esc(handle(p.name))+'"><span class="sb-mp-player-dot"></span><span class="sb-mp-player-handle">'+esc(handle(p.name))+'</span>'+(game.mode==='duo'&&p.teamId?'<small class="sb-mp-player-numbers">'+('Equipe '+String(p.teamId||'team1').replace('team',''))+'</small>':'')+'<small class="sb-mp-player-numbers">'+esc((p.numbers||[]).join(' · '))+'</small></div>';
           const isFinal=game.phase==='final';
           const duoOutcome=game.mode==='duo'&&game.teamResult?'<div class="sb-mp-final-notice"><strong>Vitória: '+esc(game.teamResult.winnerTeamName||'Equipe vencedora')+'</strong></div>':'';
           const activeCardCount=Number(game.activeCardCount||cards.filter(c=>c.active).length);
@@ -5551,7 +5578,12 @@
         const players=playersSnap.docs.map(d=>d.data());
         const room=roomSnap.data();
         const cardsEach=sbCardsPerPlayer(players.length);
-        if(room.mode==='duo'&&(players.length!==4||players.filter(p=>p.teamId==='team1').length!==2||players.filter(p=>p.teamId==='team2').length!==2))throw new Error('Para jogar em dupla, são necessárias duas equipes completas com duas pessoas cada.');
+        if(room.mode==='duo'){
+          const teamCounts=new Map();
+          players.forEach(p=>{const id=String(p.teamId||'');if(/^team[1-7]$/.test(id))teamCounts.set(id,(teamCounts.get(id)||0)+1);});
+          const expectedTeams=Number(room.maxPlayers)/2;
+          if(![4,6,8,10,12,14].includes(Number(room.maxPlayers))||players.length!==Number(room.maxPlayers)||teamCounts.size!==expectedTeams||Array.from(teamCounts.values()).some(count=>count!==2))throw new Error('Para jogar em dupla, a sala precisa estar completa, com exatamente duas pessoas em cada equipe.');
+        }
         if(players.length<2)throw new Error('São necessários pelo menos 2 participantes.');
         if(players.length!==Number(room.maxPlayers||players.length))throw new Error('A sala precisa estar completa antes de iniciar.');
         if(players.some(p=>p.ready!==true||!Array.isArray(p.selectedNumbers)||p.selectedNumbers.length!==cardsEach))throw new Error('Todos precisam confirmar exatamente '+cardsEach+' números.');
