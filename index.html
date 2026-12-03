@@ -2507,13 +2507,12 @@
     .sb-live-setup-row{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:8px 0 12px}
     .sb-live-setup-row label{display:flex;flex-direction:column;gap:4px;color:#f2d9a5;font-size:12px;min-width:0}
     .sb-live-setup-row select{width:100%;min-width:110px;max-width:100%;padding:7px 9px;border:1px solid rgba(210,177,112,.5);border-radius:8px;background:#182342;color:#fff;font-size:12px}
-    .sb-live-entry-layout{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-top:12px;max-width:100%}
-    .sb-live-name-field{flex:1 1 260px;min-width:190px;max-width:460px}
+    .sb-live-entry-layout{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:end;gap:8px;margin-top:12px;max-width:100%;min-width:0}
+    .sb-live-name-field{min-width:0;max-width:none}
     .sb-live-name-field label{display:block;margin:0 0 5px;color:#dbe7fa;font-size:11px;line-height:1.3}
     .sb-live-name-field input{display:block;width:100%;min-width:0;box-sizing:border-box;padding:9px 10px;border:1px solid rgba(147,190,245,.55);border-radius:8px;background:#0c1b3b;color:#fff}
-    .sb-live-entry-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
-    .sb-live-entry-actions .btn-pill-gold{padding:7px 10px;font-size:10px;white-space:nowrap}
-    .sb-live-entry-actions #sbLiveParticipantCounter{font-size:10px;color:#dbe7fa}
+    .sb-live-entry-layout #sbLiveParticipantCounter{display:block;margin-top:4px;font-size:10px;color:#dbe7fa}
+    .sb-live-entry-layout .btn-pill-gold{padding:7px 10px;font-size:10px;white-space:nowrap;min-width:0}
     .sb-live-create-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
     .sb-live-round-command-box{position:relative;box-sizing:border-box;width:100%;height:230px;min-height:150px;max-width:100%;margin:10px 0 14px;padding:10px;border:1px solid rgba(120,169,232,.55);border-radius:12px;background:rgba(9,24,56,.96);resize:both;overflow:auto}
     .sb-live-round-command-box[hidden]{display:none!important}
@@ -2660,9 +2659,9 @@
       font-size:11px!important;line-height:1.4!important;
     }
     #sbLiveIndependentScreen .sb-live-pocket{
-      max-width:none!important;width:100%!important;min-width:0!important;
+      max-width:none!important;width:auto!important;min-width:220px!important;
       height:auto!important;min-height:180px!important;max-height:none!important;
-      resize:vertical!important;overflow:auto!important;align-self:start!important;
+      resize:both!important;overflow:auto!important;align-self:start!important;position:relative!important;z-index:3!important;
     }
     #sbLiveIndependentScreen .sb-live-pocket-grid{
       display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
@@ -2720,7 +2719,7 @@
     }
 
 
-    .sb-live-pocket{resize:vertical!important;overflow:auto!important;min-width:220px!important;min-height:250px!important;max-width:95vw!important;max-height:none!important;height:auto!important;position:relative!important}
+    .sb-live-pocket{resize:both!important;overflow:auto!important;min-width:220px!important;min-height:250px!important;max-width:none!important;max-height:none!important;height:auto!important;position:relative!important;z-index:3!important}
     .sb-live-pocket::after{content:'↘';position:absolute;right:5px;bottom:3px;z-index:5;font-size:14px;line-height:1;color:#f4d28b;pointer-events:none;text-shadow:0 1px 4px #000}
     #sbLiveIndependentScreen .sb-live-admin-columns{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)!important}
     #sbLiveIndependentScreen .sb-live-admin-columns>.sb-live-pocket{grid-column:1!important;grid-row:1 / span 30!important}
@@ -4395,7 +4394,7 @@
 
           </section>
           <section class="sb-bias-subpanel" id="sbLiveAdminPanel">
-            <h3>Preparar partida</h3>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Preparar partida</h3><button type="button" class="btn-pill-gold" id="sbLiveResumeRoomButton" hidden style="display:none" onclick="sbLiveResumeLastRoom()">Sala aberta — retomar</button></div>
             <div class="sb-live-setup-row">
               <label>Categoria<br><select id="sbLiveCategory" onchange="sbLiveRenderParticipants()"><option value="geral-misto">Geral</option><option value="atores-asiaticos">Atores Asiáticos</option><option value="atrizes-asiaticas">Atrizes Asiáticas</option><option value="atores-ocidentais">Atores Ocidentais</option><option value="atrizes-ocidentais">Atrizes Ocidentais</option></select></label>
               <label>Quantidade de participantes<br><select id="sbLiveCount" onchange="sbLiveUpdateCardChoices();sbLiveRenderParticipants()"><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option></select></label>
@@ -4409,10 +4408,10 @@
               <div class="sb-live-name-field">
                 <label for="sbLiveNameInput">Digite um nome e aperte Enter para adicionar o próximo participante:</label>
                 <input id="sbLiveNameInput" type="text" autocomplete="off" placeholder="Ex.: GPT 1,4,7,8,3" onkeydown="if(event.key==='Enter'){event.preventDefault();sbLiveAddParticipant();}">
-              </div>
-              <div class="sb-live-entry-actions">
                 <span id="sbLiveParticipantCounter">0 participantes adicionados</span>
               </div>
+              <button type="button" class="btn-pill-gold" id="sbLiveDistributeButton" onclick="sbLiveDistributeRemaining()">Distribuir cartas restantes</button>
+              <button type="button" class="btn-pill-gold" id="sbLiveCreateButton" onclick="sbLiveCreate()">Iniciar partida</button>
             </div>
             <span class="sb-live-number-hint">Formato: nome + números separados por vírgula. A quantidade por participante é a selecionada acima; os números restantes podem ser distribuídos aleatoriamente.</span>
             <section id="sbLiveRoundCommandBox" class="sb-live-round-command-box" hidden>
@@ -4420,11 +4419,7 @@
               <textarea id="sbLiveCommands" rows="5" placeholder="06 > 18 *, 07 > 11 #, 08 > 20 !"></textarea>
               <button type="button" class="btn-pill-gold" onclick="sbLiveSubmitRound()">Enviar rodada</button>
             </section>
-            <div class="sb-live-create-actions">
-              <button type="button" class="btn-pill-gold" id="sbLiveDistributeButton" onclick="sbLiveDistributeRemaining()">Distribuir cartas restantes</button>
-              <button type="button" class="btn-pill-gold" onclick="sbLiveCreate()">Criar partida</button>
-            </div>
-            <div class="sb-live-admin-columns">
+                        <div class="sb-live-admin-columns">
               <section class="sb-live-pocket" aria-label="Prévia pocket da sala">
                 <div class="sb-live-pocket-head"><h4>👀 Prévia pocket da sala</h4><span>Somente no painel admin</span></div>
                 <div id="sbLivePocketPreview" class="sb-live-pocket-grid"><div class="sb-live-pocket-empty">Crie a partida para ver as cartinhas aqui.</div></div>
@@ -4477,6 +4472,7 @@
         if(document.getElementById('sbLiveIndependentScreen'))window.sbLiveRefreshAdmin();
         else{clearInterval(window.__sbLiveAdminRefreshTimer);window.__sbLiveAdminRefreshTimer=null;}
       },2500);
+      if(typeof window.sbLiveCheckLastOpenRoom==='function')window.sbLiveCheckLastOpenRoom();
     };
 
     window.__sbLiveParticipants = window.__sbLiveParticipants || [];
@@ -4708,6 +4704,9 @@
         const chatWithPhotos = await sbLiveAttachUploadedPhotos(chatText, count, includeMiniDrama, cardsPerPlayer);
         const result = await sbCallGameWorker('/api/sequestro-bias/live/create', { participantCount: count, cardsPerPlayer, chatText: chatWithPhotos });
         window.__sbLiveRoomId = result.roomId;
+        try{localStorage.setItem('sbLiveLastOpenRoomId',String(result.roomId));}catch(e){}
+        const resumeButton=document.getElementById('sbLiveResumeRoomButton');
+        if(resumeButton){resumeButton.hidden=false;resumeButton.style.display='inline-flex';resumeButton.textContent='Sala aberta — retomar';}
         const liveCloseButton=document.getElementById('sbLiveCloseRoomButton');
         if(liveCloseButton){liveCloseButton.hidden=false;liveCloseButton.style.display='inline-flex';liveCloseButton.disabled=false;}
         const liveControls=document.getElementById('sbLiveControls');
@@ -4903,6 +4902,51 @@
       }
     };
 
+    window.sbLiveCheckLastOpenRoom = async function(){
+      const button=document.getElementById('sbLiveResumeRoomButton');
+      let roomId='';try{roomId=localStorage.getItem('sbLiveLastOpenRoomId')||'';}catch(e){}
+      if(!button||!roomId){if(button){button.hidden=true;button.style.display='none';}return;}
+      button.hidden=false;button.style.display='inline-flex';button.disabled=true;button.textContent='Verificando sala aberta…';
+      try{
+        const data=await sbGetGameWorker('/api/sequestro-bias/live/'+encodeURIComponent(roomId)+'/admin');
+        if(String(data.status||'').toLowerCase()==='closed'){
+          try{localStorage.removeItem('sbLiveLastOpenRoomId');}catch(e){}
+          button.hidden=true;button.style.display='none';return;
+        }
+        button.textContent='Sala aberta — retomar';button.disabled=false;
+      }catch(error){button.textContent='Retomar última sala';button.disabled=false;}
+    };
+
+    window.sbLiveResumeLastRoom = async function(){
+      const button=document.getElementById('sbLiveResumeRoomButton');
+      let roomId='';try{roomId=localStorage.getItem('sbLiveLastOpenRoomId')||'';}catch(e){}
+      if(!roomId)return;
+      if(button){button.disabled=true;button.textContent='Reabrindo sala…';}
+      try{
+        const data=await sbGetGameWorker('/api/sequestro-bias/live/'+encodeURIComponent(roomId)+'/admin');
+        if(String(data.status||'').toLowerCase()==='closed'){
+          try{localStorage.removeItem('sbLiveLastOpenRoomId');}catch(e){}
+          if(button){button.hidden=true;button.style.display='none';}
+          const status=document.getElementById('sbLiveAdminStatus');if(status)status.textContent='A última sala já foi encerrada.';
+          return;
+        }
+        window.__sbLiveRoomId=roomId;
+        const closeButton=document.getElementById('sbLiveCloseRoomButton');
+        if(closeButton){closeButton.hidden=false;closeButton.style.display='inline-flex';closeButton.disabled=false;}
+        const controls=document.getElementById('sbLiveControls');
+        if(controls){controls.hidden=false;controls.querySelectorAll('button,input,textarea,select').forEach(control=>control.disabled=false);}
+        const commandBox=document.getElementById('sbLiveRoundCommandBox');if(commandBox)commandBox.hidden=false;
+        const links=document.getElementById('sbLiveLinks');
+        if(links)links.innerHTML='<p><strong>Sala retomada:</strong> '+sbSafeText(roomId)+'</p><p><a href="'+sbSafeText(sbLivePublicUrl(roomId,90))+'" target="_blank" rel="noopener">Abrir quadro público da transmissão</a></p><p><button type="button" class="btn-pill-gold" onclick="sbLiveCopyPublicLink()">Copiar link público</button></p>';
+        const status=document.getElementById('sbLiveAdminStatus');if(status)status.textContent='Sala aberta retomada. Você voltou à mesma Live.';
+        await sbLiveRefreshAdmin();
+        if(button){button.textContent='Sala aberta — retomar';button.disabled=false;button.hidden=false;button.style.display='inline-flex';}
+      }catch(error){
+        const status=document.getElementById('sbLiveAdminStatus');if(status)status.textContent=error.message||'Não foi possível retomar a última sala.';
+        if(button){button.textContent='Retomar última sala';button.disabled=false;}
+      }
+    };
+
     window.sbLiveCloseCurrentRoom = async function() {
       const roomId=window.__sbLiveRoomId;
       const status=document.getElementById('sbLiveAdminStatus');
@@ -4913,6 +4957,11 @@
       try{
         await sbCallGameWorker(`/api/sequestro-bias/live/${encodeURIComponent(roomId)}/close`,{});
         if(status)status.textContent='Sala encerrada.';
+        try{localStorage.removeItem('sbLiveLastOpenRoomId');}catch(e){}
+        const resumeButton=document.getElementById('sbLiveResumeRoomButton');
+        if(resumeButton){resumeButton.hidden=true;resumeButton.style.display='none';}
+        const closeButton=document.getElementById('sbLiveCloseRoomButton');
+        if(closeButton){closeButton.hidden=true;closeButton.style.display='none';}
         await sbLiveRefreshAdmin();
         const controls=document.getElementById('sbLiveControls');
         if(controls)controls.querySelectorAll('button,input,textarea,select').forEach(control=>{if(control.id!=='sbLiveBoardSize')control.disabled=true;});
@@ -5796,7 +5845,7 @@
           const isHost=game.hostUid===player.id;
           const allSent=Number(game.submittedCount||0)>=activeParticipantCount;
           const bottomName=me?'<span class="sb-mp-chatbar-name" style="--mp-player-color:'+colorFor(me)+'"><span class="sb-mp-player-dot"></span>'+esc(handle(me.name))+'</span>':'';
-          const hostControls=isHost?'<button type="button" '+(allSent?'':'disabled')+' onclick="sbMpResolveRound(\''+esc(roomId)+'\')">'+(allSent?'Resolver rodada':'Aguardando jogadas')+'</button>':'';
+          const hostControls=isHost?'<button type="button" style="background:'+(allSent?'#16a34a':'#6b7280')+';border-color:'+(allSent?'#15803d':'#6b7280')+';color:#fff;opacity:'+(allSent?'1':'.78')+';cursor:'+(allSent?'pointer':'not-allowed')+'" '+(allSent?'':'disabled')+' onclick="sbMpResolveRound(\\''+esc(roomId)+'\\')">'+(allSent?'Iniciar rodada':'Aguardando jogadas')+'</button>':'';;
           const signature=JSON.stringify({status:game.status,round:game.round,phase:game.phase,teamResult:game.teamResult,cards:cards.map(c=>[c.number,c.active,c.revealed,c.imageUrl]),participants:participants.map(p=>[p.id,p.name,p.teamId,p.numbers,p.active,p.submitted,p.actedLastRound]),submitted:game.submittedCount});
           if(signature===lastSignature)return;
           lastSignature=signature;
