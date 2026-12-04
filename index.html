@@ -4301,6 +4301,13 @@
       }
     }
 
+    // Guarda o pause manual pela URL para que atualizações do feed não iniciem
+    // novamente o mesmo vídeo quando o DOM é reconstruído pelo Firebase.
+    const sbFeedManuallyPausedSources = new Set();
+    function sbFeedVideoSourceKey(video) {
+      return String(video?.currentSrc || video?.src || '').split('#')[0];
+    }
+
     function pauseAllVideos(exceptVideo = null) {
       document.querySelectorAll('video').forEach(vid => {
         if (exceptVideo && vid === exceptVideo) return;
@@ -4310,6 +4317,20 @@
         syncVideoPlayButtonState(vid, false);
       });
     }
+
+    // Se a pessoa tocar em um vídeo que está tocando, o próximo pause é manual.
+    // Um pause causado por rolagem ou por outro vídeo não entra nessa lista.
+    document.addEventListener('pointerdown', event => {
+      const vid = event.target?.closest?.('.sb-video-stage.is-feed-media video');
+      if (!vid) return;
+      const key = sbFeedVideoSourceKey(vid);
+      if (!vid.paused && !vid.ended) {
+        vid.dataset.sbManualPauseIntent = '1';
+      } else {
+        sbFeedManuallyPausedSources.delete(key);
+        delete vid.dataset.sbManualPauseIntent;
+      }
+    }, true);
 
     window.triggerTransparentCenterPlay = function(btnEl, event) {
       if (event) {
@@ -4364,6 +4385,8 @@
           const vid = entry.target;
           if (!vid || !vid.isConnected) return;
           if (entry.isIntersecting && entry.intersectionRatio >= 0.65) {
+            // Vídeo pausado manualmente continua pausado, mesmo após novo render.
+            if (sbFeedManuallyPausedSources.has(sbFeedVideoSourceKey(vid))) return;
             pauseAllVideos(vid);
             vid.muted = !sbFeedAudioUnlocked;
             const playPromise = vid.play();
@@ -4399,6 +4422,8 @@
     document.addEventListener('play', event => {
       const target = event.target;
       if (target && target.tagName === 'VIDEO') {
+        sbFeedManuallyPausedSources.delete(sbFeedVideoSourceKey(target));
+        delete target.dataset.sbManualPauseIntent;
         pauseAllVideos(target);
         syncVideoPlayButtonState(target, true);
       }
@@ -4407,6 +4432,10 @@
     document.addEventListener('pause', event => {
       const target = event.target;
       if (target && target.tagName === 'VIDEO') {
+        if (target.dataset.sbManualPauseIntent === '1') {
+          sbFeedManuallyPausedSources.add(sbFeedVideoSourceKey(target));
+          delete target.dataset.sbManualPauseIntent;
+        }
         syncVideoPlayButtonState(target, false);
       }
     }, true);
