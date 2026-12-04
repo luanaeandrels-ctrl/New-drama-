@@ -6325,7 +6325,7 @@
       window.sbMpEditActions=function(){const input=document.querySelector('#sbMpBoard #sbMpActionInput');if(input){input.disabled=false;input.focus();}};
       window.sbMpSubmitActions=async function(id){
         const input=document.getElementById('sbMpActionInput'),status=document.getElementById('sbMpActionStatus');
-        const lines=String(input?.value||'').split(/[，,\r\n]+/).map(x=>x.trim()).filter(Boolean);
+        const lines=String(input?.value||'').split(/[，,\s]+/).map(x=>x.trim()).filter(Boolean);
         if(!lines.length){if(status)status.textContent='Escreva sua jogada primeiro.';return;}
         if(status)status.textContent='Enviando…';
         try{const response=await sbCallGameWorker('/api/sequestro-bias/rooms/'+encodeURIComponent(id)+'/actions',{actions:lines});if(input){input.value='';input.style.height='36px';input.blur();}if(status)status.textContent=response.submittedCount+' de '+response.participantCount+' jogadas enviadas.';await draw();}
