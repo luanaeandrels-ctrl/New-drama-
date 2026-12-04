@@ -5214,7 +5214,7 @@
       popup.style.left=left+'px';
       popup.style.top=top+'px';
       const question=document.createElement('strong');
-      question.textContent='Deseja virar a carta?';
+      question.textContent='Deseja virar esta carta no quadro do público?';
       question.style.cssText='display:block;margin-bottom:9px;color:#f4d28b;font-size:13px';
       const actions=document.createElement('div');
       actions.style.cssText='display:flex;justify-content:center;gap:8px';
@@ -5222,7 +5222,7 @@
       cancel.type='button';cancel.textContent='Cancelar';
       cancel.style.cssText='border:1px solid #64748b;border-radius:7px;padding:6px 9px;background:#26344e;color:#fff;font-weight:700';
       const confirmButton=document.createElement('button');
-      confirmButton.type='button';confirmButton.textContent='Virar carta';
+      confirmButton.type='button';confirmButton.textContent='Virar carta do público';
       confirmButton.style.cssText='border:1px solid #b98d42;border-radius:7px;padding:6px 10px;background:#8b6427;color:#fff;font-weight:800';
       cancel.addEventListener('click',()=>popup.remove());
       confirmButton.addEventListener('click',async()=>{
@@ -5316,7 +5316,7 @@
             const role = roles[card.number] || roles[String(card.number)] || '';
             const roleStyle = role === 'police' ? 'border:2px solid #38bdf8' : role === 'thief' ? 'border:2px solid #fb4b5f' : '';
             const clickAction = card.revealed ? "this.classList.toggle('show-name')" : "window.sbLiveAskFlipCard(this,'" + roomId + "'," + Number(card.number) + ",window.__sbLivePocketDetachedRender)";
-            return '<button type="button" class="sb-live-pocket-card' + (card.active ? '' : ' is-out') + '" style="' + roleStyle + '" onclick="' + clickAction + '" title="Carta ' + Number(card.number) + (card.revealed ? '' : ' — tocar para virar') + '"><img src="' + safe(source) + '" alt="Carta ' + Number(card.number) + '"><b>' + String(card.number).padStart(2,'0') + '</b><span class="sb-live-pocket-name">' + safe(artist) + '</span></button>';
+            return '<button type="button" class="sb-live-pocket-card' + (card.active ? '' : ' is-out') + '" style="' + roleStyle + '" onclick="' + clickAction + '" title="Carta ' + Number(card.number) + (card.revealed ? ' — tocar para ver o nome' : ' — tocar para virar a carta do público') + '"><img src="' + safe(card.imageUrl || source) + '" alt="Carta ' + Number(card.number) + '"><b>' + String(card.number).padStart(2,'0') + '</b><span class="sb-live-pocket-name">' + safe(artist) + '</span></button>';
           }).join('') : '<div style="grid-column:1/-1;text-align:center;padding:12px;color:#b7c2d9">A partida ainda não tem cartas.</div>';
         } catch (error) {
           if (grid) grid.innerHTML = '<div style="grid-column:1/-1;color:#fff;padding:12px">Falha ao atualizar a prévia: ' + safe(error?.message || 'erro desconhecido') + '</div>';
