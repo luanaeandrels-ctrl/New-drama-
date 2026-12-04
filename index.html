@@ -6385,7 +6385,7 @@
           const finalNotice=duoOutcome+(isFinal?'<div class="sb-mp-final-notice"><strong>Apenas '+activeCardCount+' cartas na mesa ('+activeParticipantCount+' participantes ativos).</strong><br>Envie uma ação para cada carta ativa que você controla; se tiver duas cartas, envie duas ações separadas por vírgula.</div>':'');
           const actionPanel=me&&me.submitted
             ? '<div class="sb-mp-action-panel">'+finalNotice+'<p class="sb-mp-action-status">Sua jogada foi enviada. Aguardando os outros participantes.</p><button type="button" onclick="sbMpEditActions()">Editar jogada</button></div>'
-            : '<div class="sb-mp-action-panel">'+finalNotice+'<strong>Enviar sua jogada</strong><p class="sb-mp-action-status">'+(isFinal?'No mata-mata, envie uma ação para cada carta ativa sua, separadas por vírgulas. Ex.: 06 > 18 #, 07 > 11 *':'Na rodada normal, envie ataque, defesa e denúncia juntos, separados por vírgulas. Ex.: 06 > 18 *, 07 > 11 #, 08 > 20 !')+'</p><textarea id="sbMpActionInput" placeholder="'+(isFinal?'06 > 18 #, 07 > 11 *':'06 > 18 *, 07 > 11 #, 08 > 20 !')+'"></textarea><div class="sb-mp-action-status" id="sbMpActionStatus"></div><button type="button" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">Enviar jogada</button></div>';
+            : '<div class="sb-mp-action-panel">'+finalNotice+'<strong>Enviar sua jogada</strong><p class="sb-mp-action-status">'+(isFinal?'No mata-mata, envie uma ação para cada carta ativa sua, separadas por espaço. Ex.: 06 > 18 # 07 > 11 *':'Na rodada normal, envie ataque, defesa e denúncia juntos, separados por espaço. Ex.: 06 > 18 * 07 > 11 # 08 > 20 !')+'</p><textarea id="sbMpActionInput" placeholder="'+(isFinal?'06 > 18 # 07 > 11 *':'06 > 18 * 07 > 11 # 08 > 20 !')+'"></textarea><div class="sb-mp-action-status" id="sbMpActionStatus"></div><button type="button" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">Enviar jogada</button></div>';
           const isHost=game.hostUid===player.id;
           const allSent=Number(game.submittedCount||0)>=activeParticipantCount;
           const bottomName='';
@@ -6410,7 +6410,7 @@
           const focusInput=board.querySelector('#sbMpActionInput')===document.activeElement;
           const inputValue=board.querySelector('#sbMpActionInput')?.value||'';
           const myNumbersHtml=me&&Array.isArray(me.numbers)?'<div class="sb-mp-my-numbers"><strong>SEUS NÚMEROS</strong><span>'+esc(me.numbers.join(' · '))+'</span></div>':'';
-          board.innerHTML='<div class="sb-mp-board"><div class="sb-mp-corner">'+playerHtml(cornerPlayer,0)+'</div><div class="sb-mp-top-players">'+topPlayers.map((p,i)=>playerHtml(p,i+1)).join('')+'</div><aside class="sb-mp-side">'+left.map((p,i)=>playerHtml(p,i+8)).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main></div>'+duoOutcome+'<div class="sb-mp-player-panel">'+myNumbersHtml+hostControls+'</div><div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 #, 07 > 11 *':'3 > 7 *, 2 > 5 #, 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+historyHtml;
+          board.innerHTML='<div class="sb-mp-board"><div class="sb-mp-corner">'+playerHtml(cornerPlayer,0)+'</div><div class="sb-mp-top-players">'+topPlayers.map((p,i)=>playerHtml(p,i+1)).join('')+'</div><aside class="sb-mp-side">'+left.map((p,i)=>playerHtml(p,i+8)).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main></div>'+duoOutcome+'<div class="sb-mp-player-panel">'+myNumbersHtml+hostControls+'</div><div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 # 07 > 11 *':'3 > 7 *, 2 > 5 #, 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+historyHtml;
           const newHistory=board.querySelector('.sb-mp-history-list');if(newHistory)newHistory.scrollTop=historyScrollTop;
           revealQueue.forEach(item=>{const el=board.querySelector('[data-sb-reveal-card="'+item.number+'"]');const img=el?.querySelector('img');if(!img)return;window.setTimeout(()=>{if(item.actorSrc)img.src=item.actorSrc;},650);window.setTimeout(()=>{if(!item.keepActor)img.src=item.backSrc;if(item.removeAfter)el?.remove();else el?.classList.remove('is-revealing');},1950);});
           const mpRevealKey=String(game.round||0)+':'+JSON.stringify(reveals.map(r=>[r.cardNumber,r.resultType]));
@@ -6442,8 +6442,12 @@
       window.sbMpEditActions=function(){const input=document.querySelector('#sbMpBoard #sbMpActionInput');if(input){input.disabled=false;input.focus();}};
       window.sbMpSubmitActions=async function(id){
         const input=document.getElementById('sbMpActionInput'),status=document.getElementById('sbMpActionStatus');
-        const lines=String(input?.value||'').split(/[，,\r\n]+/).map(x=>x.trim()).filter(Boolean);
-        if(!lines.length){if(status)status.textContent='Escreva sua jogada primeiro.';return;}
+        const raw=String(input?.value||'').trim();
+        const commandPattern=/(\d{1,3})\s*>\s*(\d{1,3})\s*(#|\*|!)/g;
+        const matches=[...raw.matchAll(commandPattern)];
+        const remainder=raw.replace(commandPattern,'').replace(/[\s,，]+/g,'');
+        const lines=matches.map(match=>match[1]+' > '+match[2]+' '+match[3]);
+        if(!lines.length||remainder){if(status)status.textContent=raw?'Formato inválido. Escreva cada jogada como número > número símbolo, separando os comandos por espaço. Ex.: 06 > 18 * 07 > 11 # 08 > 20 !':'Escreva sua jogada primeiro.';return;}
         if(status)status.textContent='Enviando…';
         try{const response=await sbCallGameWorker('/api/sequestro-bias/rooms/'+encodeURIComponent(id)+'/actions',{actions:lines});if(input){input.value='';input.style.height='36px';input.blur();}if(status)status.textContent=response.submittedCount+' de '+response.participantCount+' jogadas enviadas.';await draw();}
         catch(error){if(status)status.textContent=error.message||'Não foi possível enviar.';}
