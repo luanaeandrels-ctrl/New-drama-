@@ -5778,7 +5778,7 @@
           ${intent === 'entrar' ? `<div class="sb-room-code-entry"><input id="sbRoomCodeInput" type="text" inputmode="numeric" maxlength="6" placeholder="Digite o código de 6 números"><button type="button" class="btn-pill-gold" onclick="joinSequestroBiasRoomByCode()">Entrar pelo código</button></div>` : ''}
           <div id="sbPendingGameInvites" style="margin:10px 0;padding:10px;border-radius:10px;background:rgba(12,28,62,.7)">Carregando convites...</div>
           <label for="sbBiasCategorySelect" class="sb-room-muted" style="display:block;margin:12px 0 6px">Categoria da sala</label>
-          <select id="sbBiasCategorySelect" class="form-control" onchange="selectSequestoBiasCategory(this.dataset.intent,this.value,this.options[this.selectedIndex].text)" data-intent="${intent}" style="width:100%;padding:12px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)">
+          <select id="sbBiasCategorySelect" class="form-control" onchange="selectSequestroBiasCategory(this.dataset.intent,this.value,this.options[this.selectedIndex].text)" data-intent="${intent}" style="width:100%;padding:12px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)">
             <option value="" selected disabled>Escolha a categoria</option><option value="geral-misto">Geral / Misto</option><option value="atrizes-asiaticas">Atrizes asiáticas</option><option value="atores-asiaticos">Atores asiáticos</option><option value="atrizes-ocidentais">Atriz ocidental</option><option value="atores-ocidentais">Ator ocidental</option><option value="asiaticos-minidrama">Asiáticos + minidramas</option>
           </select>
           <div id="sequestroBiasCategoryResult" class="sb-bias-category-result">Selecione uma categoria.</div>
@@ -6201,7 +6201,20 @@
           <div class="sb-bias-actions"><button type="button" class="btn-pill-gold" onclick="createSequestroBiasLocalRoom('${category}','${sbSafeText(label)}')">Criar sala</button></div>
           <p class="sb-room-muted">A sala terá de 2 a 20 participantes no modo individual. Com 2, escolha 5 ou 10 cartas; com 3, 5 ou 7; com 6 a 9, a quantidade ajusta para 5, 4, 3 ou 2; com 10 a 20, escolha de 1 a 5 cartas por participante. O modo em dupla continua limitado a 14 participantes.</p>`;
       } else {
-        result.innerHTML = '';
+        result.innerHTML = `<strong>${sbSafeText(label)}</strong><p>Buscando salas no Firestore...</p>`;
+        try {
+          const rooms = await sbGetAvailableRooms(category);
+          result.innerHTML = `<strong>${sbSafeText(label)}</strong><p>Salas disponíveis:</p>` +
+            (rooms.length ? `<div class="sb-room-list">${rooms.map(r=>{const adminView=auth.currentUser?.uid===ADMIN_UID;const inactive=adminView&&r.allDisconnected===true&&Number(r.inactiveForMs||0)>=10*60*1000;return `<div class="sb-room-list-item">
+              <span><b>${sbSafeText(sbRoomCategoryLabel(r.category,r.gameVersion==='1.0-mini'))} • Sala ${sbSafeText(r.roomCode || r.id.slice(0,6))}</b>${inactive?'<br><small style="display:inline-block;margin-top:4px;padding:3px 7px;border-radius:5px;background:#facc15;color:#382900;font-weight:800">SALA INATIVA</small>':''}<br>
+              <small>Até ${r.maxPlayers} participantes${r.gameVersion==='1.0-mini'?' • inclui atores de minidramas':''}</small></span>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${adminView?`<button class="btn-pill-gold" type="button" onclick="sbAdminForceCloseRoom('${r.id}','${category}','${sbSafeText(label)}')">Fechar sala</button>`:''}<button class="btn-pill-gold" type="button" onclick="joinSequestroBiasLocalRoom('${r.id}')">Entrar</button></div>
+            </div>`}).join('')}</div>` :
+            '<p class="sb-room-muted">Nenhuma sala aberta nesta categoria. Você pode criar uma.</p>');
+        } catch (error) {
+          console.error(error);
+          result.innerHTML = '<p class="sb-room-muted">Não foi possível consultar as salas no Firestore. Confira a conexão e as regras publicadas.</p>';
+        }
       }
     };
 
