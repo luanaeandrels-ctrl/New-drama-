@@ -5750,7 +5750,7 @@
           <div id="sbPendingGameInvites" style="margin:10px 0;padding:10px;border-radius:10px;background:rgba(12,28,62,.7)">Carregando convites...</div>
           <label for="sbBiasCategorySelect" class="sb-room-muted" style="display:block;margin:12px 0 6px">Categoria da sala</label>
           <select id="sbBiasCategorySelect" class="form-control" onchange="selectSequestoBiasCategory(this.dataset.intent,this.value,this.options[this.selectedIndex].text)" data-intent="${intent}" style="width:100%;padding:12px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)">
-            <option value="" selected disabled>Escolha a categoria</option><option value="geral-misto">Geral / Misto</option><option value="atrizes-asiaticas">Atriz asiática</option><option value="atores-asiaticos">Ator asiático</option><option value="atrizes-ocidentais">Atriz ocidental</option><option value="atores-ocidentais">Ator ocidental</option><option value="asiaticos-minidrama">Asiáticos + minidramas</option>
+            <option value="" selected disabled>Escolha a categoria</option><option value="geral-misto">Geral / Misto</option><option value="atrizes-asiaticas">Atrizes asiáticas</option><option value="atores-asiaticos">Atores asiáticos</option><option value="atrizes-ocidentais">Atriz ocidental</option><option value="atores-ocidentais">Ator ocidental</option><option value="asiaticos-minidrama">Asiáticos + minidramas</option>
           </select>
           <div id="sequestroBiasCategoryResult" class="sb-bias-category-result">Selecione uma categoria.</div>
         </div>`;
@@ -6158,8 +6158,7 @@
                <input type="checkbox" id="sbIncludeMiniDrama" style="width:18px;height:18px">
                <span>Você deseja incluir artistas de mini dramas asiáticos nesta partida?</span>
              </label>` : '';
-        result.innerHTML = `<strong>${sbSafeText(label)}</strong>
-          <p>Você será o Participante 1. Escolha a modalidade:</p>
+        result.innerHTML = `<p>Você será o Participante 1. Escolha a modalidade:</p>
           <label for="sbRoomMode" class="sb-room-muted" style="display:block;margin:10px 0 5px">Modalidade</label>
           <select id="sbRoomMode" class="form-control" onchange="sbUpdateSequestroBiasMode();sbUpdateSequestroBiasCardCount()" style="width:100%;max-width:260px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)"><option value="solo">Individual</option><option value="duo">Jogar em dupla (2 equipes de 2)</option></select>
           <label for="sbRoomMaxPlayers" class="sb-room-muted" style="display:block;margin:10px 0 5px">Quantidade de participantes</label>
@@ -6173,20 +6172,7 @@
           <div class="sb-bias-actions"><button type="button" class="btn-pill-gold" onclick="createSequestroBiasLocalRoom('${category}','${sbSafeText(label)}')">Criar sala</button></div>
           <p class="sb-room-muted">A sala terá de 2 a 20 participantes no modo individual. Com 2, escolha 5 ou 10 cartas; com 3, 5 ou 7; com 6 a 9, a quantidade ajusta para 5, 4, 3 ou 2; com 10 a 20, escolha de 1 a 5 cartas por participante. O modo em dupla continua limitado a 14 participantes.</p>`;
       } else {
-        result.innerHTML = `<strong>${sbSafeText(label)}</strong><p>Buscando salas no Firestore...</p>`;
-        try {
-          const rooms = await sbGetAvailableRooms(category);
-          result.innerHTML = `<strong>${sbSafeText(label)}</strong><p>Salas disponíveis:</p>` +
-            (rooms.length ? `<div class="sb-room-list">${rooms.map(r=>{const adminView=auth.currentUser?.uid===ADMIN_UID;const inactive=adminView&&r.allDisconnected===true&&Number(r.inactiveForMs||0)>=10*60*1000;return `<div class="sb-room-list-item">
-              <span><b>${sbSafeText(sbRoomCategoryLabel(r.category,r.gameVersion==='1.0-mini'))} • Sala ${sbSafeText(r.roomCode || r.id.slice(0,6))}</b>${inactive?'<br><small style="display:inline-block;margin-top:4px;padding:3px 7px;border-radius:5px;background:#facc15;color:#382900;font-weight:800">SALA INATIVA</small>':''}<br>
-              <small>Até ${r.maxPlayers} participantes${r.gameVersion==='1.0-mini'?' • inclui atores de minidramas':''}</small></span>
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${adminView?`<button class="btn-pill-gold" type="button" onclick="sbAdminForceCloseRoom('${r.id}','${category}','${sbSafeText(label)}')">Fechar sala</button>`:''}<button class="btn-pill-gold" type="button" onclick="joinSequestroBiasLocalRoom('${r.id}')">Entrar</button></div>
-            </div>`}).join('')}</div>` :
-            '<p class="sb-room-muted">Nenhuma sala aberta nesta categoria. Você pode criar uma.</p>');
-        } catch (error) {
-          console.error(error);
-          result.innerHTML = '<p class="sb-room-muted">Não foi possível consultar as salas no Firestore. Confira a conexão e as regras publicadas.</p>';
-        }
+        result.innerHTML = '';
       }
     };
 
@@ -6409,7 +6395,7 @@
           const focusInput=board.querySelector('#sbMpActionInput')===document.activeElement;
           const inputValue=board.querySelector('#sbMpActionInput')?.value||'';
           const myNumbersHtml=me&&Array.isArray(me.numbers)?'<div class="sb-mp-my-numbers"><strong>SEUS NÚMEROS</strong><span>'+esc(me.numbers.join(' · '))+'</span></div>':'';
-          const roomInfo=sbCurrentRoomData||{};const roomBadge='<div style="width:100%;padding:4px 7px;text-align:center;font-size:10px;font-weight:800;color:#f4d28b;background:rgba(17,26,51,.9);box-sizing:border-box">'+esc(sbRoomCategoryLabel(roomInfo.category,roomInfo.gameVersion==='1.0-mini'))+' • Sala '+esc(roomInfo.roomCode||roomId.slice(0,6))+'</div>';board.innerHTML=roomBadge+'<div class="sb-mp-board"><div class="sb-mp-corner">'+playerHtml(cornerPlayer,0)+'</div><div class="sb-mp-top-players">'+topPlayers.map((p,i)=>playerHtml(p,i+1)).join('')+'</div><aside class="sb-mp-side">'+left.map((p,i)=>playerHtml(p,i+8)).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main></div>'+duoOutcome+'<div class="sb-mp-player-panel">'+myNumbersHtml+hostControls+'</div><div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 # 07 > 11 *':'3 > 7 * 2 > 5 # 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+historyHtml;
+          board.innerHTML='<div class="sb-mp-board"><div class="sb-mp-corner">'+playerHtml(cornerPlayer,0)+'</div><div class="sb-mp-top-players">'+topPlayers.map((p,i)=>playerHtml(p,i+1)).join('')+'</div><aside class="sb-mp-side">'+left.map((p,i)=>playerHtml(p,i+8)).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main></div>'+duoOutcome+'<div class="sb-mp-player-panel">'+myNumbersHtml+hostControls+'</div><div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 # 07 > 11 *':'3 > 7 * 2 > 5 # 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+historyHtml;
           const newHistory=board.querySelector('.sb-mp-history-list');if(newHistory)newHistory.scrollTop=historyScrollTop;
           revealQueue.forEach(item=>{const el=board.querySelector('[data-sb-reveal-card="'+item.number+'"]');const img=el?.querySelector('img');if(!img)return;window.setTimeout(()=>{if(item.actorSrc)img.src=item.actorSrc;},650);window.setTimeout(()=>{if(!item.keepActor)img.src=item.backSrc;if(item.removeAfter)el?.remove();else el?.classList.remove('is-revealing');},1950);});
           const mpRevealKey=String(game.round||0)+':'+JSON.stringify(reveals.map(r=>[r.cardNumber,r.resultType]));
@@ -6531,7 +6517,7 @@
         if(mine.ready===true){
           result.innerHTML=`<section class="sb-room-screen sb-room-waiting">
             <div class="sb-room-wait-indicator" role="status"><span class="sb-room-wait-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Aguardando</span></div>
-            <div class="sb-room-top"><div><strong>${sbSafeText(sbRoomCategoryLabel(roomData.category,roomData.gameVersion==='1.0-mini'))}</strong><div class="sb-room-muted">Sala • ${playerDocs.length}/${roomData.maxPlayers} participantes</div></div><div><div class="sb-room-muted">Código</div><div class="sb-room-code">${sbSafeText(roomData.roomCode)}</div></div></div>
+            <div class="sb-room-top"><div><strong>Sala de jogo</strong><div class="sb-room-muted">${playerDocs.length}/${roomData.maxPlayers} participantes</div></div></div>
             <h3 style="margin:14px 0 5px;color:#f4d28b">Você já confirmou suas ${cardsEach} cartas!</h3>
             <p class="sb-room-muted">Você já está dentro da sala do jogo. Ela começa quando todos os participantes presentes confirmarem.</p>
             <div class="sb-room-wait-grid">${waitingSlots}</div>${duoInviteHtml}
@@ -6541,7 +6527,7 @@
           return;
         }
         result.innerHTML=`<section class="sb-room-screen" style="background-image:linear-gradient(135deg,rgba(10,34,82,.80),rgba(10,34,82,.80)),url('./jogos/jogo-1/fundo.png');background-size:cover;background-position:center">
-          <div class="sb-room-top"><div><strong>${sbSafeText(sbRoomCategoryLabel(roomData.category,roomData.gameVersion==='1.0-mini'))}</strong><div class="sb-room-muted">Sala • ${playerDocs.length}/${roomData.maxPlayers} participantes • mínimo ${roomData.minPlayers||2}</div></div><div><div class="sb-room-muted">Código da sala</div><div class="sb-room-code">${sbSafeText(roomData.roomCode)}</div><button type="button" class="btn-pill-gold" style="margin-top:6px" onclick="navigator.clipboard.writeText('${sbSafeText(roomData.roomCode)}').then(()=>alert('Código copiado.')).catch(()=>prompt('Copie o código da sala:', '${sbSafeText(roomData.roomCode)}'))">Copiar código</button></div></div>
+          <div class="sb-room-top"><div><strong>Sala de jogo</strong><div class="sb-room-muted">${playerDocs.length}/${roomData.maxPlayers} participantes • mínimo ${roomData.minPlayers||2}</div></div></div>
           <p class="sb-room-muted">${includeMiniDrama?'Inclui atores de mini dramas.':'Sem atores de mini dramas.'} Escolha ${cardsEach} números. Os atores ficam secretos até a carta ser eliminada.</p>
           ${duoInviteHtml}
           <div class="sb-room-slots">${Array.from({length:Number(roomData.maxPlayers)||4},(_,i)=>{
