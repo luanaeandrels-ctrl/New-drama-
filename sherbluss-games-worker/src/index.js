@@ -159,6 +159,7 @@ function publicState(game) {
       active: c.active, marked: p.marked.includes(c.number), artistCategory: c.artistCategory || null,
       ownerActedLastRound: (p.lastRoundParticipantIds || []).includes(c.ownerId) })),
     history: isMultiplayer ? (p.history || []) : undefined,
+    pendingHistory: isMultiplayer ? Object.entries(p.pendingActions || {}).flatMap(([uid, actions]) => { const participant=p.participants.find(x=>x.id===uid); return Array.isArray(actions) ? actions.map(action=>{ const source=Number(action.source), target=Number(action.target), type=String(action.type||''); const symbol=type==='attack'?'#':type==='defense'?'*':'!'; return {round:Number(p.round||0),participantName:publicName(participant?.name||'Participante'),source,target,actionType:type,command:source+' > '+target+' '+symbol}; }) : []; }) : [],
     roundResults: p.roundResults || [], events: p.events.slice(-8), ranking: p.ranking || null,
     reveals: p.lastRevealAt && Date.now()-Number(p.lastRevealAt)<9000 ? (p.lastReveals||[]).map(r=>{const c=p.cards.find(x=>x.number===Number(r.cardNumber));return {...r,imageUrl:r.showActor&&c?c.imageUrl:null,artistCategory:c?.artistCategory||null};}) : []
   };
