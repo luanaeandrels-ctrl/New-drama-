@@ -2970,6 +2970,34 @@
       .sb-live-history-entry,.sb-mp-history-entry{font-size:10px}
     }
 </style>
+<style id="sb-fixed-participant-slots">
+@media(max-width:520px){
+  #sbMpBoard .sb-mp-top-players .sb-mp-player{
+    flex:0 0 auto!important;width:max-content!important;min-width:22px!important;max-width:90px!important;
+    height:22px!important;min-height:22px!important;max-height:22px!important;
+    display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;
+    gap:3px!important;padding:2px 4px!important;border-radius:3px!important;overflow:hidden!important;
+  }
+  #sbMpBoard .sb-mp-side .sb-mp-player{
+    width:56px!important;min-width:56px!important;max-width:56px!important;
+    height:22px!important;min-height:22px!important;max-height:22px!important;
+    display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;
+    gap:3px!important;padding:2px 3px!important;border-radius:3px!important;overflow:hidden!important;
+  }
+  #sbMpBoard .sb-mp-player-dot{flex:0 0 5px!important;width:5px!important;height:5px!important;min-width:5px!important;margin:0!important}
+  #sbMpBoard .sb-mp-player-handle{display:block!important;min-width:0!important;max-width:64px!important;font-size:8px!important;line-height:1!important;white-space:nowrap!important;text-overflow:ellipsis!important;overflow:hidden!important}
+  #sbMpBoard .sb-mp-player-numbers{font-size:6px!important;line-height:1!important;white-space:nowrap!important;overflow:hidden!important}
+  #sbMpBoard .sb-mp-player.is-empty{opacity:.9!important;background:transparent!important}
+  #sbMpBoard .sb-mp-player.is-empty .sb-mp-player-dot{background:#6b7280!important;box-shadow:none!important}
+}
+#sbLivePublicRoot .sb-live-public-player.is-empty{
+  border:1px solid var(--sb-player-color)!important;background:transparent!important;
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--sb-player-color) 35%,transparent)!important;opacity:1!important;
+}
+#sbLivePublicRoot .sb-live-public-player.is-empty .sb-live-public-dot{background:#737373!important;box-shadow:none!important}
+#sbLivePublicRoot .sb-live-public-player.is-empty .sb-live-public-name,
+#sbLivePublicRoot .sb-live-public-player.is-empty .sb-live-public-numbers{display:none!important}
+</style>
 </head>
 
 <body class="notranslate">
@@ -5519,25 +5547,31 @@
           const cards=data.cards||[];
           const reveals=Array.isArray(data.reveals)?data.reveals:[];
           const participants=new Map();
+          const roster=data.participants||data.players||[];
+          roster.forEach(person=>{
+            const name=String(person.name||person.ownerName||person.handle||'');
+            if(name&&!participants.has(name))participants.set(name,{name,cards:[],active:person.active!==false,color:colorForName(name)});
+          });
           cards.forEach(card=>{
             const name=String(card.ownerName||card.participantName||card.owner||'Participante');
             if(!participants.has(name))participants.set(name,{name,cards:[],active:false,color:colorForName(name)});
             const p=participants.get(name);p.cards.push(Number(card.number));if(card.active)p.active=true;
           });
           const people=Array.from(participants.values());
-          const roster=data.participants||data.players||[];
           const rosterOrder=new Map(roster.map((p,i)=>[String(p.name||p.ownerName||p.handle||''),i]));
           people.sort((a,b)=>{
             const ai=rosterOrder.get(a.name),bi=rosterOrder.get(b.name);
             if(ai!==undefined&&bi!==undefined)return ai-bi;
             if(ai!==undefined)return -1;if(bi!==undefined)return 1;return 0;
           });
+          const slotCount=Math.max(0,Math.min(20,Number(data.participantCount||roster.length||people.length)));
+          while(people.length<slotCount)people.push({name:'',cards:[],active:false,color:colorSet[people.length%colorSet.length],isEmpty:true});
           people.forEach((p,i)=>{p.color=colorSet[i%colorSet.length];});
           const left=document.getElementById('sbLivePublicLeft');
           const top=document.querySelector('#sbLivePublicRoot .sb-live-public-head');
           if(left)left.innerHTML='';
           if(top)top.innerHTML='';
-          const playerHTML=p=>{const nums=p.cards.slice().sort((a,b)=>a-b);const rows=[];for(let n=0;n<nums.length;n+=5)rows.push(nums.slice(n,n+5).join(' · '));return `<div class="sb-live-public-player${p.active?'':' is-out'}" style="--sb-player-color:${p.color}" title="${safe(p.name)}"><span class="sb-live-public-dot"></span><span class="sb-live-public-name">${safe(p.name)}</span><span class="sb-live-public-numbers">${rows.map(row=>`<span>${safe(row)}</span>`).join('')}</span></div>`;};
+          const playerHTML=p=>{const nums=p.cards.slice().sort((a,b)=>a-b);const rows=[];for(let n=0;n<nums.length;n+=5)rows.push(nums.slice(n,n+5).join(' · '));return `<div class="sb-live-public-player${p.isEmpty?' is-empty':p.active?'':' is-out'}" style="--sb-player-color:${p.color}" title="${safe(p.isEmpty?'':p.name)}"><span class="sb-live-public-dot"></span>${p.isEmpty?'':`<span class="sb-live-public-name">${safe(p.name)}</span><span class="sb-live-public-numbers">${rows.map(row=>`<span>${safe(row)}</span>`).join('')}</span>`}</div>`;};
           const portrait=window.matchMedia('(max-aspect-ratio:4/3)').matches;
           const rows=Math.max(1,Math.ceil(cards.length/5));
           const scale=Math.max(.4,Math.min(1,requestedSize/100));
@@ -6245,9 +6279,10 @@
           if(game.status==='finished'){setDoc(sbRoomPath(roomId),{status:'closed',closedAt:serverTimestamp()},{merge:true}).catch(()=>{});}
           if(game.status==='closed'){setDoc(sbRoomPath(roomId),{status:'closed',closedAt:serverTimestamp()},{merge:true}).catch(()=>{});result.innerHTML='<section class="sb-room-screen"><p class="sb-room-muted">Esta sala foi encerrada após 30 minutos sem presença.</p><button type="button" class="btn-pill-gold" onclick="showSequestroBiasLobby(\'entrar\')">Voltar às salas</button></section>';if(sbMultiplayerGamePollTimer){clearInterval(sbMultiplayerGamePollTimer);sbMultiplayerGamePollTimer=null;}return;}
           const participants=(game.participants||[]);
+          const participantSlots=Array.from({length:15},(_,i)=>participants[i]||({id:'__sb_mp_empty_'+i,name:'',numbers:[],active:false,isEmpty:true}));
           const me=participants.find(p=>p.id===player.id);
           const others=participants.filter(p=>p.id!==player.id);
-          const left=participants.slice(0,Math.min(2,participants.length)),topPlayers=participants.slice(left.length);
+          const left=participantSlots.slice(0,2),topPlayers=participantSlots.slice(2);
           const allCards=(game.cards||[]).slice().sort((a,b)=>a.number-b.number);
           const cardBacks=window.SEQUESTRO_BIAS_ASSETS?.cardBacks||['verso1.png','verso2.png','verso3.png','verso4.png'];
           if(window.__sbMpRevealRoom!==roomId){window.__sbMpRevealRoom=roomId;window.__sbMpRevealSeen=new Set();}
@@ -6271,8 +6306,8 @@
             return '<div class="sb-mp-card'+(c.active?'':' is-out')+(c.statusLabel&&c.revealed?' has-status':'')+(shouldAnimate&&artSrc?' is-revealing':'')+'" style="--sb-status-color:'+statusColor+'" data-sb-reveal-card="'+c.number+'" data-artist-category="'+esc(c.artistCategory||'')+'"><img loading="lazy" src="'+esc(src)+'" alt="Carta '+c.number+'"><b>'+String(c.number).padStart(2,'0')+'</b>'+statusHtml+'</div>';
           }).join('');
           const playerColors=['#f472b6','#60a5fa','#a78bfa','#34d399','#fbbf24','#fb7185','#22d3ee','#c084fc','#a3e635','#f97316','#818cf8','#2dd4bf'];
-          const colorFor=p=>playerColors[Math.max(0,participants.findIndex(x=>x.id===p.id))%playerColors.length];
-          const playerHtml=p=>'<div class="sb-mp-player'+(p.id===player.id?' is-me':'')+(p.submitted?' is-submitted':'')+(p.actedLastRound?' is-acted':'')+'" style="--mp-player-color:'+colorFor(p)+'" title="'+esc(handle(p.name))+'"><span class="sb-mp-player-dot"></span><span class="sb-mp-player-handle">'+esc(handle(p.name))+'</span>'+(game.mode==='duo'&&p.teamId?'<small class="sb-mp-player-numbers">'+('Equipe '+String(p.teamId||'team1').replace('team',''))+'</small>':'')+'<small class="sb-mp-player-numbers">'+esc((p.numbers||[]).join(' · '))+'</small></div>';
+          const colorFor=(p,index)=>playerColors[(Number.isInteger(index)?index:Math.max(0,participants.findIndex(x=>x.id===p.id)))%playerColors.length];
+          const playerHtml=(p,index)=>'<div class="sb-mp-player'+(p.isEmpty?' is-empty':'')+(p.id===player.id?' is-me':'')+(p.submitted?' is-submitted':'')+(p.actedLastRound?' is-acted':'')+'" style="--mp-player-color:'+colorFor(p,index)+'" title="'+esc(p.isEmpty?'':handle(p.name))+'"><span class="sb-mp-player-dot"></span>'+(p.isEmpty?'':'<span class="sb-mp-player-handle">'+esc(handle(p.name))+'</span>'+(game.mode==='duo'&&p.teamId?'<small class="sb-mp-player-numbers">'+('Equipe '+String(p.teamId||'team1').replace('team',''))+'</small>':'')+'<small class="sb-mp-player-numbers">'+esc((p.numbers||[]).join(' · '))+'</small>')+'</div>';
           const isFinal=game.phase==='final';
           const duoOutcome=game.mode==='duo'&&game.teamResult?'<div class="sb-mp-final-notice"><strong>Vitória: '+esc(game.teamResult.winnerTeamName||'Equipe vencedora')+'</strong></div>':'';
           const activeCardCount=Number(game.activeCardCount||cards.filter(c=>c.active).length);
@@ -6294,7 +6329,7 @@
           const focusInput=board.querySelector('#sbMpActionInput')===document.activeElement;
           const inputValue=board.querySelector('#sbMpActionInput')?.value||'';
           const myNumbersHtml=me&&Array.isArray(me.numbers)?'<div class="sb-mp-my-numbers"><strong>SEUS NÚMEROS</strong><span>'+esc(me.numbers.join(' · '))+'</span></div>':'';
-          board.innerHTML='<div class="sb-mp-board"><div class="sb-mp-top-players">'+topPlayers.map(playerHtml).join('')+'</div><aside class="sb-mp-side">'+left.map(playerHtml).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main></div>'+duoOutcome+myNumbersHtml+'<div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 #, 07 > 11 *':'3 > 7 *, 2 > 5 #, 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+hostControls+historyHtml;
+          board.innerHTML='<div class="sb-mp-board"><div class="sb-mp-top-players">'+topPlayers.map((p,i)=>playerHtml(p,i+2)).join('')+'</div><aside class="sb-mp-side">'+left.map((p,i)=>playerHtml(p,i)).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main></div>'+duoOutcome+myNumbersHtml+'<div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 #, 07 > 11 *':'3 > 7 *, 2 > 5 #, 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+hostControls+historyHtml;
           revealQueue.forEach(item=>{const el=board.querySelector('[data-sb-reveal-card="'+item.number+'"]');const img=el?.querySelector('img');if(!img)return;window.setTimeout(()=>{if(item.actorSrc)img.src=item.actorSrc;},650);window.setTimeout(()=>{if(!item.keepActor)img.src=item.backSrc;if(item.removeAfter)el?.remove();else el?.classList.remove('is-revealing');},1950);});
           const mpRevealKey=String(game.round||0)+':'+JSON.stringify(reveals.map(r=>[r.cardNumber,r.resultType]));
           if(reveals.length&&mpRevealKey!==window.__sbMpAnimatedRound){
