@@ -5680,14 +5680,14 @@
             if(!participants.has(name))participants.set(name,{name,cards:[],active:false,color:colorForName(name)});
             const p=participants.get(name);p.cards.push(Number(card.number));if(card.active)p.active=true;
           });
-          const people=Array.from(participants.values());
+          const people=Array.from(participants.values()).slice(0,7);
           const rosterOrder=new Map(roster.map((p,i)=>[String(p.name||p.ownerName||p.handle||''),i]));
           people.sort((a,b)=>{
             const ai=rosterOrder.get(a.name),bi=rosterOrder.get(b.name);
             if(ai!==undefined&&bi!==undefined)return ai-bi;
             if(ai!==undefined)return -1;if(bi!==undefined)return 1;return 0;
           });
-          const slotCount=Math.max(0,Math.min(20,Number(data.participantCount||roster.length||people.length)));
+          const slotCount=7;
           while(people.length<slotCount)people.push({name:'',cards:[],active:false,color:colorSet[people.length%colorSet.length],isEmpty:true});
           people.forEach((p,i)=>{p.color=colorSet[i%colorSet.length];});
           const left=document.getElementById('sbLivePublicLeft');
@@ -5710,7 +5710,7 @@
           root.style.setProperty('grid-template-rows','auto minmax(0,1fr)','important');
           box.style.setProperty('grid-column','2','important');
           people.forEach((p,i)=>{
-            const leftCount=Math.min(2,people.length);
+            const leftCount=2;
             const target=i<leftCount?left:top;
             if(!target)return;
             const holder=document.createElement('div');holder.innerHTML=playerHTML(p);
@@ -6471,7 +6471,7 @@
           });
           const historyRows=[...groupedHistory.values()].sort((a,b)=>b.round-a.round);
           const historyActionTypes=[['attack','Ataque'],['defense','Defesa'],['denunciation','Denúncia']];
-          const historyResultClass=type=>type==='thief-attack-success'?'is-history-red':type==='police-capture'?'is-history-blue':(['correct-denunciation','denunciation-correct','denunciation-recovery'].includes(type)?'is-history-orange':'is-history-grey');
+          const historyResultClass=type=>'is-history-grey';
           const historyResultText=action=>{
             const type=String(action?.resultType||'');
             if(action?.resultLabel||action?.resultText||action?.message)return String(action.resultLabel||action.resultText||action.message);
