@@ -2993,8 +2993,18 @@
 #sbLivePublicRoot .sb-live-public-player.is-empty .sb-live-public-numbers{display:none!important}
 
 #sbMpBoard.sb-mp-board-only{margin:0!important;padding:0 0 calc(86px + env(safe-area-inset-bottom))!important;min-height:0!important;width:100%!important}
-#sbMpBoard.sb-mp-board-only .sb-mp-board{grid-template-columns:20px minmax(0,1fr)!important;grid-template-rows:60px minmax(0,1fr)!important;margin:0!important}
-#sbMpBoard.sb-mp-board-only .sb-mp-top-players{overflow:hidden!important}
+#sbMpBoard.sb-mp-board-only .sb-mp-board{grid-template-columns:50px minmax(0,1fr)!important;grid-template-rows:20px minmax(0,1fr)!important;gap:0!important;margin:0!important}
+#sbMpBoard.sb-mp-board-only .sb-mp-corner{width:50px!important;height:20px!important;min-width:50px!important;grid-column:1!important;grid-row:1!important}
+#sbMpBoard.sb-mp-board-only .sb-mp-corner .sb-mp-player{width:50px!important;min-width:50px!important;max-width:50px!important;height:20px!important;min-height:20px!important;max-height:20px!important;transform:none!important}
+#sbMpBoard.sb-mp-board-only .sb-mp-top-players{overflow:hidden!important;gap:0!important}
+#sbMpBoard.sb-mp-board-only .sb-mp-top-players .sb-mp-player{flex:0 0 50px!important;width:50px!important;min-width:50px!important;max-width:50px!important;height:20px!important;min-height:20px!important;max-height:20px!important;transform:none!important;padding:0!important}
+#sbMpBoard.sb-mp-board-only .sb-mp-side{width:20px!important;min-width:20px!important}
+#sbMpBoard.sb-mp-board-only .sb-mp-side .sb-mp-player{flex:0 0 50px!important;width:20px!important;min-width:20px!important;max-width:20px!important;height:50px!important;min-height:50px!important;max-height:50px!important;transform:none!important}
+#sbMpBoard.sb-mp-board-only .sb-mp-player-handle{width:46px!important;height:12px!important;line-height:12px!important;font-size:8px!important;transform:rotate(-90deg)!important;transform-origin:center center!important}
+#sbMpBoard.sb-mp-board-only .sb-mp-corner .sb-mp-player-handle,
+#sbMpBoard.sb-mp-board-only .sb-mp-top-players .sb-mp-player-handle{width:48px!important;max-width:48px!important;height:auto!important;transform:none!important;white-space:nowrap!important;text-align:center!important}
+#sbMpBoard.sb-mp-board-only .sb-mp-player-dot{display:none!important}
+#sbMpBoard.sb-mp-board-only .sb-mp-player.is-empty .sb-mp-player-handle{display:none!important}
 #sbMpBoard.sb-mp-board-only .sb-mp-history-list{height:126px!important;max-height:126px!important;overflow-y:auto!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important}
 #sbMpBoard.sb-mp-board-only .sb-mp-history-entry{min-height:36px!important}
 #sbMpBoard.sb-mp-board-only .sb-mp-history{margin:8px 0 0!important}
@@ -3002,7 +3012,7 @@
 #sequestroBiasCategoryResult.sb-mp-board-only{margin:0!important;padding:0!important;border-radius:0!important;background:transparent!important}
 #fullGameStageOverlay:has(#sbMpBoard) #fullGameMountBody{padding:0!important;min-height:0!important}
 #fullGameStageOverlay:has(#sbMpBoard){overflow-y:auto!important}
-@media(max-width:520px){#sbMpBoard.sb-mp-board-only .sb-mp-board{grid-template-columns:20px minmax(0,1fr)!important;grid-template-rows:60px minmax(0,1fr)!important;gap:2px!important}#sbMpBoard.sb-mp-board-only .sb-mp-top-players{gap:2px!important}#sbMpBoard.sb-mp-board-only .sb-mp-cards{max-height:calc(100dvh - 178px)!important}}
+@media(max-width:520px){#sbMpBoard.sb-mp-board-only .sb-mp-board{grid-template-columns:50px minmax(0,1fr)!important;grid-template-rows:20px minmax(0,1fr)!important;gap:0!important}#sbMpBoard.sb-mp-board-only .sb-mp-top-players{gap:0!important}#sbMpBoard.sb-mp-board-only .sb-mp-cards{max-height:calc(100dvh - 178px)!important}}
 </style>
 </head>
 
@@ -6263,6 +6273,7 @@
       const result=document.getElementById('sequestroBiasCategoryResult');
       if(!result) return;
       result.classList.add('sb-mp-board-only');
+      document.querySelectorAll('.sb-bias-instructions,#sbPendingGameInvites').forEach(el=>{el.style.display='none';});
       const lobbyBox=result.closest('.sb-bias-lobby-box');
       if(lobbyBox){lobbyBox.classList.add('sb-mp-only-board-mode');Array.from(lobbyBox.children).forEach(child=>{if(child!==result)child.style.display='none';});}
       if(sbMultiplayerGamePollTimer){clearInterval(sbMultiplayerGamePollTimer);sbMultiplayerGamePollTimer=null;}
