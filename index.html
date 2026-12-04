@@ -6431,7 +6431,7 @@
           const allSent=Number(game.submittedCount||0)>=activeParticipantCount;
           const bottomName='';
           const hostControls=isHost?'<button type="button" style="background:'+(allSent?'#16a34a':'#6b7280')+';border-color:'+(allSent?'#15803d':'#6b7280')+';color:#fff;opacity:'+(allSent?'1':'.78')+';cursor:'+(allSent?'pointer':'not-allowed')+'" '+(allSent?'':'disabled')+' onclick="sbMpResolveRound(\''+esc(roomId)+'\')">'+(allSent?'Iniciar rodada':'Aguardando jogadas')+'</button>':'';
-          const currentRound=Number(game.round||0);const historyEntries=[...(Array.isArray(game.history)?game.history:[])].filter(entry=>Number(entry.round||0)===currentRound);
+          const historyEntries=[...(Array.isArray(game.history)?game.history:[])];
           const groupedHistory=new Map();
           historyEntries.forEach(entry=>{
             const name=String(entry.participantName||'Participante');
@@ -6441,8 +6441,20 @@
             groupedHistory.get(key).actions[String(entry.actionType||'')]=entry;
           });
           const historyRows=[...groupedHistory.values()].sort((a,b)=>b.round-a.round);
-          const historyActionTypes=[['attack','is-history-red','Ataque'],['defense','is-history-blue','Defesa'],['denunciation','is-history-orange','Denúncia']];
-          const historyHtml=historyRows.length?'<section class="sb-mp-history" aria-label="Histórico de jogadas"><div class="sb-mp-history-list">'+historyRows.map(row=>'<div class="sb-mp-history-entry"><span class="sb-mp-history-name" title="'+esc(row.name)+'">'+esc(row.name)+'</span><div class="sb-mp-history-actions">'+historyActionTypes.map(([type,color,label])=>{const action=row.actions[type];const title=action?String(action.command||'')+' • '+label:'Sem '+label.toLowerCase();return '<span class="sb-mp-history-action '+(action?color:'is-history-grey')+'" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+(action?esc(String(action.target??'')):'')+'</span>';}).join('')+'</div></div>').join('')+'</div></section>':'';
+          const historyActionTypes=[['attack','Ataque'],['defense','Defesa'],['denunciation','Denúncia']];
+          const historyResultClass=type=>type==='thief-attack-success'?'is-history-red':type==='police-capture'?'is-history-blue':(['correct-denunciation','denunciation-correct','denunciation-recovery'].includes(type)?'is-history-orange':'is-history-grey');
+          const historyResultText=action=>{
+            const type=String(action?.resultType||'');
+            if(action?.resultLabel||action?.resultText||action?.message)return String(action.resultLabel||action.resultText||action.message);
+            if(['no-effect','no_effect','action-no-effect','ineffective','none'].includes(type))return 'Esta ação não teve efeito';
+            if(type==='thief-attack-success')return 'Ataque bem-sucedido';
+            if(type==='police-capture')return 'O ladrão foi capturado';
+            if(['correct-denunciation','denunciation-correct'].includes(type))return 'Denúncia correta';
+            if(type==='denunciation-recovery')return 'Denúncia correta — carta recuperada';
+            if(type==='protection')return 'Ataque bloqueado por defesa';
+            return 'Resultado não informado pelo motor';
+          };
+          const historyHtml=historyRows.length?'<section class="sb-mp-history" aria-label="Histórico de jogadas"><div class="sb-mp-history-list">'+historyRows.map(row=>'<div class="sb-mp-history-entry"><span class="sb-mp-history-name" title="'+esc(row.name)+'">'+esc(row.name)+(row.round?' · R'+row.round:'')+'</span><div class="sb-mp-history-actions">'+historyActionTypes.map(([type,label])=>{const action=row.actions[type];const resultType=String(action?.resultType||'');const color=historyResultClass(resultType);const command=action?String(action.command||action.source&&action.target?String(action.command||''):action.target??''):'—';const result=action?historyResultText(action):'Sem '+label.toLowerCase();const title=action?command+' • '+label+' • '+result:'Sem '+label.toLowerCase();return '<span class="sb-mp-history-action '+(action?color:'is-history-grey')+'" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+(action?esc(command)+'<small>'+esc(result)+'</small>':'—')+'</span>';}).join('')+'</div></div>').join('')+'</div></section>':'';
           const signature=JSON.stringify({status:game.status,round:game.round,phase:game.phase,teamResult:game.teamResult,history:historyEntries,cards:cards.map(c=>[c.number,c.active,c.revealed,c.imageUrl]),participants:participants.map(p=>[p.id,p.name,p.teamId,p.numbers,p.active,p.submitted,p.actedLastRound]),submitted:game.submittedCount});
           if(signature===lastSignature)return;
           lastSignature=signature;
