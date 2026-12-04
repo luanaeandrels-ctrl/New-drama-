@@ -5748,12 +5748,10 @@
           <h4>${intent === 'criar' ? 'Criar uma sala' : 'Entrar em uma sala'}</h4>
           ${intent === 'entrar' ? `<div class="sb-room-code-entry"><input id="sbRoomCodeInput" type="text" inputmode="numeric" maxlength="6" placeholder="Digite o código de 6 números"><button type="button" class="btn-pill-gold" onclick="joinSequestroBiasRoomByCode()">Entrar pelo código</button></div>` : ''}
           <div id="sbPendingGameInvites" style="margin:10px 0;padding:10px;border-radius:10px;background:rgba(12,28,62,.7)">Carregando convites...</div>
-          <div class="sb-bias-category-grid">
-            ${categories.map(([key, label]) => `
-              <button type="button" class="sb-bias-category" onclick="selectSequestroBiasCategory('${intent}','${key}','${label}')">
-                <strong>${label}</strong>
-              </button>`).join('')}
-          </div>
+          <label for="sbBiasCategorySelect" class="sb-room-muted" style="display:block;margin:12px 0 6px">Categoria da sala</label>
+          <select id="sbBiasCategorySelect" class="form-control" onchange="selectSequestoBiasCategory(this.dataset.intent,this.value,this.options[this.selectedIndex].text)" data-intent="${intent}" style="width:100%;padding:12px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)">
+            <option value="" selected disabled>Escolha a categoria</option><option value="geral-misto">Geral / Misto</option><option value="atrizes-asiaticas">Atriz asiática</option><option value="atores-asiaticos">Ator asiático</option><option value="atrizes-ocidentais">Atriz ocidental</option><option value="atores-ocidentais">Ator ocidental</option><option value="asiaticos-minidrama">Asiáticos + minidramas</option>
+          </select>
           <div id="sequestroBiasCategoryResult" class="sb-bias-category-result">Selecione uma categoria.</div>
         </div>`;
       window.sbRenderPendingGameInvites?.();
@@ -6015,6 +6013,7 @@
         '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
       }[c]));
     }
+    function sbRoomCategoryLabel(category, miniDrama=false){ const labels={'geral-misto':'Geral / Misto','atrizes-asiaticas':'Atriz asiática','atores-asiaticos':'Ator asiático','atrizes-ocidentais':'Atriz ocidental','atores-ocidentais':'Ator ocidental','asiaticos-minidrama':'Asiáticos + minidramas'}; const base=labels[String(category||'')]||String(category||'Categoria'); return miniDrama&&!String(category||'').includes('minidrama')?base+' + minidramas':base; }
     function sbRoomPlayer() {
       const user = auth?.currentUser;
       if (!user) throw new Error('Entre na sua conta para usar as salas multiplayer.');
@@ -6075,7 +6074,7 @@
         const response = await fetch('./jogos/jogo-1/manifest.json', {cache:'no-store'});
         if (!response.ok) throw new Error('Manifesto não encontrado');
         const manifest = await response.json();
-        const categoryKeys = category === 'geral-misto' ? (manifest.generalCategories || ['atrizes-asiaticas','atores-asiaticos','atrizes-ocidentais','atores-ocidentais']) : [category];
+        const categoryKeys = category === 'geral-misto' ? (manifest.generalCategories || ['atrizes-asiaticas','atores-asiaticos','atrizes-ocidentais','atores-ocidentais']) : category === 'asiaticos-minidrama' ? ['atrizes-asiaticas','atores-asiaticos'] : [category];
         const entries = Array.isArray(manifest) ? manifest : categoryKeys.flatMap(key => (manifest.categories?.[key] || manifest[key] || []).map(entry => ({...entry,_category:key})));
         const loaded = await Promise.all(entries.filter(entry => includeMiniDrama || !sbIsMiniDramaEntry(entry))
           .map(async entry => {
@@ -6224,7 +6223,7 @@
       if(mode==='duo'&&![4,6,8,10,12,14].includes(maxPlayers)){alert('No modo em dupla, escolha 4, 6, 8, 10, 12 ou 14 participantes.');return;}
       const allowedCards=maxPlayers===2?[5,10]:maxPlayers===3?[5,7]:maxPlayers>=6&&maxPlayers<=20?[1,2,3,4,5]:[5];
       if(!allowedCards.includes(cardsPerPlayer)){alert('Quantidade de cartas inválida para esse número de participantes.');return;}
-      const includeMiniDrama = (category==='atores-asiaticos' || category==='atrizes-asiaticas' || category==='geral-misto') && !!document.getElementById('sbIncludeMiniDrama')?.checked;
+      const includeMiniDrama = category==='asiaticos-minidrama' || ((category==='atores-asiaticos' || category==='atrizes-asiaticas' || category==='geral-misto') && !!document.getElementById('sbIncludeMiniDrama')?.checked);
       let creationStage = 'validar participante';
       try {
         await window.ensureSherBlussGameHandle?.();
@@ -6401,7 +6400,7 @@
           });
           const historyRows=[...groupedHistory.values()].sort((a,b)=>b.round-a.round);
           const historyActionTypes=[['attack','is-history-red','Ataque'],['defense','is-history-blue','Defesa'],['denunciation','is-history-orange','Denúncia']];
-          const historyHtml='<section class="sb-mp-history" aria-label="Histórico de jogadas"><div class="sb-mp-history-list">'+(historyRows.length?historyRows.map(row=>'<div class="sb-mp-history-entry"><span class="sb-mp-history-name" title="'+esc(row.name)+'">'+esc(row.name)+'</span><div class="sb-mp-history-actions">'+historyActionTypes.map(([type,color,label])=>{const action=row.actions[type];const title=action?String(action.command||'')+' • '+label:'Sem '+label.toLowerCase();return '<span class="sb-mp-history-action '+(action?color:'is-history-grey')+'" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+(action?esc(String(action.target??'')):'')+'</span>';}).join('')+'</div></div>').join(''):'<div class="sb-mp-history-empty" aria-hidden="true"><span></span><span></span><span></span></div>')+'</div></section>';
+          const historyHtml=historyRows.length?'<section class="sb-mp-history" aria-label="Histórico de jogadas"><div class="sb-mp-history-list">'+historyRows.map(row=>'<div class="sb-mp-history-entry"><span class="sb-mp-history-name" title="'+esc(row.name)+'">'+esc(row.name)+'</span><div class="sb-mp-history-actions">'+historyActionTypes.map(([type,color,label])=>{const action=row.actions[type];const title=action?String(action.command||'')+' • '+label:'Sem '+label.toLowerCase();return '<span class="sb-mp-history-action '+(action?color:'is-history-grey')+'" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+(action?esc(String(action.target??'')):'')+'</span>';}).join('')+'</div></div>').join('')+'</div></section>':'';
           const signature=JSON.stringify({status:game.status,round:game.round,phase:game.phase,teamResult:game.teamResult,history:historyEntries,cards:cards.map(c=>[c.number,c.active,c.revealed,c.imageUrl]),participants:participants.map(p=>[p.id,p.name,p.teamId,p.numbers,p.active,p.submitted,p.actedLastRound]),submitted:game.submittedCount});
           if(signature===lastSignature)return;
           lastSignature=signature;
