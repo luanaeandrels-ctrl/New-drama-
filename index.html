@@ -6390,7 +6390,7 @@
           const allSent=Number(game.submittedCount||0)>=activeParticipantCount;
           const bottomName='';
           const hostControls=isHost?'<button type="button" style="background:'+(allSent?'#16a34a':'#6b7280')+';border-color:'+(allSent?'#15803d':'#6b7280')+';color:#fff;opacity:'+(allSent?'1':'.78')+';cursor:'+(allSent?'pointer':'not-allowed')+'" '+(allSent?'':'disabled')+' onclick="sbMpResolveRound(\''+esc(roomId)+'\')">'+(allSent?'Iniciar rodada':'Aguardando jogadas')+'</button>':'';
-          const currentRound=Number(game.round||0);const historyEntries=(Array.isArray(game.history)?game.history:[]).filter(entry=>Number(entry.round||0)===currentRound);
+          const currentRound=Number(game.round||0);const historyEntries=[...(Array.isArray(game.history)?game.history:[]),...(Array.isArray(game.pendingHistory)?game.pendingHistory:[])].filter(entry=>Number(entry.round||0)===currentRound);
           const groupedHistory=new Map();
           historyEntries.forEach(entry=>{
             const name=String(entry.participantName||'Participante');
