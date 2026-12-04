@@ -2932,7 +2932,31 @@
     .sb-room-screen:has(#sbMpBoard){padding-left:0!important;padding-right:0!important}
     #sbMpBoard{width:100%!important;margin-left:0!important;margin-right:0!important}
     #sbMpBoard .sb-mp-board{width:100%!important;margin-left:0!important;margin-right:0!important}
-  </style>
+  
+    /* Bloco 5 — histórico por jogada e mapa abaixo do link público. */
+    #sbLiveControls>#sbLivePrivateDetails{display:block!important;grid-column:1/-1!important;grid-row:7!important;min-width:0!important;width:100%!important;margin:8px 0 0!important}
+    #sbLivePrivateMapDetails{display:block!important;grid-column:1!important;grid-row:6!important;min-width:0!important;width:100%!important}
+    #sbLivePrivateMapDetails .sb-live-private-map{display:block!important;min-width:0!important;width:100%!important}
+    #sbLivePrivateDetails .sb-live-private-history-wrap{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;width:100%!important}
+    #sbLivePrivateDetails .sb-live-private-history{display:block!important;grid-column:auto!important;grid-row:auto!important;width:100%!important;min-width:0!important;padding:9px!important;border:1px solid rgba(120,169,232,.3)!important;border-radius:10px!important;background:rgba(7,17,39,.55)!important}
+    .sb-live-private-round{margin:0 0 9px!important;padding:7px!important;border:1px solid rgba(148,163,184,.16);border-radius:7px;background:rgba(255,255,255,.025)}
+    .sb-live-history-entry,.sb-mp-history-entry{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:5px 7px;margin:4px 0;border-left:3px solid currentColor;border-radius:4px;background:rgba(255,255,255,.035);font-size:11px;line-height:1.3}
+    .sb-live-history-command,.sb-mp-history-entry>span{font-weight:700}
+    .sb-live-history-result,.sb-mp-history-entry>small{font-size:10px;opacity:.95}
+    .is-history-red{color:#f87171!important}
+    .is-history-blue{color:#60a5fa!important}
+    .is-history-orange{color:#fbbf24!important}
+    .is-history-grey{color:#a1a1aa!important}
+    .sb-mp-history{width:100%;margin:10px 0;padding:9px;border:1px solid rgba(120,169,232,.3);border-radius:10px;background:rgba(7,17,39,.55)}
+    .sb-mp-history h4{margin:0 0 7px;color:#fbbf24;font-size:12px}
+    #sbLiveIndependentScreen #sbLiveControls>#sbLivePrivateDetails{display:block!important;grid-column:2/4!important;grid-row:10!important}
+    #sbLiveIndependentScreen #sbLivePrivateMapDetails{grid-column:2!important;grid-row:9!important}
+    @media(max-width:760px){
+      #sbLiveControls>#sbLivePrivateDetails{grid-column:2/4!important;grid-row:10!important}
+      #sbLivePrivateMapDetails{grid-column:2!important;grid-row:9!important}
+      .sb-live-history-entry,.sb-mp-history-entry{font-size:10px}
+    }
+</style>
 </head>
 
 <body class="notranslate">
@@ -4709,6 +4733,7 @@
                 <textarea id="sbLiveChatPaste" rows="1" aria-hidden="true" tabindex="-1" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0"></textarea>
                 <div id="sbLiveAdminStatus" role="status" style="margin-top:10px"></div>
                 <div id="sbLiveLinks" style="margin-top:10px"></div>
+                <div id="sbLivePrivateMapDetails" style="margin-top:8px"></div>
                 <div id="sbLiveControls" hidden style="margin-top:18px">
               <hr>
               <h4>Controle da partida</h4>
@@ -4856,7 +4881,9 @@
           const shown = numbers.length ? numbers.map(n=>String(n).padStart(2,'0')).join(' · ') : 'Sem cartas escolhidas';
           return `<div class="sb-live-private-person"><strong>${sbSafeText(name)}</strong><span>${sbSafeText(shown)}</span><button type="button" aria-label="Remover participante" title="Remover participante" onclick="sbLiveRemoveParticipant(${index})" style="margin-left:auto;flex:0 0 auto;border:0;background:transparent;color:#f4d28b;font-size:18px;line-height:1;cursor:pointer;padding:0 4px">×</button></div>`;
         }).join('');
-        details.innerHTML = `<div class="sb-live-private-layout"><section class="sb-live-private-map"><h4>Mapa privado de participantes</h4><div class="sb-live-private-people">${people || '<span>Adicione participantes para preencher o mapa.</span>'}</div></section><section class="sb-live-private-history"><h4>Histórico da rodada</h4><div><span>A partida ainda não começou.</span></div></section></div>`;
+        const mapDetails = document.getElementById('sbLivePrivateMapDetails');
+        if (mapDetails) mapDetails.innerHTML = `<section class="sb-live-private-map"><h4>Mapa privado de participantes</h4><div class="sb-live-private-people">${people || '<span>Adicione participantes para preencher o mapa.</span>'}</div></section>`;
+        details.innerHTML = `<section class="sb-live-private-history"><h4>Histórico das jogadas</h4><div><span>A partida ainda não começou.</span></div></section>`;
       }
       const textarea = document.getElementById('sbLiveChatPaste');
       if (textarea) textarea.value = list.slice(0,count).map(item => typeof item === 'string' ? item : item.name + (item.numbers?.length ? ' | ' + item.numbers.join(',') : '')).join('\\n');
@@ -5252,34 +5279,27 @@
         const resultNotices = roundResults.map(result => {
           const message = resultMessages[result.type];
           if (!message) return '';
-          const color = result.type === 'police-capture' ? '#ef4444' : result.type === 'thief-attack-success' ? '#f59e0b' : result.type === 'denunciation-correct' || result.type === 'denunciation-recovery' ? '#38bdf8' : '#a1a1aa';
+          const color = result.type === 'police-capture' ? '#60a5fa' : result.type === 'thief-attack-success' ? '#f87171' : result.type === 'denunciation-correct' || result.type === 'denunciation-recovery' ? '#fbbf24' : '#a1a1aa';
           return '<div style="padding:6px 9px;margin:4px 0;border-left:3px solid '+color+';background:rgba(255,255,255,.045);border-radius:5px;color:'+color+'">'+sbSafeText(message)+'</div>';
         }).filter(Boolean).join('');
-        const events = data.events || [];
+        const historyEntries = Array.isArray(data.history) ? data.history : [];
         const rounds = new Map();
-        events.forEach(event => {
-          const round = Number(event && typeof event === 'object' ? (event.round || event.roundNumber || data.round || 0) : data.round || 0);
+        historyEntries.forEach(entry => {
+          const round = Number(entry.round || 0);
           const roundLabel = round > 0 ? 'Rodada ' + round : 'Histórico';
           if (!rounds.has(roundLabel)) rounds.set(roundLabel, []);
-          let message = typeof event === 'string' ? event : String(event.message || event.text || '');
-          if (event && typeof event === 'object' && !message) {
-            const who = event.ownerName || event.playerName || event.participantName || event.name || '';
-            const source = event.source ?? event.from ?? event.cardNumber ?? '';
-            const target = event.target ?? event.to ?? '';
-            const action = event.action || event.type || '';
-            const symbol = /defen|protect/i.test(String(action)) ? '*' : /attack|ataque/i.test(String(action)) ? '#' : /denun/i.test(String(action)) ? '!' : '';
-            if (source !== '' && target !== '') message = (who ? who + ': ' : '') + source + ' > ' + target + (symbol ? ' ' + symbol : '');
-            else message = who || action || 'Jogada registrada';
-          }
-          const valid = !!(event && typeof event === 'object' && (event.valid === true || event.isValid === true || event.validated === true || String(event.status || event.result || '').toLowerCase() === 'valid'));
-          const statusColor = event?.statusLabel === 'SEQUESTRADO' ? 'is-sequestered' : event?.statusLabel === 'REALOCADO' ? 'is-reallocated' : event?.statusLabel === 'PRESO' ? 'is-captured' : '';
-          rounds.get(roundLabel).push({ message: message || 'Jogada registrada', valid, statusColor });
+          const colorClass = entry.resultType === 'thief-attack-success' ? 'is-history-red'
+            : entry.resultType === 'police-capture' ? 'is-history-blue'
+            : entry.resultType === 'correct-denunciation' ? 'is-history-orange' : 'is-history-grey';
+          rounds.get(roundLabel).push({participant:String(entry.participantName||'Participante'),command:String(entry.command||''),result:String(entry.resultLabel||'Jogada registrada'),colorClass});
         });
+        // O histórico novo usa registros individuais persistidos; eventos genéricos ficam fora desta lista.
         const history = Array.from(rounds.entries()).map(([label, lines]) =>
-          `<section class="sb-live-private-round"><strong>${sbSafeText(label)}</strong><div>${lines.map(line=>`<span class="sb-live-history-action${line.valid?' is-valid':''} ${line.statusColor||''}">${sbSafeText(line.message)}</span>`).join(' · ')}</div></section>`
+          `<section class="sb-live-private-round"><strong>${sbSafeText(label)}</strong>${lines.map(line=>`<div class="sb-live-history-entry ${line.colorClass}"><span class="sb-live-history-command">${sbSafeText(line.participant)} — ${sbSafeText(line.command)}</span><span class="sb-live-history-result">${sbSafeText(line.result)}</span></div>`).join('')}</section>`
         ).join('');
-        const participantList = participants.map(participant => `<li>${sbSafeText(participant.name || participant.id)}</li>`).join('');
-        details.innerHTML = `<div class="sb-live-private-layout">${resultNotices ? '<section class="sb-live-private-history"><h4>Resultados da rodada '+Number(data.round||0)+'</h4>'+resultNotices+'</section>' : ''}<section class="sb-live-private-map"><h4>Mapa privado de participantes e cartas</h4><div class="sb-live-private-people">${participantMap || '<span>Sem cartas registradas.</span>'}</div></section><section class="sb-live-private-history"><h4>Histórico da jogada</h4><div>${history || '<span>Sem jogadas ainda.</span>'}</div></section></div>`;
+        const mapDetails = document.getElementById('sbLivePrivateMapDetails');
+        if (mapDetails) mapDetails.innerHTML = `<section class="sb-live-private-map"><h4>Mapa privado de participantes e cartas</h4><div class="sb-live-private-people">${participantMap || '<span>Sem cartas registradas.</span>'}</div></section>`;
+        details.innerHTML = `<div class="sb-live-private-history-wrap">${resultNotices ? '<section class="sb-live-private-history"><h4>Resultados da rodada '+Number(data.round||0)+'</h4>'+resultNotices+'</section>' : ''}<section class="sb-live-private-history"><h4>Histórico das jogadas</h4><div>${history || '<span>As jogadas concluídas aparecerão aqui.</span>'}</div></section></div>`;
 
       } catch (error) {
         if (summary) summary.textContent = error.message || 'Não foi possível atualizar a partida.';
@@ -6252,13 +6272,15 @@
           const allSent=Number(game.submittedCount||0)>=activeParticipantCount;
           const bottomName='';
           const hostControls=isHost?'<button type="button" style="background:'+(allSent?'#16a34a':'#6b7280')+';border-color:'+(allSent?'#15803d':'#6b7280')+';color:#fff;opacity:'+(allSent?'1':'.78')+';cursor:'+(allSent?'pointer':'not-allowed')+'" '+(allSent?'':'disabled')+' onclick="sbMpResolveRound(\''+esc(roomId)+'\')">'+(allSent?'Iniciar rodada':'Aguardando jogadas')+'</button>':'';
-          const signature=JSON.stringify({status:game.status,round:game.round,phase:game.phase,teamResult:game.teamResult,cards:cards.map(c=>[c.number,c.active,c.revealed,c.imageUrl]),participants:participants.map(p=>[p.id,p.name,p.teamId,p.numbers,p.active,p.submitted,p.actedLastRound]),submitted:game.submittedCount});
+          const historyEntries=Array.isArray(game.history)?game.history:[];
+          const historyHtml='<section class="sb-mp-history"><h4>Histórico das jogadas</h4>'+(historyEntries.length?historyEntries.map(entry=>{const cls=entry.resultType==='thief-attack-success'?'is-history-red':entry.resultType==='police-capture'?'is-history-blue':entry.resultType==='correct-denunciation'?'is-history-orange':'is-history-grey';return '<div class="sb-mp-history-entry '+cls+'"><span>'+esc(entry.participantName||'Participante')+' — '+esc(entry.command||'')+'</span><small>'+esc(entry.resultLabel||'Jogada registrada')+'</small></div>';}).join(''):'<p>As jogadas concluídas aparecerão aqui.</p>')+'</section>';
+          const signature=JSON.stringify({status:game.status,round:game.round,phase:game.phase,teamResult:game.teamResult,history:historyEntries,cards:cards.map(c=>[c.number,c.active,c.revealed,c.imageUrl]),participants:participants.map(p=>[p.id,p.name,p.teamId,p.numbers,p.active,p.submitted,p.actedLastRound]),submitted:game.submittedCount});
           if(signature===lastSignature)return;
           lastSignature=signature;
           const scrollTop=board.querySelector('.sb-mp-cards')?.scrollTop||0;
           const focusInput=board.querySelector('#sbMpActionInput')===document.activeElement;
           const inputValue=board.querySelector('#sbMpActionInput')?.value||'';
-          board.innerHTML='<div class="sb-mp-board"><div class="sb-mp-top-players">'+topPlayers.map(playerHtml).join('')+'</div><aside class="sb-mp-side">'+left.map(playerHtml).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main></div>'+duoOutcome+'<div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 #, 07 > 11 *':'3 > 7 *, 2 > 5 #, 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+hostControls;
+          board.innerHTML='<div class="sb-mp-board"><div class="sb-mp-top-players">'+topPlayers.map(playerHtml).join('')+'</div><aside class="sb-mp-side">'+left.map(playerHtml).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main></div>'+duoOutcome+'<div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 #, 07 > 11 *':'3 > 7 *, 2 > 5 #, 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+hostControls+historyHtml;
           revealQueue.forEach(item=>{const el=board.querySelector('[data-sb-reveal-card="'+item.number+'"]');const img=el?.querySelector('img');if(!img)return;window.setTimeout(()=>{if(item.actorSrc)img.src=item.actorSrc;},650);window.setTimeout(()=>{if(!item.keepActor)img.src=item.backSrc;if(item.removeAfter)el?.remove();else el?.classList.remove('is-revealing');},1950);});
           const mpRevealKey=String(game.round||0)+':'+JSON.stringify(reveals.map(r=>[r.cardNumber,r.resultType]));
           if(reveals.length&&mpRevealKey!==window.__sbMpAnimatedRound){

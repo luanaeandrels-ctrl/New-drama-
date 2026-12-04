@@ -158,6 +158,7 @@ function publicState(game) {
       statusLabel: c.statusLabel || null,
       active: c.active, marked: p.marked.includes(c.number), artistCategory: c.artistCategory || null,
       ownerActedLastRound: (p.lastRoundParticipantIds || []).includes(c.ownerId) })),
+    history: isMultiplayer ? (p.history || []) : undefined,
     roundResults: p.roundResults || [], events: p.events.slice(-8), ranking: p.ranking || null,
     reveals: p.lastRevealAt && Date.now()-Number(p.lastRevealAt)<9000 ? (p.lastReveals||[]).map(r=>{const c=p.cards.find(x=>x.number===Number(r.cardNumber));return {...r,imageUrl:r.showActor&&c?c.imageUrl:null,artistCategory:c?.artistCategory||null};}) : []
   };
@@ -281,7 +282,7 @@ async function createLive(request, env) {
   const cards = makeCards(participants, cardsEach);
   const roles = assignRoles(cards);
   const roomId = id();
-  const priv = { participants, cards, roles, round: 0, phase: 'normal', marked: [], events: ['Painel da Live criado.'], ranking: null, lastActions: [], roundResults: [], cardsPerPlayer: cardsEach, lastReveals: [], lastRevealAt: 0 };
+  const priv = { participants, cards, roles, round: 0, phase: 'normal', marked: [], events: ['Painel da Live criado.'], ranking: null, lastActions: [], roundResults: [], history: [], cardsPerPlayer: cardsEach, lastReveals: [], lastRevealAt: 0 };
   const game = { roomId, status: 'waiting', private: priv };
   const pub = publicState(game);
   await env.DB.prepare(`INSERT INTO games(room_id,mode,status,host_uid,participant_count,chat_text,public_state,private_state)
@@ -612,7 +613,7 @@ async function startFirestoreRoom(request, env, roomId) {
   cards.sort((a,b) => a.number-b.number);
   const teamByOwner = mode === 'duo' ? Object.fromEntries(players.map(p=>[p.uid,p.teamId])) : null;
   const roles = assignRoles(cards, teamByOwner);
-  const priv = { mode, teams, teamResult:null, participants: players.map(p => ({ id:p.uid, name:p.publicHandle||'@participante', teamId:p.teamId||null, active:true, connected:true, lastSeenAt:Date.now() })), cards, roles, round:0, phase:'normal', marked:[], events:['Partida multiplayer iniciada.'], ranking:null, lastActions:[], pendingActions:{}, lastRoundParticipantIds:[], hostUid:user.sub, publicHandleMode:true };
+  const priv = { mode, teams, teamResult:null, participants: players.map(p => ({ id:p.uid, name:p.publicHandle||'@participante', teamId:p.teamId||null, active:true, connected:true, lastSeenAt:Date.now() })), cards, roles, round:0, phase:'normal', marked:[], events:['Partida multiplayer iniciada.'], ranking:null, lastActions:[], history:[], pendingActions:{}, lastRoundParticipantIds:[], hostUid:user.sub, publicHandleMode:true };
   const game = { roomId, status:'active', private:priv };
   const pub = publicState(game);
   try {
@@ -811,6 +812,31 @@ async function processRound(game, env, roomId, lines, actorUid) {
     p.events.push('O ladrão eliminou uma vítima e escapou. Partida encerrada.');
     for (const c of p.cards) if (!c.revealed) { c.revealed = true; c.revealedRole = roles[c.number]; }
   }
+  const historyRound = Number(p.round || 0);
+  const roundHistory = actions.map(action => {
+    const sourceCard = p.cards.find(card => Number(card.number) === Number(action.source));
+    const owner = p.participants.find(person => person.id === sourceCard?.ownerId);
+    const type = String(action.type || '');
+    const symbol = type === 'attack' ? '#' : type === 'defense' ? '*' : '!';
+    let resultType = 'no-effect';
+    let resultLabel = 'Sem efeito nesta rodada';
+    if (type === 'denunciation' && correctReports.some(report => Number(report.source) === Number(action.source) && Number(report.target) === Number(action.target))) {
+      resultType = 'correct-denunciation';
+      resultLabel = 'Denúncia correta';
+    } else if (type === 'attack' && Number(action.source) === Number(thiefCard.number)) {
+      if (captured && Number(action.target) === Number(policeCard.number)) {
+        resultType = 'police-capture';
+        resultLabel = 'Policial capturou o ladrão';
+      } else if (eliminatedVictim !== null && Number(eliminatedVictim) === Number(action.target)) {
+        resultType = 'thief-attack-success';
+        resultLabel = 'Ataque bem-sucedido — carta sequestrada';
+      } else if (protectedNo !== null && Number(action.target) === Number(protectedNo)) {
+        resultLabel = 'Ataque bloqueado pela defesa';
+      }
+    }
+    return {round:historyRound,participantName:String(sourceCard?.ownerName || owner?.name || 'Participante'),source:Number(action.source),target:Number(action.target),actionType:type,symbol,command:Number(action.source)+' > '+Number(action.target)+' '+symbol,resultType,resultLabel};
+  });
+  p.history = [...(Array.isArray(p.history) ? p.history : []), ...roundHistory];
   p.lastReveals=reveals;p.lastRevealAt=Date.now();p.lastRevealRound=p.round;
   const remaining = p.cards.filter(c => c.active).length;
   if (game.status !== 'finished' && remaining === 4) { p.phase = 'final'; p.events.push('Fase final iniciada: restam quatro cartas.'); }
@@ -923,7 +949,7 @@ export default {
           }
           return json({ ok: true, cardNumber, revealed: true, public: publicState(game) });
         }
-        return json({ ok: true, ...publicState(game), participants: game.private.participants, roles: game.private.roles, events: game.private.events, lastActions: game.private.lastActions, adminCards: game.private.cards.slice().sort((a,b)=>Number(a.number)-Number(b.number)).map(c => ({ number: c.number, ownerId: c.ownerId, ownerName: c.ownerName, imageUrl: c.imageUrl, back: c.back, active: c.active, revealed: c.revealed, revealedRole: c.revealedRole, statusLabel: c.statusLabel || null })) });
+        return json({ ok: true, ...publicState(game), participants: game.private.participants, roles: game.private.roles, events: game.private.events, lastActions: game.private.lastActions, history: game.private.history || [], adminCards: game.private.cards.slice().sort((a,b)=>Number(a.number)-Number(b.number)).map(c => ({ number: c.number, ownerId: c.ownerId, ownerName: c.ownerName, imageUrl: c.imageUrl, back: c.back, active: c.active, revealed: c.revealed, revealedRole: c.revealedRole, statusLabel: c.statusLabel || null })) });
       }
       const closeLive = path.match(/^\/api\/sequestro-bias\/live\/([A-Z0-9]+)\/close$/i);
       if (closeLive && request.method === 'POST') {
@@ -943,7 +969,7 @@ export default {
         const game = await adminGame(request, env, reset[1]);
         if (game.status === 'closed') return fail('Esta sala foi encerrada e não pode ser reiniciada.');
         const p = game.private;
-        p.cards = makeCards(p.participants,p.cardsPerPlayer||5); p.roles = assignRoles(p.cards); p.round = 0; p.phase = 'normal'; p.marked = []; p.events = ['Partida reiniciada.']; p.ranking = null; p.lastActions = []; p.lastCorrectReporter = null; p.lastCorrectReporterOwner=null;p.lastReveals=[];p.lastRevealAt=0;p.stolenCardsByOwner={};
+        p.cards = makeCards(p.participants,p.cardsPerPlayer||5); p.roles = assignRoles(p.cards); p.round = 0; p.phase = 'normal'; p.marked = []; p.events = ['Partida reiniciada.']; p.ranking = null; p.lastActions = []; p.history = []; p.lastCorrectReporter = null; p.lastCorrectReporterOwner=null;p.lastReveals=[];p.lastRevealAt=0;p.stolenCardsByOwner={};
         game.status = 'waiting'; await saveGame(env, game); return json({ ok: true, message: 'Partida reiniciada.' });
       }
       return fail('Rota não encontrada.', 404);
