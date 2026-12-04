@@ -1774,7 +1774,20 @@
     #sbMpBoard .sb-mp-chatbar-send{flex:0 0 38px;width:38px;height:38px;border:0;border-left:1px solid var(--gold-border);background:transparent;color:var(--gold-accent);font-size:23px;display:flex;align-items:center;justify-content:center}
     #sbMpBoard .sb-mp-chatbar-status{position:fixed;bottom:calc(58px + env(safe-area-inset-bottom));left:10px;right:10px;z-index:99;padding:4px 8px;border-radius:8px;background:rgba(10,12,25,.82);color:var(--text-main,#fff);font-size:11px;pointer-events:none}
     #sbMpBoard .sb-mp-chatbar-status:empty{display:none}
-    @media(max-width:520px){#sbMpBoard{width:calc(100% + 24px);margin-left:-12px;margin-right:-12px;padding-bottom:calc(76px + env(safe-area-inset-bottom))}#sbMpBoard .sb-mp-board{grid-template-columns:minmax(22px,.42fr) minmax(0,3fr) minmax(22px,.42fr);gap:4px}#sbMpBoard .sb-mp-player{font-size:9px;padding:3px 1px}#sbMpBoard .sb-mp-cards{max-height:calc(100dvh - 135px)}#sbMpBoard .sb-mp-chatbar{padding:6px 8px;gap:5px}#sbMpBoard .sb-mp-chatbar-name{font-size:10px;max-width:25%}#sbMpBoard #sbMpActionInput{font-size:14px}}
+    #sbMpBoard .sb-mp-my-numbers{display:none}
+    @media(max-width:520px){
+      #sbMpBoard{width:calc(100% + 24px);margin-left:-12px;margin-right:-12px;padding-top:76px;padding-bottom:calc(150px + env(safe-area-inset-bottom));}
+      #sbMpBoard .sb-mp-board{grid-template-columns:minmax(22px,.42fr) minmax(0,3fr) minmax(22px,.42fr);gap:4px}
+      #sbMpBoard .sb-mp-player{font-size:9px;padding:3px 1px}
+      #sbMpBoard .sb-mp-cards{max-height:calc(100dvh - 245px);min-height:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y;padding-bottom:12px}
+      #sbMpBoard .sb-mp-chatbar{padding:6px 8px;gap:5px}
+      #sbMpBoard .sb-mp-chatbar-name{font-size:10px;max-width:25%}
+      #sbMpBoard #sbMpActionInput{font-size:14px}
+      #sbMpBoard .sb-mp-my-numbers{position:fixed;left:10px;right:10px;bottom:calc(58px + env(safe-area-inset-bottom));z-index:101;display:flex;align-items:center;gap:8px;min-height:34px;padding:5px 9px;border:1px solid var(--gold-border);border-radius:9px;background:rgba(10,18,38,.96);color:var(--text-main,#fff);box-shadow:0 -2px 12px rgba(0,0,0,.22);font-size:11px;line-height:1.25}
+      #sbMpBoard .sb-mp-my-numbers strong{flex:0 0 auto;color:var(--gold-accent);font-size:9px;letter-spacing:.35px}
+      #sbMpBoard .sb-mp-my-numbers span{min-width:0;overflow-wrap:anywhere}
+      #sbMpBoard .sb-mp-chatbar-status{bottom:calc(98px + env(safe-area-inset-bottom))}
+    }
 
     .sb-live-admin-columns{display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);gap:clamp(6px,1.5vw,12px);align-items:start;margin:14px 0;min-width:0}
     .sb-live-participants-column{min-width:0;max-width:100%;overflow-wrap:anywhere;padding:clamp(6px,1.3vw,12px);border:1px solid rgba(120,169,232,.38);border-radius:14px;background:rgba(9,24,56,.72);color:#f8fafc}
@@ -6280,7 +6293,8 @@
           const scrollTop=board.querySelector('.sb-mp-cards')?.scrollTop||0;
           const focusInput=board.querySelector('#sbMpActionInput')===document.activeElement;
           const inputValue=board.querySelector('#sbMpActionInput')?.value||'';
-          board.innerHTML='<div class="sb-mp-board"><div class="sb-mp-top-players">'+topPlayers.map(playerHtml).join('')+'</div><aside class="sb-mp-side">'+left.map(playerHtml).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main></div>'+duoOutcome+'<div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 #, 07 > 11 *':'3 > 7 *, 2 > 5 #, 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+hostControls+historyHtml;
+          const myNumbersHtml=me&&Array.isArray(me.numbers)?'<div class="sb-mp-my-numbers"><strong>SEUS NÚMEROS</strong><span>'+esc(me.numbers.join(' · '))+'</span></div>':'';
+          board.innerHTML='<div class="sb-mp-board"><div class="sb-mp-top-players">'+topPlayers.map(playerHtml).join('')+'</div><aside class="sb-mp-side">'+left.map(playerHtml).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main></div>'+duoOutcome+myNumbersHtml+'<div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 #, 07 > 11 *':'3 > 7 *, 2 > 5 #, 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+hostControls+historyHtml;
           revealQueue.forEach(item=>{const el=board.querySelector('[data-sb-reveal-card="'+item.number+'"]');const img=el?.querySelector('img');if(!img)return;window.setTimeout(()=>{if(item.actorSrc)img.src=item.actorSrc;},650);window.setTimeout(()=>{if(!item.keepActor)img.src=item.backSrc;if(item.removeAfter)el?.remove();else el?.classList.remove('is-revealing');},1950);});
           const mpRevealKey=String(game.round||0)+':'+JSON.stringify(reveals.map(r=>[r.cardNumber,r.resultType]));
           if(reveals.length&&mpRevealKey!==window.__sbMpAnimatedRound){
