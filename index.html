@@ -3356,6 +3356,22 @@
   }
 }
 </style>
+
+<style id="sb-live-pocket-three-column-stability">
+/* LIVE admin: o redimensionamento da Pocket não recalcula nem elimina as três colunas. */
+@media(min-width:761px){
+  #sbLiveIndependentScreen .sb-live-admin-columns{
+    display:grid!important;
+    grid-template-columns:minmax(0,.9fr) minmax(0,1fr) minmax(0,1fr)!important;
+  }
+  #sbLiveIndependentScreen .sb-live-admin-columns>.sb-live-pocket{
+    grid-column:1!important;grid-row:1 / span 30!important;
+    min-width:220px!important;max-width:none!important;
+    box-sizing:border-box!important;align-self:start!important;
+    z-index:5!important;
+  }
+}
+</style>
 </head>
 
 <body class="notranslate">
@@ -5633,7 +5649,7 @@
           grid.style.gridTemplateColumns='repeat('+columns+',minmax(0,1fr))';
           applyLivePocketWindowBounds();
           grid.innerHTML = cards.length ? cards.map(card => {
-            const source = card.revealed && card.imageUrl ? card.imageUrl : (card.back || './jogos/jogo-1/verso1.png');
+            const source = card.imageUrl || card.back || './jogos/jogo-1/verso1.png';
             const artist = window.__sbLiveArtistByUrl?.[card.imageUrl] || (card.imageUrl ? decodeURIComponent(card.imageUrl.split('/').pop()).replace(/\.(?:jpe?g|png|webp)$/i,'').replace(/[_-]+/g,' ') : 'Nome não disponível');
             const role = roles[card.number] || roles[String(card.number)] || '';
             const roleStyle = role === 'police' ? 'border:2px solid #38bdf8' : role === 'thief' ? 'border:2px solid #fb4b5f' : '';
