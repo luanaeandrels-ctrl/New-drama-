@@ -5778,12 +5778,27 @@
           ${intent === 'entrar' ? `<div class="sb-room-code-entry"><input id="sbRoomCodeInput" type="text" inputmode="numeric" maxlength="6" placeholder="Digite o código de 6 números"><button type="button" class="btn-pill-gold" onclick="joinSequestroBiasRoomByCode()">Entrar pelo código</button></div>` : ''}
           <div id="sbPendingGameInvites" style="margin:10px 0;padding:10px;border-radius:10px;background:rgba(12,28,62,.7)">Carregando convites...</div>
           <label for="sbBiasCategorySelect" class="sb-room-muted" style="display:block;margin:12px 0 6px">Categoria da sala</label>
-          <select id="sbBiasCategorySelect" class="form-control" onchange="selectSequestroBiasCategory(this.dataset.intent,this.value,this.options[this.selectedIndex].text)" data-intent="${intent}" style="width:100%;padding:12px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)">
-            <option value="" selected disabled>Escolha a categoria</option><option value="geral-misto">Geral / Misto</option><option value="atrizes-asiaticas">Atrizes asiáticas</option><option value="atores-asiaticos">Atores asiáticos</option><option value="atrizes-ocidentais">Atriz ocidental</option><option value="atores-ocidentais">Ator ocidental</option><option value="asiaticos-minidrama">Asiáticos + minidramas</option>
-          </select>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap;max-width:100%">
+            <select id="sbBiasCategorySelect" class="form-control" onchange="selectSequestroBiasCategory(this.dataset.intent,this.value,this.options[this.selectedIndex].text)" data-intent="${intent}" style="width:${intent === 'criar' ? 'min(58%,260px)' : 'min(100%,320px)'};min-width:0;padding:9px 10px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5);font-size:12px">
+              <option value="" selected disabled>Escolha a categoria</option><option value="geral-misto">Geral</option><option value="atrizes-asiaticas">Atriz asiática</option><option value="atores-asiaticos">Ator asiático</option><option value="atrizes-ocidentais">Atriz ocidental</option><option value="atores-ocidentais">Ator ocidental</option>
+            </select>
+            ${intent === 'criar' ? '<button type="button" class="btn-pill-gold" style="white-space:nowrap;flex:0 0 auto" onclick="sbCreateRoomFromSelectedCategory()">Criar partida</button>' : ''}
+          </div>
           <div id="sequestroBiasCategoryResult" class="sb-bias-category-result">Selecione uma categoria.</div>
         </div>`;
       window.sbRenderPendingGameInvites?.();
+    };
+
+    window.sbCreateRoomFromSelectedCategory = function() {
+      const select=document.getElementById('sbBiasCategorySelect');
+      const category=String(select?.value||'');
+      const label=String(select?.options?.[select.selectedIndex]?.text||'');
+      if(!category){alert('Escolha a categoria da partida primeiro.');return;}
+      if(!document.getElementById('sbRoomMode')){
+        window.selectSequestroBiasCategory('criar',category,label);
+        return;
+      }
+      window.createSequestroBiasLocalRoom(category,label);
     };
 
     window.joinSequestroBiasRoomByCode = async function() {
@@ -6198,7 +6213,6 @@
           <select id="sbRoomCardsPerPlayer" class="form-control" style="width:100%;max-width:260px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)">
             <option value="1">1 carta cada</option><option value="2">2 cartas cada</option><option value="3">3 cartas cada</option><option value="4">4 cartas cada</option><option value="5" selected>5 cartas cada</option><option value="7">7 cartas cada</option><option value="10">10 cartas cada</option>
           </select>${miniChoice}
-          <div class="sb-bias-actions"><button type="button" class="btn-pill-gold" onclick="createSequestroBiasLocalRoom('${category}','${sbSafeText(label)}')">Criar sala</button></div>
           <p class="sb-room-muted">A sala terá de 2 a 20 participantes no modo individual. Com 2, escolha 5 ou 10 cartas; com 3, 5 ou 7; com 6 a 9, a quantidade ajusta para 5, 4, 3 ou 2; com 10 a 20, escolha de 1 a 5 cartas por participante. O modo em dupla continua limitado a 14 participantes.</p>`;
       } else {
         result.innerHTML = `<strong>${sbSafeText(label)}</strong><p>Buscando salas no Firestore...</p>`;
