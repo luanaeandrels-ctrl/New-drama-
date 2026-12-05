@@ -5936,13 +5936,13 @@
           #sbLivePublicRoot #sbLivePublicLeft .sb-live-public-player,#sbLivePublicRoot #sbLivePublicLeft .sb-live-public-player.is-horizontal{flex:0 0 40px!important;width:20px!important;height:40px!important;min-width:20px!important;min-height:40px!important;max-width:20px!important;max-height:40px!important}
           #sbLivePublicRoot .sb-live-public-player.is-active{background:var(--sb-player-color)!important;box-shadow:0 0 4px var(--sb-player-color),0 0 9px var(--sb-player-color)!important;border-color:var(--sb-player-color)!important}
           #sbLivePublicRoot .sb-live-public-player.is-empty{border-color:var(--sb-player-color)!important;background:transparent!important;box-shadow:none!important}
-          #sbLivePublicRoot .sb-live-public-dot,#sbLivePublicRoot .sb-live-public-name,#sbLivePublicRoot .sb-live-public-numbers{display:none!important}
+          #sbLivePublicRoot .sb-live-public-dot,#sbLivePublicRoot .sb-live-public-numbers{display:none!important}#sbLivePublicRoot .sb-live-public-name{display:block!important;position:static!important;width:100%!important;max-width:100%!important;margin:0!important;padding:0!important;font-size:5px!important;font-weight:800!important;line-height:1!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important;color:var(--sb-player-color)!important;text-align:center!important}#sbLivePublicRoot #sbLivePublicLeft .sb-live-public-name{writing-mode:vertical-rl!important;text-orientation:mixed!important;width:100%!important;height:100%!important;max-height:100%!important;font-size:6px!important;line-height:1!important;white-space:normal!important;overflow:hidden!important;}
           #sbLivePublicRoot .sb-live-public-card img{width:100%!important;height:100%!important;object-fit:cover!important}
         }
 `;
       document.head.appendChild(style);
       // Mesma paleta e ordem de cores do multiplayer.
-      const colorSet=['#f472b6','#60a5fa','#a78bfa','#34d399','#fbbf24','#fb7185','#22d3ee','#c084fc','#a3e635','#f97316','#818cf8','#2dd4bf'];
+      const colorSet=['#f472b6','#60a5fa','#a78bfa','#34d399','#fbbf24','#fb7185','#22d3ee','#c084fc','#a3e635','#f97316','#818cf8','#2dd4bf','#e879f9','#84cc16','#f43f5e','#38bdf8','#d97706','#14b8a6','#e5e7eb','#be123c'];
       const colorForName=name=>colorSet[0];
       const safe=value=>sbSafeText(value);
       const previouslyRevealed=new Set();
@@ -5982,7 +5982,7 @@
           const top=document.querySelector('#sbLivePublicRoot .sb-live-public-head');
           if(left)left.innerHTML='';
           if(top)top.innerHTML='';
-          const playerHTML=p=>`<div class="sb-live-public-player${p.isEmpty?' is-empty':p.active?' is-active':' is-out'}" style="--sb-player-color:${p.color}" title="${safe(p.isEmpty?'':p.name)}"></div>`;
+          const playerHTML=p=>`<div class="sb-live-public-player${p.isEmpty?' is-empty':p.active?' is-active':' is-out'}" style="--sb-player-color:${p.color}" title="${safe(p.isEmpty?'':p.name)}">${p.isEmpty?'':`<span class="sb-live-public-name">${safe(p.name)}</span>`}</div>`;
           const portrait=window.matchMedia('(max-aspect-ratio:4/3)').matches;
           const rows=Math.max(1,Math.ceil(cards.length/5));
           const scale=Math.max(.4,Math.min(1,requestedSize/100));
