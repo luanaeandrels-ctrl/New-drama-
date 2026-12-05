@@ -6870,8 +6870,8 @@
           if(game.status==='closed'){setDoc(sbRoomPath(roomId),{status:'closed',closedAt:serverTimestamp()},{merge:true}).catch(()=>{});result.innerHTML='<section class="sb-room-screen"><p class="sb-room-muted">Esta sala foi encerrada após 30 minutos sem presença.</p><button type="button" class="btn-pill-gold" onclick="showSequestroBiasLobby(\'entrar\')">Voltar às salas</button></section>';if(sbMultiplayerGamePollTimer){clearInterval(sbMultiplayerGamePollTimer);sbMultiplayerGamePollTimer=null;}return;}
           const participants=(game.participants||[]);
           const mobileMpSlots=window.matchMedia('(max-width:520px)').matches;
-          const participantSlots=Array.from({length:mobileMpSlots?21:15},(_,i)=>participants[i]||({id:'__sb_mp_empty_'+i,name:'',numbers:[],active:false,isEmpty:true}));
-          const cornerPlayer=participantSlots[0],topPlayers=participantSlots.slice(1,mobileMpSlots?8:8),left=participantSlots.slice(mobileMpSlots?8:8,mobileMpSlots?20:15);
+          const participantSlots=Array.from({length:mobileMpSlots?21:20},(_,i)=>participants[i]||({id:'__sb_mp_empty_'+i,name:'',numbers:[],active:false,isEmpty:true}));
+          const cornerPlayer=participantSlots[0],topPlayers=participantSlots.slice(1,mobileMpSlots?8:10),left=participantSlots.slice(mobileMpSlots?8:10,mobileMpSlots?20:20);
           const me=participants.find(p=>p.id===player.id);
           const others=participants.filter(p=>p.id!==player.id);
           const allCards=(game.cards||[]).slice().sort((a,b)=>a.number-b.number);
@@ -13333,6 +13333,132 @@
 .sb-mp-role-card:nth-child(2) img{--role-color:#ef4444}
 .sb-mp-role-card:nth-child(3) img{--role-color:#eab308}
 @media(max-width:520px){.sb-mp-role-guide{gap:7px}.sb-mp-role-card{width:72px;font-size:8px}.sb-mp-role-card img{width:44px;height:58px}}
+</style>
+
+<style id="sb-mp-desktop-match-live-public-layout">
+@media(min-width:761px){
+  /* Tela de partida limpa: sem faixa/título SherBluss; mantém os botões de saída. */
+  #fullGameStageOverlay:has(#sbMpBoard) .full-game-topbar{
+    min-height:0!important;height:34px!important;padding:2px 10px!important;
+    background:transparent!important;border:0!important;box-shadow:none!important;
+  }
+  #fullGameStageOverlay:has(#sbMpBoard) #fullGameStageTitle{display:none!important}
+  #fullGameStageOverlay:has(#sbMpBoard) #fullGameMountBody{
+    width:100%!important;min-height:0!important;height:auto!important;
+    flex:1 0 auto!important;padding:0!important;margin:0!important;
+  }
+  #fullGameStageOverlay:has(#sbMpBoard){overflow-x:hidden!important;overflow-y:auto!important}
+  #sequestroBiasCategoryResult.sb-mp-board-only{
+    width:100%!important;max-width:none!important;margin:0!important;padding:0!important;
+    border:0!important;border-radius:0!important;background:transparent!important;
+  }
+  #sbMpBoard.sb-mp-board-only{
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;
+    width:100%!important;max-width:none!important;min-height:0!important;
+    margin:0!important;padding:0 0 100px!important;gap:0!important;box-sizing:border-box!important;
+  }
+  #sbMpBoard.sb-mp-board-only>.sb-mp-board{
+    display:grid!important;grid-template-columns:20px minmax(0,1fr)!important;
+    grid-template-rows:20px auto!important;grid-template-areas:"corner top" "side cards"!important;
+    align-items:start!important;gap:0!important;width:100%!important;margin:0!important;padding:0!important;
+    min-width:0!important;overflow:visible!important;
+  }
+  #sbMpBoard.sb-mp-board-only .sb-mp-corner{grid-area:corner!important;width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important}
+  #sbMpBoard.sb-mp-board-only .sb-mp-top-players{
+    grid-area:top!important;display:flex!important;flex-wrap:nowrap!important;align-items:stretch!important;
+    justify-content:flex-start!important;gap:0!important;width:100%!important;height:20px!important;
+    min-width:0!important;overflow:hidden!important;padding:0!important;margin:0!important;
+  }
+  #sbMpBoard.sb-mp-board-only .sb-mp-side{
+    grid-area:side!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;
+    justify-content:flex-start!important;gap:0!important;width:20px!important;min-width:20px!important;
+    margin:0!important;padding:0!important;overflow:hidden!important;
+  }
+  #sbMpBoard.sb-mp-board-only .sb-mp-corner .sb-mp-player,
+  #sbMpBoard.sb-mp-board-only .sb-mp-top-players .sb-mp-player{
+    box-sizing:border-box!important;display:flex!important;flex:0 0 60px!important;
+    width:60px!important;min-width:60px!important;max-width:60px!important;
+    height:20px!important;min-height:20px!important;max-height:20px!important;
+    align-items:center!important;justify-content:center!important;padding:0 2px!important;
+    margin:0!important;border-radius:0!important;overflow:hidden!important;
+    background:#080a12!important;color:#fff!important;
+  }
+  #sbMpBoard.sb-mp-board-only .sb-mp-side .sb-mp-player{
+    box-sizing:border-box!important;display:flex!important;flex:0 0 60px!important;
+    width:20px!important;min-width:20px!important;max-width:20px!important;
+    height:60px!important;min-height:60px!important;max-height:60px!important;
+    align-items:center!important;justify-content:center!important;padding:0!important;
+    margin:0!important;border-radius:0!important;overflow:hidden!important;
+    background:#080a12!important;color:#fff!important;
+  }
+  #sbMpBoard.sb-mp-board-only .sb-mp-player-handle{
+    display:block!important;width:56px!important;max-width:56px!important;height:12px!important;
+    margin:0!important;padding:0!important;color:#fff!important;background:#080a12!important;
+    font-size:8px!important;line-height:12px!important;font-weight:800!important;
+    text-align:center!important;white-space:nowrap!important;text-overflow:ellipsis!important;
+    overflow:hidden!important;transform:rotate(-90deg)!important;transform-origin:center center!important;
+  }
+  #sbMpBoard.sb-mp-board-only .sb-mp-corner .sb-mp-player-handle,
+  #sbMpBoard.sb-mp-board-only .sb-mp-top-players .sb-mp-player-handle{
+    width:56px!important;max-width:56px!important;height:12px!important;
+    transform:none!important;white-space:nowrap!important;
+  }
+  #sbMpBoard.sb-mp-board-only .sb-mp-player-dot,
+  #sbMpBoard.sb-mp-board-only .sb-mp-player-numbers{display:none!important}
+  #sbMpBoard.sb-mp-board-only .sb-mp-player.is-empty{opacity:1!important;background:transparent!important}
+  #sbMpBoard.sb-mp-board-only .sb-mp-player.is-empty .sb-mp-player-handle{display:none!important}
+  #sbMpBoard.sb-mp-board-only .sb-mp-center{
+    grid-area:cards!important;min-width:0!important;width:100%!important;
+    margin:0!important;padding:0!important;overflow:visible!important;
+  }
+  #sbMpBoard.sb-mp-board-only .sb-mp-cards{
+    display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
+    grid-auto-flow:row!important;grid-auto-rows:auto!important;gap:2px!important;
+    width:100%!important;max-width:none!important;min-width:0!important;
+    max-height:none!important;height:auto!important;min-height:0!important;
+    margin:0!important;padding:0!important;overflow:visible!important;
+    align-content:start!important;justify-content:stretch!important;
+  }
+  #sbMpBoard.sb-mp-board-only .sb-mp-card{
+    display:block!important;width:100%!important;max-width:none!important;max-height:none!important;
+    min-width:0!important;height:auto!important;aspect-ratio:2/3!important;
+    justify-self:stretch!important;border-radius:0!important;box-sizing:border-box!important;
+  }
+  #sbMpBoard.sb-mp-board-only .sb-mp-card img{width:100%!important;height:100%!important;object-fit:cover!important}
+  #sbMpBoard.sb-mp-board-only>.sb-mp-player-panel{display:flex!important;flex-direction:column!important;gap:6px!important;margin:6px 0!important;padding:0!important;background:transparent!important;border:0!important}
+  #sbMpBoard.sb-mp-board-only .sb-mp-my-numbers{
+    display:flex!important;position:fixed!important;left:10px!important;right:10px!important;
+    bottom:calc(58px + env(safe-area-inset-bottom))!important;z-index:101!important;
+    align-items:center!important;gap:8px!important;min-height:34px!important;padding:5px 9px!important;
+    border:1px solid var(--gold-border)!important;border-radius:9px!important;
+    background:rgba(10,18,38,.96)!important;color:#fff!important;font-size:11px!important;
+  }
+  #sbMpBoard.sb-mp-board-only .sb-mp-my-numbers strong{flex:0 0 auto!important;color:var(--gold-accent)!important;font-size:9px!important}
+  #sbMpBoard.sb-mp-board-only .sb-mp-my-numbers span{min-width:0!important;overflow-wrap:anywhere!important}
+  #sbMpBoard.sb-mp-board-only>.sb-mp-chatbar{
+    position:fixed!important;left:0!important;right:0!important;bottom:env(safe-area-inset-bottom)!important;
+    z-index:100!important;display:flex!important;align-items:center!important;gap:8px!important;
+    width:100%!important;margin:0!important;padding:8px 10px!important;
+    background:color-mix(in srgb,var(--gold-accent) 22%,#101426)!important;
+    border:1px solid var(--gold-border)!important;border-radius:18px 18px 0 0!important;
+    box-shadow:0 -5px 20px rgba(0,0,0,.24)!important;box-sizing:border-box!important;
+  }
+  #sbMpBoard.sb-mp-board-only .sb-mp-chatbar-name{flex:0 0 auto!important;max-width:27%!important}
+  #sbMpBoard.sb-mp-board-only #sbMpActionInput{flex:1!important;min-width:0!important;width:100%!important;min-height:36px!important;max-height:112px!important}
+  #sbMpBoard.sb-mp-board-only .sb-mp-chatbar-send{flex:0 0 38px!important;width:38px!important;height:38px!important}
+  #sbMpBoard.sb-mp-board-only>.sb-mp-chatbar-status{
+    position:fixed!important;left:10px!important;right:10px!important;
+    bottom:calc(58px + env(safe-area-inset-bottom))!important;z-index:99!important;
+    width:auto!important;margin:0!important;
+  }
+  #sbMpBoard.sb-mp-board-only>.sb-mp-history{
+    display:block!important;position:relative!important;order:10!important;
+    width:100%!important;max-width:none!important;height:auto!important;max-height:none!important;
+    margin:8px 0 0!important;padding:8px!important;box-sizing:border-box!important;
+  }
+  #sbMpBoard.sb-mp-board-only .sb-mp-history-list{max-height:126px!important;overflow-y:auto!important}
+  #sbMpBoard.sb-mp-board-only .sb-mp-history h4{color:#a1a1aa!important}
+}
 </style>
 </body>
 </html>
