@@ -6037,6 +6037,8 @@
           #sbLivePublicRoot .sb-live-public-player.is-empty{border-color:var(--sb-player-color)!important;background:transparent!important;box-shadow:none!important}
           #sbLivePublicRoot .sb-live-public-dot,#sbLivePublicRoot .sb-live-public-numbers{display:none!important}#sbLivePublicRoot .sb-live-public-name{display:block!important;position:static!important;width:100%!important;max-width:100%!important;margin:0!important;padding:0!important;font-size:18px!important;font-weight:900!important;font-style:normal!important;line-height:18px!important;text-transform:uppercase!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important;color:#000!important;text-align:left!important;vertical-align:top!important}#sbLivePublicRoot #sbLivePublicLeft .sb-live-public-name{writing-mode:vertical-rl!important;text-orientation:mixed!important;width:100%!important;height:100%!important;max-height:100%!important;font-size:18px!important;line-height:18px!important;white-space:normal!important;overflow:hidden!important;text-align:left!important;}
           #sbLivePublicRoot .sb-live-public-card img{width:100%!important;height:100%!important;object-fit:cover!important}
+          #sbLivePublicRoot .sb-live-public-artist-name{position:absolute!important;left:0!important;right:0!important;bottom:0!important;z-index:6!important;display:flex!important;align-items:center!important;box-sizing:border-box!important;width:100%!important;height:28px!important;min-height:28px!important;margin:0!important;padding:0 3px!important;background:#fff!important;opacity:1!important;color:#000!important;font-size:20px!important;font-weight:900!important;line-height:22px!important;text-align:left!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important;text-shadow:none!important}
+          #sbLivePublicRoot .sb-card-status{bottom:28px!important;background:rgba(5,10,22,.94)!important}
         }
 `;
       document.head.appendChild(style);
@@ -6045,6 +6047,39 @@
       const colorForName=name=>colorSet[0];
       const safe=value=>sbSafeText(value);
       const previouslyRevealed=new Set();
+      const publicArtistByFile=new Map();
+      let publicArtistMapLoaded=false;
+      async function sbLiveLoadPublicArtistMap(){
+        if(publicArtistMapLoaded)return;
+        publicArtistMapLoaded=true;
+        try{
+          const manifestUrl=new URL('/jogos/jogo-1/manifest.json',location.origin);
+          const response=await fetch(manifestUrl,{cache:'no-store'});
+          if(!response.ok)return;
+          const manifest=await response.json();
+          const groups=manifest.categories||manifest;
+          Object.values(groups).forEach(entries=>{
+            if(!Array.isArray(entries))return;
+            entries.forEach(entry=>{
+              const file=typeof entry==='string'?entry:(entry.file||entry.src||'');
+              if(!file)return;
+              const filename=decodeURIComponent(String(file).split('/').pop()).replace(/\\.(?:jpe?g|png|webp)$/i,'').toLowerCase();
+              const name=typeof entry==='string'?filename.replace(/[_-]+/g,' '):(entry.name||filename.replace(/[_-]+/g,' '));
+              publicArtistByFile.set(filename,String(name));
+            });
+          });
+        }catch(error){}
+      }
+      function sbLivePublicArtistName(card){
+        const direct=card.artistName||card.actorName||card.artist||'';
+        if(direct)return String(direct);
+        const imageUrl=String(card.imageUrl||'');
+        if(!imageUrl)return 'Nome não disponível';
+        try{
+          const filename=decodeURIComponent(new URL(imageUrl,location.href).pathname.split('/').pop()||'').replace(/\\.(?:jpe?g|png|webp)$/i,'');
+          return publicArtistByFile.get(filename.toLowerCase())||filename.replace(/[_-]+/g,' ')||'Nome não disponível';
+        }catch(error){return 'Nome não disponível';}
+      }
       let publicRenderBusy=false;
       const render=async()=>{
         if(publicRenderBusy||document.hidden)return;
@@ -6055,6 +6090,7 @@
           const box=document.getElementById('sbLivePublicCards');
           if(!root||!box)return;
           const cards=data.cards||[];
+          await sbLiveLoadPublicArtistMap();
           const reveals=Array.isArray(data.reveals)?data.reveals:[];
           const participants=new Map();
           const roster=data.participants||data.players||[];
@@ -6122,9 +6158,10 @@
             if(fresh&&art)revealQueue.push({number:card.number,actorSrc:actor,backSrc:back,keepActor:!card.active||Boolean(card.statusLabel)||data.status==='finished'});
             const marked=card.marked?'border:2px solid #e34d61;':'';
             const statusColor=card.statusLabel==='SEQUESTRADO'?'#f59e0b':card.statusLabel==='REALOCADO'?'#38bdf8':card.statusLabel==='PRESO'?'#ef4444':'';
-            const artist=card.imageUrl?(window.__sbLiveArtistByUrl?.[card.imageUrl]||decodeURIComponent(card.imageUrl.split('/').pop()).replace(/\\.(?:jpe?g|png|webp)$/i,'').replace(/[_-]+/g,' ')):'';
-            const statusHtml=card.statusLabel&&card.revealed?'<span class="sb-card-status" style="--sb-status-color:'+statusColor+'">'+safe(artist)+'<small>'+safe(card.statusLabel)+'</small></span>':'';
-            return `<div class="sb-live-public-card sb-live-reveal${fresh&&art?' is-revealing':''}${card.statusLabel&&card.revealed?' has-status':''}" data-sb-live-reveal-card="${card.number}" data-live-card-number="${Number(card.number)}" data-artist-category="${safe(card.artistCategory||'')}" style="${marked};--sb-status-color:${statusColor}"><img src="${safe(source||back)}" alt="Carta ${card.number}"><b>${String(card.number).padStart(2,'0')}</b>${statusHtml}</div>`;
+            const artist=sbLivePublicArtistName(card);
+            const footerText=String(Number(card.number))+' '+artist;
+            const statusHtml=card.statusLabel&&card.revealed?'<span class="sb-card-status" style="--sb-status-color:'+statusColor+'"><small>'+safe(card.statusLabel)+'</small></span>':'';
+            return `<div class="sb-live-public-card sb-live-reveal${fresh&&art?' is-revealing':''}${card.statusLabel&&card.revealed?' has-status':''}" data-sb-live-reveal-card="${card.number}" data-live-card-number="${Number(card.number)}" data-artist-category="${safe(card.artistCategory||'')}" style="${marked};--sb-status-color:${statusColor}"><img src="${safe(source||back)}" alt="Carta ${card.number}"><span class="sb-live-public-artist-name" title="${safe(footerText)}">${safe(footerText)}</span>${statusHtml}</div>`;
           }).join('');
           revealQueue.forEach(item=>{
             const el=box.querySelector('[data-sb-live-reveal-card="'+item.number+'"]'),img=el?.querySelector('img');
