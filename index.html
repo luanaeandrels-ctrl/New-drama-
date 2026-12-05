@@ -6842,7 +6842,7 @@
           const participants=(game.participants||[]);
           const mobileMpSlots=window.matchMedia('(max-width:520px)').matches;
           const participantSlots=Array.from({length:mobileMpSlots?21:15},(_,i)=>participants[i]||({id:'__sb_mp_empty_'+i,name:'',numbers:[],active:false,isEmpty:true}));
-          const cornerPlayer=participantSlots[0],topPlayers=participantSlots.slice(1,mobileMpSlots?9:8),left=participantSlots.slice(mobileMpSlots?9:8,mobileMpSlots?21:15);
+          const cornerPlayer=participantSlots[0],topPlayers=participantSlots.slice(1,mobileMpSlots?8:8),left=participantSlots.slice(mobileMpSlots?8:8,mobileMpSlots?20:15);
           const me=participants.find(p=>p.id===player.id);
           const others=participants.filter(p=>p.id!==player.id);
           const allCards=(game.cards||[]).slice().sort((a,b)=>a.number-b.number);
@@ -6915,7 +6915,7 @@
           const focusInput=board.querySelector('#sbMpActionInput')===document.activeElement;
           const inputValue=board.querySelector('#sbMpActionInput')?.value||'';
           const myNumbersHtml=me&&Array.isArray(me.numbers)?'<div class="sb-mp-my-numbers"><strong>SEUS NÚMEROS</strong><span>'+esc(me.numbers.join(' · '))+'</span></div>':'';
-          board.innerHTML='<div class="sb-mp-board"><div class="sb-mp-corner">'+playerHtml(cornerPlayer,0)+'</div><div class="sb-mp-top-players">'+topPlayers.map((p,i)=>playerHtml(p,i+1)).join('')+'</div><aside class="sb-mp-side">'+left.map((p,i)=>playerHtml(p,i+(mobileMpSlots?9:8))).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main></div>'+duoOutcome+'<div class="sb-mp-player-panel">'+myNumbersHtml+hostControls+'</div><div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 # 07 > 11 *':'3 > 7 * 2 > 5 # 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+historyHtml;
+          board.innerHTML='<div class="sb-mp-board"><div class="sb-mp-corner">'+playerHtml(cornerPlayer,0)+'</div><div class="sb-mp-top-players">'+topPlayers.map((p,i)=>playerHtml(p,i+1)).join('')+'</div><aside class="sb-mp-side">'+left.map((p,i)=>playerHtml(p,i+8)).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main></div>'+duoOutcome+'<div class="sb-mp-player-panel">'+myNumbersHtml+hostControls+'</div><div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 # 07 > 11 *':'3 > 7 * 2 > 5 # 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+historyHtml;
           const newHistory=board.querySelector('.sb-mp-history-list');if(newHistory)newHistory.scrollTop=historyScrollTop;
           revealQueue.forEach(item=>{const el=board.querySelector('[data-sb-reveal-card="'+item.number+'"]');const img=el?.querySelector('img');if(!img)return;window.setTimeout(()=>{if(item.actorSrc)img.src=item.actorSrc;},650);window.setTimeout(()=>{if(!item.keepActor)img.src=item.backSrc;if(item.removeAfter)el?.remove();else el?.classList.remove('is-revealing');},1950);});
           const mpRevealKey=String(game.round||0)+':'+JSON.stringify(reveals.map(r=>[r.cardNumber,r.resultType]));
@@ -13253,7 +13253,8 @@
 
 <style id="sb-mp-mobile-public-live-colors">
 @media(max-width:520px){
- #sbMpBoard .sb-mp-player:not(.is-empty){border-color:var(--mp-player-color)!important;background:color-mix(in srgb,var(--mp-player-color) 18%,#171b2b)!important;box-shadow:0 0 8px color-mix(in srgb,var(--mp-player-color) 30%,transparent)!important}
+ #sbMpBoard .sb-mp-player-handle{color:#fff!important;-webkit-text-fill-color:#fff!important}
+ #sbMpBoard .sb-mp-player:not(.is-empty){color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:var(--mp-player-color)!important;background:color-mix(in srgb,var(--mp-player-color) 18%,#171b2b)!important;box-shadow:0 0 8px color-mix(in srgb,var(--mp-player-color) 30%,transparent)!important}
  #sbMpBoard .sb-mp-player.is-empty{border:1px solid var(--mp-player-color)!important;background:transparent!important;box-shadow:0 0 0 1px color-mix(in srgb,var(--mp-player-color) 35%,transparent)!important;opacity:1!important}
  #sbMpBoard .sb-mp-player.is-acted{box-shadow:0 0 0 2px rgba(250,204,21,.85),0 0 8px color-mix(in srgb,var(--mp-player-color) 30%,transparent)!important}
 }
