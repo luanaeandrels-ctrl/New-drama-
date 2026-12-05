@@ -1717,7 +1717,7 @@
     .sb-mp-card.is-out{opacity:1;filter:none}
     .sb-mp-action-flight{position:fixed;z-index:999999;left:0;top:0;width:var(--flight-w,80px);height:var(--flight-h,120px);transform-origin:center center;pointer-events:none;border-radius:12px;overflow:hidden;border:2px solid rgba(245,205,112,.9);box-shadow:0 16px 55px rgba(0,0,0,.55);perspective:1000px;transition:transform .78s cubic-bezier(.2,.78,.2,1),left .78s cubic-bezier(.2,.78,.2,1),top .78s cubic-bezier(.2,.78,.2,1),width .78s,height .78s}
     .sb-mp-action-flight img{width:100%;height:100%;object-fit:cover;display:block;backface-visibility:hidden}
-    .sb-mp-action-flight .sb-flight-face{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;background:linear-gradient(145deg,#182342,#080d1e);color:#f8e5b2;text-align:center;font-weight:800;font-size:clamp(12px,3vw,18px);backface-visibility:hidden;transform:rotateY(180deg)}
+    .sb-mp-action-flight .sb-flight-face{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#080d1e;backface-visibility:hidden;transform:rotateY(180deg)}.sb-mp-action-flight .sb-flight-face img{width:100%;height:100%;object-fit:cover;display:block;backface-visibility:hidden}
     .sb-mp-action-flight.is-flipped{transform:rotateY(180deg)}
     .sb-mp-action-flight .sb-flight-face small{font-size:11px;font-weight:600;color:#fff}
     @keyframes sbMpFlightGlow{0%,100%{box-shadow:0 16px 55px rgba(0,0,0,.55)}50%{box-shadow:0 0 32px rgba(245,205,112,.9),0 16px 55px rgba(0,0,0,.55)}}
@@ -5123,7 +5123,7 @@
       })[resultType]||'Ação resolvida';
     }
 
-    function sbAnimateActionFlight(cardElement,resultType,cardNumber,delay=0) {
+    function sbAnimateActionFlight(cardElement,resultType,cardNumber,delay=0,actorSrc='') {
       const artSrc=sbActionArtForReveal(resultType,cardElement?.dataset?.artistCategory);
       const rect=cardElement?.getBoundingClientRect();
       if(!artSrc||!rect||!rect.width||!rect.height)return;
@@ -5131,38 +5131,29 @@
         const flight=document.createElement('div');
         flight.className='sb-mp-action-flight';
         flight.setAttribute('aria-hidden','true');
-        flight.style.cssText='position:fixed;z-index:999999;pointer-events:none;overflow:hidden;border:2px solid #eac36d;border-radius:10px;box-shadow:0 14px 40px #0009;perspective:900px;transition:all .75s cubic-bezier(.2,.78,.2,1);left:'+rect.left+'px;top:'+rect.top+'px;width:'+rect.width+'px;height:'+rect.height+'px';
-        const image=document.createElement('img');
-        image.src=artSrc;
-        image.alt='';
-        const face=document.createElement('div');
-        face.className='sb-flight-face';
-        const result=document.createElement('span');
-        result.textContent=sbActionResultText(resultType);
-        face.appendChild(result);
-        if(resultType!=='protection'){
-          const number=document.createElement('small');
-          number.textContent='Nº '+String(cardNumber).padStart(2,'0');
-          face.appendChild(number);
-        }
-        flight.append(image,face);
-        document.body.appendChild(flight);
-        requestAnimationFrame(()=>{
+        flight.style.cssText='position:fixed;z-index:999999;pointer-events:none;overflow:hidden;border:2px solid #eac36d;border-radius:10px;box-shadow:0 14px 40px #0009;perspective:900px;transition:left 1.5s cubic-bezier(.2,.78,.2,1),top 1.5s cubic-bezier(.2,.78,.2,1),width 1.5s cubic-bezier(.2,.78,.2,1),height 1.5s cubic-bezier(.2,.78,.2,1),transform .65s ease;left:'+rect.left+'px;top:'+rect.top+'px;width:'+rect.width+'px;height:'+rect.height+'px';
+        const image=document.createElement('img');image.src=artSrc;image.alt='';
+        const face=document.createElement('div');face.className='sb-flight-face';
+        const actor=document.createElement('img');actor.src=actorSrc||artSrc;actor.alt='';
+        face.appendChild(actor);flight.append(image,face);document.body.appendChild(flight);
+        requestAnimationFrame(()=>requestAnimationFrame(()=>{
           flight.style.left=(innerWidth/2-rect.width*1.1)+'px';
           flight.style.top=(innerHeight/2-rect.height*1.1)+'px';
-          flight.style.width=(rect.width*2.2)+'px';
-          flight.style.height=(rect.height*2.2)+'px';
+          flight.style.width=(rect.width*2.2)+'px';flight.style.height=(rect.height*2.2)+'px';
           flight.classList.add('is-center');
-        });
-        window.setTimeout(()=>flight.classList.add('is-flipped'),1400);
+        }));
+        // 1,5s até o centro + 3,5s com a carta de ação visível.
+        window.setTimeout(()=>flight.classList.add('is-flipped'),5000);
+        // 3,5s mostrando o idol atingido; depois retorna em 1,5s com a foto à frente.
         window.setTimeout(()=>{
-          flight.classList.remove('is-flipped');
-          flight.style.left=rect.left+'px';
-          flight.style.top=rect.top+'px';
-          flight.style.width=rect.width+'px';
-          flight.style.height=rect.height+'px';
-        },3200);
-        window.setTimeout(()=>flight.remove(),4000);
+          flight.style.left=rect.left+'px';flight.style.top=rect.top+'px';
+          flight.style.width=rect.width+'px';flight.style.height=rect.height+'px';
+        },8500);
+        window.setTimeout(()=>{
+          const cardImage=cardElement?.querySelector('img');
+          if(actorSrc&&cardImage)cardImage.src=actorSrc;
+          flight.remove();cardElement?.classList.remove('is-revealing');
+        },10000);
       },delay);
     }
 
@@ -6163,11 +6154,9 @@
             const statusHtml=card.statusLabel&&card.revealed?'<span class="sb-card-status" style="--sb-status-color:'+statusColor+'"><small>'+safe(card.statusLabel)+'</small></span>':'';
             return `<div class="sb-live-public-card sb-live-reveal${fresh&&art?' is-revealing':''}${card.statusLabel&&card.revealed?' has-status':''}" data-sb-live-reveal-card="${card.number}" data-live-card-number="${Number(card.number)}" data-artist-category="${safe(card.artistCategory||'')}" style="${marked};--sb-status-color:${statusColor}"><img src="${safe(source||back)}" alt="Carta ${card.number}"><span class="sb-live-public-artist-name" title="${safe(footerText)}"><span class="sb-live-public-artist-name-text">${safe(footerText)}</span></span>${statusHtml}</div>`;
           }).join('');
-          revealQueue.forEach(item=>{
-            const el=box.querySelector('[data-sb-live-reveal-card="'+item.number+'"]'),img=el?.querySelector('img');
-            if(!img)return;
-            window.setTimeout(()=>{if(item.actorSrc)img.src=item.actorSrc;},650);
-            window.setTimeout(()=>{if(!item.keepActor)img.src=item.backSrc;el?.classList.remove('is-revealing');},1950);
+          revealQueue.forEach((item,index)=>{
+            const el=box.querySelector('[data-sb-live-reveal-card="'+item.number+'"]');
+            if(el)sbAnimateActionFlight(el,reveals.find(r=>Number(r.cardNumber)===Number(item.number))?.resultType,Number(item.number),index*10500,item.actorSrc);
           });
           const liveResults=(data.roundResults||[]).filter(x=>['police-capture','protection','thief-attack-success','denunciation-recovery','denunciation-correct'].includes(x.type));
           const liveRoundKey=String(data.round||0)+':'+JSON.stringify(liveResults);
@@ -6948,15 +6937,9 @@
 
           board.innerHTML='<div class="sb-mp-board"><div class="sb-mp-corner">'+playerHtml(cornerPlayer,0)+'</div><div class="sb-mp-top-players">'+topPlayers.map((p,i)=>playerHtml(p,i+1)).join('')+'</div><aside class="sb-mp-side">'+left.map((p,i)=>playerHtml(p,i+8)).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main></div>'+duoOutcome+'<div class="sb-mp-player-panel">'+myNumbersHtml+hostControls+'</div><div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 # 07 > 11 *':'3 > 7 * 2 > 5 # 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+historyHtml;
           const newHistory=board.querySelector('.sb-mp-history-list');if(newHistory)newHistory.scrollTop=historyScrollTop;
-          revealQueue.forEach(item=>{const el=board.querySelector('[data-sb-reveal-card="'+item.number+'"]');const img=el?.querySelector('img');if(!img)return;window.setTimeout(()=>{if(item.actorSrc)img.src=item.actorSrc;},1250);window.setTimeout(()=>{if(!item.keepActor)img.src=item.backSrc;if(item.removeAfter)el?.remove();else el?.classList.remove('is-revealing');},4000);});
+          revealQueue.forEach((item,index)=>{const el=board.querySelector('[data-sb-reveal-card="'+item.number+'"]');if(el)sbAnimateActionFlight(el,reveals.find(r=>Number(r.cardNumber)===Number(item.number))?.resultType,Number(item.number),index*10500,item.actorSrc);});
           const mpRevealKey=String(game.round||0)+':'+JSON.stringify(reveals.map(r=>[r.cardNumber,r.resultType]));
-          if(reveals.length&&mpRevealKey!==window.__sbMpAnimatedRound){
-            window.__sbMpAnimatedRound=mpRevealKey;
-            reveals.forEach((reveal,index)=>{
-              const el=board.querySelector('[data-sb-reveal-card="'+Number(reveal.cardNumber)+'"]');
-              if(el)sbAnimateActionFlight(el,reveal.resultType,Number(reveal.cardNumber),index*3000);
-            });
-          }
+          if(reveals.length&&mpRevealKey!==window.__sbMpAnimatedRound)window.__sbMpAnimatedRound=mpRevealKey;
           window.sbMpEnsureNativeLeave(roomId);
           const newCards=board.querySelector('.sb-mp-cards');if(newCards)newCards.scrollTop=scrollTop;
           const newInput=board.querySelector('#sbMpActionInput');if(newInput){newInput.value=inputValue;newInput.dataset.roomId=roomId;const fit=()=>{newInput.style.height='36px';newInput.style.height=Math.min(112,Math.max(36,newInput.scrollHeight))+'px';};fit();newInput.addEventListener('input',fit);newInput.addEventListener('focus',()=>board.classList.add('sb-mp-chat-focused'));newInput.addEventListener('blur',()=>{board.classList.remove('sb-mp-chat-focused');newInput.style.height='36px';});newInput.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();window.sbMpSubmitActions(newInput.dataset.roomId);}});if(focusInput)newInput.focus();}
