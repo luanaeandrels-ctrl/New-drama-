@@ -8237,7 +8237,17 @@
       return `<div class="${stageClass}"><video src="${escapeAttr(playSrc)}"${posterAttr} ${extraAttrs} controls preload="metadata" playsinline webkit-playsinline></video></div>`;
     }
 
-    let appState = JSON.parse(localStorage.getItem(LOCAL_KEY)) || {
+    function readAppStateSafely() {
+      try {
+        const stored = localStorage.getItem(LOCAL_KEY);
+        return stored ? JSON.parse(stored) : null;
+      } catch (e) {
+        console.warn("SherBluss: não foi possível ler o armazenamento local:", e?.name || e);
+        return null;
+      }
+    }
+
+    let appState = readAppStateSafely() || {
       user: {
         uid: '',
         loggedIn: false,
@@ -8312,7 +8322,11 @@
     let isInitialFeedLoaded = false;
 
     function saveLocal() {
-      localStorage.setItem(LOCAL_KEY, JSON.stringify(appState));
+      try {
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.warn("SherBluss: não foi possível salvar no armazenamento local:", e?.name || e);
+      }
     }
 
     function startOnlineHeartbeat() {
@@ -8453,6 +8467,7 @@
         }
       }
 
+      let publicFeedErrorShown = false;
       onSnapshot(
         query(collection(db, "posts"), where("isPrivateFandom", "==", false)),
         snap => {
@@ -8460,7 +8475,26 @@
           snap.forEach(d => publicPosts.push({ id: d.id, ...d.data() }));
           mergePosts(true);
         },
-        e => { console.warn("posts publicos:", e.code); }
+        e => {
+          console.error("SherBluss feed público - erro Firestore:", e?.code || "sem código", e?.message || e);
+          if (publicFeedErrorShown) return;
+          publicFeedErrorShown = true;
+          showSherBlussModal({
+            title: 'Não foi possível carregar o feed',
+            htmlBody: 'O SherBluss abriu, mas não conseguiu receber as publicações. Confira sua conexão e tente novamente. Se continuar acontecendo, envie esta mensagem para a administração: <strong>feed público não carregou</strong>.',
+            buttons: [
+              {
+                label: 'Tentar novamente',
+                primary: true,
+                onClick: () => location.reload()
+              },
+              {
+                label: 'Fechar',
+                onClick: () => closeSherBlussModal()
+              }
+            ]
+          });
+        }
       );
 
       window.__subscribePrivatePosts = function() {
@@ -13516,9 +13550,8 @@
     renderAll();
     initFirebaseSync();
 
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    }
+    // O registro antigo apontava para ./sw.js, arquivo que não existe no repositório.
+    // Não registrar um service worker inexistente evita falha silenciosa no carregamento.
   </script>
 
 <style id="sb-mp-mobile-public-live-colors">
