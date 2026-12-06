@@ -1797,6 +1797,10 @@
     .sb-live-number-hint{display:block;margin-top:4px;color:#dbe7fa;font-size:11px}
     .sb-room-code-entry{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0;padding:10px;border:1px solid rgba(120,169,232,.38);border-radius:10px;background:rgba(8,24,58,.72)}
     .sb-room-code-entry input{flex:1;min-width:150px;padding:10px;border:1px solid rgba(147,190,245,.55);border-radius:8px;background:#0c1b3b;color:#fff}
+    .sb-room-code-display{display:flex;flex-direction:column;align-items:center;gap:4px;margin:12px 0;padding:12px;border:1px solid rgba(210,177,112,.6);border-radius:12px;background:rgba(8,24,58,.82);text-align:center;color:#fff}
+    .sb-room-code-display span{font-size:11px;color:#dbe7fa}
+    .sb-room-code-display strong{font-size:28px;letter-spacing:5px;color:#f4d28b;font-variant-numeric:tabular-nums}
+    .sb-room-code-display small{font-size:11px;color:#dbe7fa}
     .sb-live-admin-columns>.sb-live-pocket{max-width:100%;width:100%;min-width:0;padding:clamp(5px,1.2vw,9px)}
     .sb-live-pocket-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(2px,.7vw,5px);min-width:0}
     .sb-live-pocket-card{min-width:0}
@@ -7346,6 +7350,7 @@
           result.innerHTML=`<section class="sb-room-screen sb-room-waiting">
             <div class="sb-room-wait-indicator" role="status"><span class="sb-room-wait-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Aguardando</span></div>
             <div class="sb-room-top"><div><strong>Sala de jogo</strong><div class="sb-room-muted">${playerDocs.length}/${roomData.maxPlayers} participantes</div></div></div>
+            <div class="sb-room-code-display"><span>Código da sala</span><strong>${sbSafeText(roomData.roomCode || '------')}</strong><small>Compartilhe este número para entrarem diretamente.</small></div>
             <h3 style="margin:14px 0 5px;color:#f4d28b">Você já confirmou suas ${cardsEach} cartas!</h3>
             <p class="sb-room-muted">Você já está dentro da sala do jogo. Ela começa quando todos os participantes presentes confirmarem.</p>
             <div class="sb-room-wait-grid">${waitingSlots}</div>${duoInviteHtml}
@@ -7356,6 +7361,7 @@
         }
         result.innerHTML=`<section class="sb-room-screen" style="background-image:linear-gradient(135deg,rgba(10,34,82,.80),rgba(10,34,82,.80)),url('./jogos/jogo-1/fundo.png');background-size:cover;background-position:center">
           <div class="sb-room-top"><div><strong>Sala de jogo</strong><div class="sb-room-muted">${playerDocs.length}/${roomData.maxPlayers} participantes • mínimo ${roomData.minPlayers||2}</div></div></div>
+          <div class="sb-room-code-display"><span>Código da sala</span><strong>${sbSafeText(roomData.roomCode || '------')}</strong><small>Compartilhe este número para entrarem diretamente.</small></div>
           <p class="sb-room-muted">${includeMiniDrama?'Inclui atores de mini dramas.':'Sem atores de mini dramas.'} Escolha ${cardsEach} números. Os atores ficam secretos até a carta ser eliminada.</p>
           ${duoInviteHtml}
           <div class="sb-room-slots">${Array.from({length:Number(roomData.maxPlayers)||4},(_,i)=>{
