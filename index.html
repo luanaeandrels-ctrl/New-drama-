@@ -4951,6 +4951,41 @@
     const MAX_DURATION_SECONDS = 300;
     const COMPACT_BAR_TEXT = 'Continue usando o ShareBliss normalmente';
 
+    // Diagnóstico numerado para facilitar o suporte por captura de tela.
+    function sbDiagnosticCodeForError(error, fallbackCode = 'SB-299') {
+      const code = String(error?.code || '').toLowerCase();
+      if (code.includes('permission-denied')) return 'SB-101';
+      if (code.includes('unavailable') || code.includes('network') || code.includes('deadline-exceeded')) return 'SB-102';
+      if (code.includes('failed-precondition')) return 'SB-103';
+      if (code.includes('unauthenticated') || code.includes('auth/invalid-user-token')) return 'SB-104';
+      if (code.includes('auth/popup-blocked')) return 'SB-201';
+      if (code.includes('auth/popup-closed-by-user')) return 'SB-202';
+      if (code.includes('auth/unauthorized-domain')) return 'SB-203';
+      if (code.includes('auth/network-request-failed')) return 'SB-204';
+      return fallbackCode;
+    }
+
+    function sbDiagnosticHtml(code, area, error) {
+      const detail = String(error?.code || error?.message || error || 'Sem detalhe técnico');
+      const descriptions = {
+        'SB-101': 'Firestore recusou a leitura (permissão/regra).',
+        'SB-102': 'Falha de conexão ou serviço temporariamente indisponível.',
+        'SB-103': 'A consulta do Firestore precisa ser verificada.',
+        'SB-104': 'A sessão de autenticação precisa ser validada novamente.',
+        'SB-201': 'O navegador bloqueou a janela de login.',
+        'SB-202': 'A janela de login foi fechada antes de concluir.',
+        'SB-203': 'O domínio do site não está autorizado no Firebase Authentication.',
+        'SB-204': 'Falha de rede durante o login.',
+        'SB-299': 'Erro inesperado nesta etapa.',
+        'SB-301': 'Falha ao validar a sessão da conta.'
+      };
+      return '<strong>Código de diagnóstico: ' + escapeHtml(code) + '</strong><br>' +
+        '<strong>Etapa:</strong> ' + escapeHtml(area) + '<br>' +
+        escapeHtml(descriptions[code] || 'Falha nesta etapa.') + '<br>' +
+        '<strong>Código técnico:</strong> ' + escapeHtml(detail) + '<br>' +
+        'Tire um print desta mensagem e envie para a administração.';
+    }
+
     function resetFileInputSafely(inputId) {
       const el = document.getElementById(inputId);
       if (!el) return;
@@ -6621,7 +6656,7 @@
       const password = String(document.getElementById('sbGameLoginPassword')?.value || '');
       if (!identifier || !password) return showSherBlussModal({ title: 'Login de jogos', htmlBody: 'Informe seu @ ou e-mail e a senha.' });
       try { const result = await sbCallGameAuth('/api/game-auth/login', { identifier, password }); await signInWithEmailAndPassword(auth, result.email, password); window.closeSherBlussGameAuthPanel(); window.switchView('jogos'); }
-      catch (error) { showSherBlussModal({ title: 'Não foi possível entrar', htmlBody: escapeHtml(error.message || 'Confira os dados e tente novamente.') }); }
+      catch (error) { const diagnosticCode = sbDiagnosticCodeForError(error, 'SB-309'); showSherBlussModal({ title: 'Não foi possível entrar', htmlBody: sbDiagnosticHtml(diagnosticCode, 'Login da conta de jogos', error) }); }
     };
     window.submitSherBlussGamePasswordReset = async function() {
       const email = String(document.getElementById('sbGameResetEmail')?.value || '').trim();
@@ -8479,9 +8514,10 @@
           console.error("SherBluss feed público - erro Firestore:", e?.code || "sem código", e?.message || e);
           if (publicFeedErrorShown) return;
           publicFeedErrorShown = true;
+          const diagnosticCode = sbDiagnosticCodeForError(e, 'SB-109');
           showSherBlussModal({
             title: 'Não foi possível carregar o feed',
-            htmlBody: 'O SherBluss abriu, mas não conseguiu receber as publicações. Confira sua conexão e tente novamente. Se continuar acontecendo, envie esta mensagem para a administração: <strong>feed público não carregou</strong>.',
+            htmlBody: 'O SherBluss abriu, mas não conseguiu receber as publicações.<br>' + sbDiagnosticHtml(diagnosticCode, 'Feed público', e),
             buttons: [
               {
                 label: 'Tentar novamente',
@@ -8740,7 +8776,7 @@
           stopAdminReportsListener(); stopChallengeModeratorAdminListeners(); challengeEditorAuthorizedUid = '';
           saveLocal(); window.syncSherBlussGameAuthHeader(); window.switchView('jogos');
           const panel = document.getElementById('sbGameHandleRegistration');
-          if (panel) panel.innerHTML = '<strong>Não foi possível validar sua conta.</strong><p>' + escapeHtml(sessionError.message || 'O Worker precisa estar publicado e configurado.') + '</p>';
+          if (panel) panel.innerHTML = '<strong>Não foi possível validar sua conta.</strong><p>' + sbDiagnosticHtml('SB-301', 'Validação da sessão', sessionError) + '</p>';
           return;
         }
         if (accountSession.accountType === 'game_only') {
@@ -8860,9 +8896,10 @@
         await signInWithPopup(auth, provider);
         closeAuthGate();
       } catch (e) {
+        const diagnosticCode = sbDiagnosticCodeForError(e, 'SB-209');
         showSherBlussModal({
           title: 'Aviso de Login',
-          htmlBody: escapeHtml(e.message)
+          htmlBody: sbDiagnosticHtml(diagnosticCode, 'Login com Google', e)
         });
       }
     };
