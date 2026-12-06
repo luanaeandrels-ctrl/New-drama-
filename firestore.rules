@@ -1,0 +1,580 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Contas exclusivas de jogos são identificadas por um marcador
+    // criado somente pelo Worker com credencial administrativa.
+    function isGameOnlyAccount() {
+      return isSignedIn()
+        && exists(
+          /databases/$(database)/documents/game_only_accounts/$(request.auth.uid)
+        );
+    }
+
+    // Quem não possui o marcador é tratado como conta social.
+    function isSocialAccount() {
+      return isSignedIn() && !isGameOnlyAccount();
+    }
+
+    function isAdmin() {
+      return isSocialAccount()
+        && request.auth.uid == "AwDFf16FsOg7u95ifzz8kvmJQIf2";
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isFandomAdminById(fandomId) {
+      return isSocialAccount()
+        && fandomId is string
+        && fandomId != ""
+        && exists(
+          /databases/$(database)/documents/fandoms/$(fandomId)
+        )
+        && (
+          get(
+            /databases/$(database)/documents/fandoms/$(fandomId)
+          ).data.creatorUid == request.auth.uid
+          || request.auth.uid in get(
+            /databases/$(database)/documents/fandoms/$(fandomId)
+          ).data.get('admins', [])
+        );
+    }
+
+    function gameRoomExists(roomId) {
+      return exists(
+        /databases/$(database)/documents/sequestro_bias_rooms/$(roomId)
+      );
+    }
+
+    function isGameRoomMember(roomId) {
+      return isSignedIn()
+        && gameRoomExists(roomId)
+        && exists(
+          /databases/$(database)/documents/sequestro_bias_rooms/$(roomId)/players/$(request.auth.uid)
+        );
+    }
+
+    // =====================================================
+    // VALIDAÇÃO DAS CONFIGURAÇÕES DO MULTIPLAYER
+    // =====================================================
+
+    function validCardsPerPlayer(playerCount, cardsPerPlayer) {
+      return
+        (
+          playerCount == 2
+          && cardsPerPlayer in [5, 10]
+        )
+        ||
+        (
+          playerCount == 3
+          && cardsPerPlayer in [5, 7]
+        )
+        ||
+        (
+          playerCount >= 4
+          && playerCount <= 5
+          && cardsPerPlayer == 5
+        )
+        ||
+        (
+          playerCount >= 6
+          && playerCount <= 20
+          && cardsPerPlayer in [1, 2, 3, 4, 5]
+        );
+    }
+
+    function validRoomSettings(mode, playerCount, cardsPerPlayer) {
+      return playerCount is int
+        && cardsPerPlayer is int
+        && (
+          (
+            mode == 'solo'
+            && playerCount >= 2
+            && playerCount <= 20
+          )
+          ||
+          (
+            mode == 'duo'
+            && playerCount in [4, 6, 8, 10, 12, 14]
+          )
+        )
+        && validCardsPerPlayer(
+          playerCount,
+          cardsPerPlayer
+        );
+    }
+
+    // =====================================================
+    // MARCADOR DE CONTA EXCLUSIVA DE JOGOS
+    // O cliente não pode criar, ler, alterar ou apagar.
+    // O Worker usa credencial administrativa, que ignora
+    // as regras de segurança do Firestore.
+    // =====================================================
+
+    match /game_only_accounts/{uid} {
+      allow read, create, update, delete: if false;
+    }
+
+    // =====================================================
+    // IDENTIFICADORES EXCLUSIVOS DOS JOGOS
+    // =====================================================
+
+    match /game_handles/{handleId} {
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.handle is string
+        && request.resource.data.handleLower is string
+        && handleId == request.resource.data.handleLower
+        && request.resource.data.handleLower.matches('^[a-z0-9._]{3,20}$');
+
+      allow update, delete: if false;
+    }
+
+    match /game_handle_users/{uid} {
+      allow read: if isOwner(uid);
+
+      allow create: if isOwner(uid)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.handle is string
+        && request.resource.data.handleLower is string;
+
+      allow update, delete: if false;
+    }
+
+    // =====================================================
+    // CONFIGURAÇÃO DOS DESAFIOS
+    // =====================================================
+
+    match /config/desafios {
+      allow read: if isSocialAccount();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // =====================================================
+    // PERFIS SOCIAIS
+    // =====================================================
+
+    match /users/{uid} {
+      allow read: if isSocialAccount();
+
+      allow create: if isSocialAccount()
+        && isOwner(uid);
+
+      allow update: if isSocialAccount()
+        && (isOwner(uid) || isAdmin());
+
+      allow delete: if isSocialAccount()
+        && (isOwner(uid) || isAdmin());
+    }
+
+    // =====================================================
+    // PUBLICAÇÕES DO FEED
+    // =====================================================
+
+    match /posts/{postId} {
+      // Publicações públicas podem ser lidas pelo feed público,
+      // inclusive por visitantes/contas exclusivas de jogos.
+      // Publicações privadas continuam protegidas abaixo.
+      allow read: if resource.data.get('isPrivateFandom', false) == false
+        || (
+          isSocialAccount()
+          && (
+            isAdmin()
+            || request.auth.uid in resource.data.get('memberUids', [])
+            || request.auth.uid == resource.data.get('authorUid', '')
+            || isFandomAdminById(
+              resource.data.get('fandomDocId', '')
+            )
+          )
+        );
+
+      allow create: if isSocialAccount()
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 5000;
+
+      allow update: if isSocialAccount()
+        && (
+          resource.data.authorUid == request.auth.uid
+          || isFandomAdminById(
+            resource.data.get('fandomDocId', '')
+          )
+          || isAdmin()
+          || request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasOnly(['likes', 'likedBy', 'comments'])
+        );
+
+      allow delete: if isSocialAccount()
+        && (
+          isOwner(resource.data.authorUid)
+          || isFandomAdminById(
+            resource.data.get('fandomDocId', '')
+          )
+          || isAdmin()
+        );
+    }
+
+    // =====================================================
+    // FANDOMS
+    // =====================================================
+
+    match /fandoms/{fandomId} {
+      allow read: if isSocialAccount();
+
+      allow create: if isSocialAccount()
+        && request.resource.data.creatorUid == request.auth.uid;
+
+      allow update: if isSocialAccount()
+        && (
+          resource.data.creatorUid == request.auth.uid
+          || request.auth.uid in resource.data.get('admins', [])
+          || isAdmin()
+          || request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasOnly(['pendingRequests'])
+        );
+
+      allow delete: if isSocialAccount()
+        && (
+          isOwner(resource.data.creatorUid)
+          || isAdmin()
+        );
+    }
+
+    // =====================================================
+    // BIASES
+    // =====================================================
+
+    match /biases_db/{biasId} {
+      allow read: if isSocialAccount();
+
+      allow create: if isSocialAccount()
+        && request.resource.data.registeredByUid == request.auth.uid;
+
+      allow update, delete: if isSocialAccount()
+        && (
+          resource.data.registeredByUid == request.auth.uid
+          || isAdmin()
+        );
+    }
+
+    // =====================================================
+    // SOLICITAÇÕES E AUTORIZAÇÕES DE MODERADORAS
+    // =====================================================
+
+    match /challengeModeratorRequests/{uid} {
+      allow read: if isSocialAccount()
+        && (isOwner(uid) || isAdmin());
+
+      allow create: if isSocialAccount()
+        && isOwner(uid)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.name is string
+        && request.resource.data.handle is string;
+
+      allow update, delete: if isAdmin();
+    }
+
+    match /challengeEditors/{uid} {
+      allow read: if isSocialAccount()
+        && (isOwner(uid) || isAdmin());
+
+      allow create, update, delete: if isAdmin();
+    }
+
+    // =====================================================
+    // DENÚNCIAS
+    // =====================================================
+
+    match /reports/{reportId} {
+      allow create: if isSocialAccount()
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.postId is string
+        && request.resource.data.reason is string
+        && request.resource.data.details is string
+        && request.resource.data.status == 'pending';
+
+      allow read: if isAdmin();
+      allow update, delete: if isAdmin();
+    }
+
+    // =====================================================
+    // CONVERSAS SOCIAIS
+    // =====================================================
+
+    match /chats/{chatId} {
+      allow read: if isSocialAccount()
+        && request.auth.uid in resource.data.get('participants', []);
+
+      allow create: if isSocialAccount()
+        && request.auth.uid in request.resource.data.get('participants', []);
+
+      allow update: if isSocialAccount()
+        && request.auth.uid in resource.data.get('participants', [])
+        && request.auth.uid in request.resource.data.get('participants', []);
+
+      allow delete: if false;
+    }
+
+    match /chats/{chatId}/messages/{msgId} {
+      allow read: if isSocialAccount()
+        && exists(
+          /databases/$(database)/documents/chats/$(chatId)
+        )
+        && request.auth.uid in get(
+          /databases/$(database)/documents/chats/$(chatId)
+        ).data.get('participants', []);
+
+      allow create: if isSocialAccount()
+        && request.auth.uid == request.resource.data.senderUid
+        && exists(
+          /databases/$(database)/documents/chats/$(chatId)
+        )
+        && request.auth.uid in get(
+          /databases/$(database)/documents/chats/$(chatId)
+        ).data.get('participants', [])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 2000;
+
+      allow update, delete: if false;
+    }
+
+    match /direct_messages/{chatId} {
+      allow read, create: if isSocialAccount();
+      allow update, delete: if false;
+    }
+
+    // =====================================================
+    // SEQUESTRO DE BIAS — SALAS MULTIPLAYER
+    // =====================================================
+
+    match /sequestro_bias_rooms/{roomId} {
+
+      // Usuários autenticados podem localizar salas.
+      // Isso inclui contas exclusivas de jogos.
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.category in [
+          'geral',
+          'geral-misto',
+          'todos',
+          'atrizes-asiaticas',
+          'atores-asiaticos',
+          'atrizes-ocidentais',
+          'atores-ocidentais'
+        ]
+        && request.resource.data.status == 'waiting'
+        && request.resource.data.mode in ['solo', 'duo']
+        && request.resource.data.minPlayers is int
+        && request.resource.data.minPlayers == 2
+        && request.resource.data.maxPlayers is int
+        && request.resource.data.maxPlayers >= 2
+        && request.resource.data.maxPlayers <= 20
+        && validRoomSettings(
+          request.resource.data.mode,
+          request.resource.data.maxPlayers,
+          request.resource.data.cardsPerPlayer
+        )
+        && request.resource.data.playerCount == 1;
+
+      allow update: if isSignedIn()
+        && resource.data.hostUid == request.auth.uid
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            'status',
+            'playerCount',
+            'closedAt',
+            'hostUid',
+            'startedAt',
+            'lastActivityAt',
+            'inactiveSince',
+            'expiresAt'
+          ])
+        && request.resource.data.mode == resource.data.mode
+        && request.resource.data.maxPlayers == resource.data.maxPlayers
+        && request.resource.data.cardsPerPlayer == resource.data.cardsPerPlayer
+        && request.resource.data.playerCount is int
+        && request.resource.data.playerCount >= 0
+        && request.resource.data.playerCount <= resource.data.maxPlayers
+        && (
+          !request.resource.data.diff(resource.data)
+            .affectedKeys().hasAny(['status'])
+          || request.resource.data.status
+            in ['waiting', 'active', 'closed']
+        )
+        && (
+          !request.resource.data.diff(resource.data)
+            .affectedKeys().hasAny(['hostUid'])
+          || (
+            request.resource.data.hostUid is string
+            && exists(
+              /databases/$(database)/documents/sequestro_bias_rooms/$(roomId)/players/$(request.resource.data.hostUid)
+            )
+          )
+        )
+        && (
+          !request.resource.data.diff(resource.data)
+            .affectedKeys().hasAny(['closedAt'])
+          || request.resource.data.status == 'closed'
+        );
+
+      allow delete: if isSignedIn()
+        && (
+          resource.data.hostUid == request.auth.uid
+          || isAdmin()
+        );
+
+      // -------------------------------------------------
+      // PARTICIPANTES
+      // -------------------------------------------------
+
+      match /players/{uid} {
+        // A leitura da lista é necessária para localizar
+        // participantes e formar equipes antes de entrar.
+        allow read: if isSignedIn()
+          && gameRoomExists(roomId);
+
+        allow create: if isOwner(uid)
+          && gameRoomExists(roomId)
+          && get(
+            /databases/$(database)/documents/sequestro_bias_rooms/$(roomId)
+          ).data.status == 'waiting'
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.displayName is string
+          && request.resource.data.displayName.size() <= 40
+          && request.resource.data.gameHandle is string
+          && request.resource.data.gameHandleLower is string
+          && request.resource.data.selectedNumbers is list
+          && request.resource.data.ready is bool
+          && request.resource.data.keys().hasOnly([
+            'uid',
+            'displayName',
+            'gameHandle',
+            'gameHandleLower',
+            'teamId',
+            'selectedNumbers',
+            'ready',
+            'joinedAt',
+            'acceptedInviteId',
+            'connected',
+            'lastSeen',
+            'lastActivityAt',
+            'leftAt'
+          ]);
+
+        allow update: if isOwner(uid)
+          && resource.data.uid == request.auth.uid
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasOnly([
+              'displayName',
+              'gameHandle',
+              'gameHandleLower',
+              'teamId',
+              'selectedNumbers',
+              'ready',
+              'acceptedInviteId',
+              'connected',
+              'lastSeen',
+              'lastActivityAt',
+              'leftAt'
+            ])
+          && request.resource.data.displayName is string
+          && request.resource.data.displayName.size() <= 40
+          && request.resource.data.selectedNumbers is list
+          && request.resource.data.ready is bool
+          && request.resource.data.connected is bool;
+
+        allow delete: if isOwner(uid) || isAdmin();
+      }
+
+      // -------------------------------------------------
+      // PAPÉIS SECRETOS
+      // -------------------------------------------------
+
+      match /private_roles/{uid} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create, update, delete: if isAdmin();
+      }
+
+      // -------------------------------------------------
+      // AÇÕES DA PARTIDA
+      // -------------------------------------------------
+
+      match /actions/{actionId} {
+        allow read: if isGameRoomMember(roomId) || isAdmin();
+
+        allow create: if isSignedIn()
+          && isGameRoomMember(roomId)
+          && request.resource.data.playerUid == request.auth.uid
+          && request.resource.data.actionType
+            in ['ataque', 'defesa', 'denuncia']
+          && request.resource.data.round is int
+          && request.resource.data.round >= 1
+          && request.resource.data.sourceCardId is string
+          && request.resource.data.targetCardId is string
+          && request.resource.data.sourceCardId
+            != request.resource.data.targetCardId;
+
+        allow update, delete: if isAdmin();
+      }
+
+      // -------------------------------------------------
+      // ESTADO PÚBLICO DA PARTIDA
+      // -------------------------------------------------
+
+      match /public_state/{stateId} {
+        allow read: if isGameRoomMember(roomId) || isAdmin();
+        allow write: if isAdmin();
+      }
+    }
+
+    // =====================================================
+    // CONVITES PARA PARTIDAS EM DUPLA
+    // =====================================================
+
+    match /sequestro_bias_invites/{inviteId} {
+      allow read: if isSignedIn()
+        && (
+          resource.data.fromUid == request.auth.uid
+          || resource.data.toUid == request.auth.uid
+        );
+
+      allow create: if isSignedIn()
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid is string
+        && request.resource.data.toUid != request.auth.uid
+        && request.resource.data.roomId is string
+        && request.resource.data.teamId is string
+        && request.resource.data.status == 'pending'
+        && isGameRoomMember(request.resource.data.roomId)
+        && exists(
+          /databases/$(database)/documents/sequestro_bias_rooms/$(request.resource.data.roomId)/players/$(request.auth.uid)
+        );
+
+      allow update: if isSignedIn()
+        && resource.data.toUid == request.auth.uid
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly(['status', 'respondedAt'])
+        && request.resource.data.status in ['accepted', 'rejected'];
+
+      allow delete: if false;
+    }
+  }
+}
