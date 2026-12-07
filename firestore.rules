@@ -461,12 +461,15 @@ service cloud.firestore {
           && request.resource.data.gameHandleLower is string
           && request.resource.data.selectedNumbers is list
           && request.resource.data.ready is bool
+          && request.resource.data.selectedIdolGroup is string
+          && request.resource.data.selectedIdolGroup.size() <= 40
           && request.resource.data.keys().hasOnly([
             'uid',
             'displayName',
             'gameHandle',
             'gameHandleLower',
             'teamId',
+            'selectedIdolGroup',
             'selectedNumbers',
             'ready',
             'joinedAt',
@@ -491,6 +494,7 @@ service cloud.firestore {
               'gameHandle',
               'gameHandleLower',
               'teamId',
+              'selectedIdolGroup',
               'selectedNumbers',
               'ready',
               'acceptedInviteId',
@@ -509,6 +513,7 @@ service cloud.firestore {
           && request.resource.data.get('selectedNumbers',resource.data.selectedNumbers).size() <= 10
           && request.resource.data.get('selectedNumbers',resource.data.selectedNumbers).toSet().size() == request.resource.data.get('selectedNumbers',resource.data.selectedNumbers).size()
           && request.resource.data.get('ready',resource.data.ready) is bool
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['selectedIdolGroup']) || (request.resource.data.selectedIdolGroup is string && request.resource.data.selectedIdolGroup.size() <= 40))
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['connected']) || request.resource.data.connected is bool)
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['uttFavoriteName']) || (request.resource.data.uttFavoriteName is string && request.resource.data.uttFavoriteName.size() <= 70))
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['uttFavoriteSrc']) || (request.resource.data.uttFavoriteSrc is string && request.resource.data.uttFavoriteSrc.size() <= 500))
