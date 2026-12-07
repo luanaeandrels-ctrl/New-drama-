@@ -7460,15 +7460,11 @@
       const memberSelect=picker?.querySelector('[data-utt-member]');
       if(!picker||!memberSelect)return;
       const group=String(groupSelect.value||'');
-      let firstVisible='';
       Array.from(memberSelect.options).forEach(option=>{
         if(!option.value)return;
-        const visible=!group||String(option.dataset.group||'')===group;
-        option.hidden=!visible;
-        if(visible&&!firstVisible)firstVisible=option.value;
+        option.hidden=!!group&&String(option.dataset.group||'')!==group;
       });
-      if(!memberSelect.value||memberSelect.selectedOptions[0]?.hidden)memberSelect.value=firstVisible;
-      if(memberSelect.value)window.saveSequestroBiasUttFavorite(picker.dataset.roomId,memberSelect.value);
+      memberSelect.value='';
     };
 
     window.saveSequestroBiasUttFavorite=async function(roomId,src){
