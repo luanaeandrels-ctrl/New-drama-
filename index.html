@@ -5665,7 +5665,7 @@
       const count=Number(document.getElementById('sbLiveCount')?.value||4);
       const select=document.getElementById('sbLiveCardsPerPlayer');
       if(!select)return;
-      const options=count===2?[5,10]:count===3?[5,7]:count>=10?[1,2,3,4,5]:[5];
+      const options=Array.from({length:16},(_,i)=>i+5);
       const previous=Number(select.value||5);
       select.innerHTML=options.map(n=>'<option value="'+n+'">'+n+' cartas</option>').join('');
       select.value=options.includes(previous)?String(previous):'5';
@@ -5674,7 +5674,7 @@
       const count=Number(document.getElementById('sbLiveCount')?.value||4);
       const select=document.getElementById('sbLiveCardsPerPlayer');
       if(!select)return;
-      const allowed=count===2?[5,10]:count===3?[5,7]:count>=6&&count<=20?[1,2,3,4,5]:[5];
+      const allowed=Array.from({length:16},(_,i)=>i+5);
       select.innerHTML=allowed.map(n=>'<option value="'+n+'">'+n+' '+(n===1?'carta':'cartas')+'</option>').join('');
       select.value=String(count===3?5:sbCardsPerPlayer(count));
     };
@@ -6557,13 +6557,7 @@
     // O manifesto fica em jogos/jogo-1/manifest.json, irmão das pastas de fotos.
     const SB_LOCAL_PLAYER_KEY = 'sherbluss_sequestro_bias_player_v1';
     const SB_ROOMS_COLLECTION = 'sequestro_bias_rooms';
-    function sbCardsPerPlayer(count){
-      count=Number(count);
-      if(count===2)return 5;
-      if(count===3)return 7;
-      if(count>=6&&count<=20)return 1;
-      return 5;
-    }
+    function sbCardsPerPlayer(count){return 5;}
 
     // URL do Cloudflare Worker já publicado.
     // O motor e os papéis secretos ficam no Worker; o HTML nunca recebe a distribuição completa.
@@ -6949,9 +6943,9 @@
           </select>
           <label for="sbRoomCardsPerPlayer" class="sb-room-muted" style="display:block;margin:10px 0 5px">Cartas por participante</label>
           <select id="sbRoomCardsPerPlayer" class="form-control" style="width:100%;max-width:260px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)">
-            <option value="1">1 carta cada</option><option value="2">2 cartas cada</option><option value="3">3 cartas cada</option><option value="4">4 cartas cada</option><option value="5" selected>5 cartas cada</option><option value="7">7 cartas cada</option><option value="10">10 cartas cada</option>
+            ${Array.from({length:16},(_,i)=>i+5).map(n=>`<option value="${n}" ${n===5?'selected':''}>${n} cartas cada</option>`).join('')}
           </select>${miniChoice}${mergeChoice}
-          <p class="sb-room-muted">A sala terá de 2 a 20 participantes no modo individual. Com 2, escolha 5 ou 10 cartas; com 3, 5 ou 7; com 6 a 9, a quantidade ajusta para 5, 4, 3 ou 2; com 10 a 20, escolha de 1 a 5 cartas por participante. O modo em dupla continua limitado a 14 participantes.</p>`;
+          <p class="sb-room-muted">Escolha de 2 a 20 participantes e de 5 a 20 cartas por participante. A quantidade de cartas é livre dentro dessa faixa, independentemente do número de participantes. O modo em dupla continua limitado a 14 participantes.</p>`;
       } else {
         result.innerHTML = `<strong>${sbSafeText(label)}</strong><p>Buscando salas no Firestore...</p>`;
         try {
@@ -6976,7 +6970,7 @@
       const count=Number(document.getElementById('sbRoomMaxPlayers')?.value||2);
       const select=document.getElementById('sbRoomCardsPerPlayer');
       if(!select)return;
-      const allowed=count===2?[5,10]:count===3?[5,7]:count>=6&&count<=20?[1,2,3,4,5]:[5];
+      const allowed=Array.from({length:16},(_,i)=>i+5);
       Array.from(select.options).forEach(option=>{
         const valid=allowed.includes(Number(option.value));
         option.hidden=!valid;
@@ -7003,8 +6997,7 @@
       const maxPlayers = Math.max(2,Math.min(20,Number(document.getElementById('sbRoomMaxPlayers')?.value)||2));
       const cardsPerPlayer = Number(document.getElementById('sbRoomCardsPerPlayer')?.value)||5;
       if(mode==='duo'&&![4,6,8,10,12,14].includes(maxPlayers)){alert('No modo em dupla, escolha 4, 6, 8, 10, 12 ou 14 participantes.');return;}
-      const allowedCards=maxPlayers===2?[5,10]:maxPlayers===3?[5,7]:maxPlayers>=6&&maxPlayers<=20?[1,2,3,4,5]:[5];
-      if(!allowedCards.includes(cardsPerPlayer)){alert('Quantidade de cartas inválida para esse número de participantes.');return;}
+      if(!Number.isInteger(cardsPerPlayer)||cardsPerPlayer<5||cardsPerPlayer>20){alert('Escolha de 5 a 20 cartas por participante.');return;}
       const includeMiniDrama = category==='asiaticos-minidrama' || ((category==='atores-asiaticos' || category==='atrizes-asiaticas' || category==='geral-asiaticos' || category==='geral-misto') && !!document.getElementById('sbIncludeMiniDrama')?.checked);
       let creationStage = 'validar participante';
       try {
