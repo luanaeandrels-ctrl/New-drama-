@@ -125,7 +125,7 @@ function assignMultiplayerRoles(cards,teamByOwner=null){
  const counts=multiplayerRoleCounts(cards.length);
  const shuffled=cards.slice().sort(()=>Math.random()-.5);
  const owners=[...new Set(cards.map(c=>c.ownerId))];
- const thiefLimit=Math.max(1,owners.length-1);
+ const thiefLimit=Math.max(0,owners.length-1);
  const targetThieves=Math.min(counts.thieves,thiefLimit);
  const thiefOwners=new Set(),thieves=[];
  for(const card of shuffled){
@@ -145,7 +145,7 @@ function assignMultiplayerRoles(cards,teamByOwner=null){
 }
 function reallocateMultiplayer(p){
  const survivors=p.cards.filter(c=>c.active);
- if(survivors.length<3)return false;
+ if(survivors.length<3||new Set(survivors.map(c=>c.ownerId)).size<2)return false;
  const teams=p.mode==='duo'?Object.fromEntries(p.participants.map(x=>[x.id,x.teamId])):null;
  p.roles=assignMultiplayerRoles(survivors,teams);
  p.marked=[];
