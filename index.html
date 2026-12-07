@@ -7349,13 +7349,15 @@
         }).join('');
         const cardsEach=Number(roomData.cardsPerPlayer||sbCardsPerPlayer(roomData.maxPlayers));
         if(!uttOptionsLoaded){uttPhotoOptions=await sbLoadCategoryPhotos(roomData.category,includeMiniDrama,roomData.categoryFilter||'');uttOptionsLoaded=true;}
+        window.__sbRoomUttPhotoOptionsByRoom=window.__sbRoomUttPhotoOptionsByRoom||new Map();
+        window.__sbRoomUttPhotoOptionsByRoom.set(String(roomId),uttPhotoOptions);
         const uttGroups=[...new Set(uttPhotoOptions.map(item=>String(item.group||'').trim()).filter(Boolean))];
         const savedUttGroup=String(mine.uttFavoriteGroup||'');
         const selectedUttGroup=uttGroups.includes(savedUttGroup)?savedUttGroup:(uttGroups[0]||'');
         const uttGroupOptionsHtml=uttGroups.map(group=>`<option value="${sbSafeText(group)}" ${selectedUttGroup===group?'selected':''}>${sbSafeText(group)}</option>`).join('');
         const uttOptionsHtml=uttPhotoOptions.map(item=>`<option data-group="${sbSafeText(String(item.group||''))}" value="${sbSafeText(item.src)}" ${mine.uttFavoriteSrc===item.src?'selected':''}>${sbSafeText(item.name)}</option>`).join('');
         const uttGroupPickerHtml=uttGroups.length?`<label style="display:block;margin:12px 0;color:#f2d9a5;font-weight:700">Escolha o grupo<select data-utt-group onchange="sbFilterUttMembers(this)" style="display:block;width:100%;margin-top:7px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)"><option value="">Selecione o grupo</option>${uttGroupOptionsHtml}</select></label>`:'';
-        const uttPickerHtml=`<div class="sb-utt-picker" data-room-id="${sbSafeText(roomId)}">${uttGroupPickerHtml}<label style="display:block;margin:12px 0;color:#f2d9a5;font-weight:700">Escolha seu UTT favorito<select data-utt-member id="sbLocalUttFavorite" onchange="saveSequestroBiasUttFavorite('${roomId}',this.value)" style="display:block;width:100%;margin-top:7px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)"><option value="">Selecione o integrante</option>${uttOptionsHtml}</select></label></div><p class="sb-room-muted">Uma das cartas que você escolher terá a foto do seu UTT. A posição será definida automaticamente e ficará secreta.</p>`;
+        const uttPickerHtml=`<div class="sb-utt-picker" data-room-id="${sbSafeText(roomId)}">${uttGroupPickerHtml}<label style="display:block;margin:12px 0;color:#f2d9a5;font-weight:700">Escolha seu UTT favorito<select data-utt-member id="sbLocalUttFavorite" onchange="saveSequestroBiasUttFavorite('${roomId}',this.value)" style="display:block;width:100%;margin-top:7px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)"><option value="">Não escolher UTT (opcional)</option>${uttOptionsHtml}</select></label></div><p class="sb-room-muted">Escolher um UTT é opcional. Se selecionar um integrante, a foto dele será atribuída secretamente a uma das suas cartas.</p>`;
         if(uttGroups.length){
           const currentPicker=Array.from(document.querySelectorAll('.sb-utt-picker')).find(element=>element.dataset.roomId===String(roomId));
           const groupSelect=currentPicker?.querySelector('[data-utt-group]');
@@ -7466,23 +7468,41 @@
     function sbUttReservationRef(roomId,kind,key){return doc(db,SB_ROOMS_COLLECTION,roomId,'utt_reservations',kind+'_'+key);}
     window.saveSequestroBiasUttFavorite=async function(roomId,src){
       try{
-        const item=uttPhotoOptions.find(photo=>photo.src===String(src||''));
-        if(!item)throw new Error('Escolha um UTT válido da categoria desta sala.');
         const player=sbRoomPlayer(),playerRef=doc(db,SB_ROOMS_COLLECTION,roomId,'players',player.id);
+        const options=window.__sbRoomUttPhotoOptionsByRoom?.get(String(roomId))||[];
+        const selectedSrc=String(src||'');
+        const mineSnapshot=await getDoc(playerRef);
+        if(!mineSnapshot.exists())throw new Error('Seu cadastro nesta sala não foi encontrado.');
+        const mine=mineSnapshot.data(),oldName=sbNormalizeUttName(mine.uttFavoriteName),oldSrc=String(mine.uttFavoriteSrc||'');
+        const oldNameKey=oldName?encodeURIComponent(oldName):'',oldSrcKey=oldSrc?await sbUttSourceReservationKey(oldSrc):'';
+        const oldNameRef=oldNameKey?sbUttReservationRef(roomId,'name',oldNameKey):null,oldSrcRef=oldSrcKey?sbUttReservationRef(roomId,'src',oldSrcKey):null;
+        if(!selectedSrc){
+          await runTransaction(db,async transaction=>{
+            const fresh=await transaction.get(playerRef);
+            if(!fresh.exists())throw new Error('Seu cadastro nesta sala não foi encontrado.');
+            const refs=[oldNameRef,oldSrcRef].filter(Boolean),uniqueRefs=[...new Map(refs.map(ref=>[ref.path,ref])).values()];
+            const snapshots=await Promise.all(uniqueRefs.map(ref=>transaction.get(ref)));
+            uniqueRefs.forEach((ref,index)=>{if(snapshots[index].exists()&&snapshots[index].data().uid===player.id)transaction.delete(ref);});
+            transaction.update(playerRef,{uttFavoriteName:'',uttFavoriteSrc:'',uttFavoriteGroup:'',uttFavoriteUpdatedAt:serverTimestamp(),ready:false});
+          });
+          return;
+        }
+        const item=options.find(photo=>photo.src===selectedSrc);
+        if(!item)throw new Error('Escolha um UTT válido da categoria desta sala.');
         const chosenName=sbNormalizeUttName(item.name),nameKey=encodeURIComponent(chosenName),srcKey=await sbUttSourceReservationKey(item.src);
         const newNameRef=sbUttReservationRef(roomId,'name',nameKey),newSrcRef=sbUttReservationRef(roomId,'src',srcKey);
         await runTransaction(db,async transaction=>{
-          const mineSnapshot=await transaction.get(playerRef);
-          if(!mineSnapshot.exists())throw new Error('Seu cadastro nesta sala não foi encontrado.');
-          const mine=mineSnapshot.data(),oldName=sbNormalizeUttName(mine.uttFavoriteName),oldSrc=String(mine.uttFavoriteSrc||'');
-          const oldNameKey=oldName?encodeURIComponent(oldName):'',oldSrcKey=oldSrc?await sbUttSourceReservationKey(oldSrc):'';
-          const oldNameRef=oldNameKey?sbUttReservationRef(roomId,'name',oldNameKey):null,oldSrcRef=oldSrcKey?sbUttReservationRef(roomId,'src',oldSrcKey):null;
-          const refs=[newNameRef,newSrcRef,...[oldNameRef,oldSrcRef].filter(Boolean)],uniqueRefs=[...new Map(refs.map(ref=>[ref.path,ref])).values()];
+          const fresh=await transaction.get(playerRef);
+          if(!fresh.exists())throw new Error('Seu cadastro nesta sala não foi encontrado.');
+          const current=fresh.data(),currentName=sbNormalizeUttName(current.uttFavoriteName),currentSrc=String(current.uttFavoriteSrc||'');
+          const currentNameKey=currentName?encodeURIComponent(currentName):'',currentSrcKey=currentSrc?await sbUttSourceReservationKey(currentSrc):'';
+          const currentNameRef=currentNameKey?sbUttReservationRef(roomId,'name',currentNameKey):null,currentSrcRef=currentSrcKey?sbUttReservationRef(roomId,'src',currentSrcKey):null;
+          const refs=[newNameRef,newSrcRef,...[currentNameRef,currentSrcRef].filter(Boolean)],uniqueRefs=[...new Map(refs.map(ref=>[ref.path,ref])).values()];
           const snapshots=await Promise.all(uniqueRefs.map(ref=>transaction.get(ref))),byPath=new Map(uniqueRefs.map((ref,index)=>[ref.path,snapshots[index]]));
           for(const ref of [newNameRef,newSrcRef]){const snapshot=byPath.get(ref.path);if(snapshot.exists()&&snapshot.data().uid!==player.id)throw new Error('Já em uso. Escolha outro nome.');}
           transaction.set(newNameRef,{uid:player.id,roomId,kind:'name',key:nameKey,updatedAt:serverTimestamp()});
           transaction.set(newSrcRef,{uid:player.id,roomId,kind:'src',key:srcKey,updatedAt:serverTimestamp()});
-          for(const ref of [oldNameRef,oldSrcRef].filter(Boolean)){if(ref.path===newNameRef.path||ref.path===newSrcRef.path)continue;const snapshot=byPath.get(ref.path);if(snapshot?.exists()&&snapshot.data().uid===player.id)transaction.delete(ref);}
+          for(const ref of [currentNameRef,currentSrcRef].filter(Boolean)){if(ref.path===newNameRef.path||ref.path===newSrcRef.path)continue;const snapshot=byPath.get(ref.path);if(snapshot?.exists()&&snapshot.data().uid===player.id)transaction.delete(ref);}
           transaction.update(playerRef,{uttFavoriteName:item.name,uttFavoriteSrc:item.src,uttFavoriteGroup:item.group||'',uttFavoriteUpdatedAt:serverTimestamp(),ready:false});
         });
       }catch(error){console.error(error);alert(error.message||'Não foi possível salvar seu UTT favorito.');}
@@ -7492,7 +7512,6 @@
       try{
         const player=sbRoomPlayer();
         const latestMine=await getDoc(doc(db,SB_ROOMS_COLLECTION,roomId,'players',player.id));
-        if(!latestMine.exists()||!latestMine.data().uttFavoriteSrc){alert('Escolha seu UTT favorito antes de confirmar os números.');return;}
         if(sbSelectedLocalPhotos.length!==Number(sbCurrentRoomData?.cardsPerPlayer||sbCardsPerPlayer(sbCurrentRoomData?.maxPlayers||2))){alert('Escolha exatamente '+Number(sbCurrentRoomData?.cardsPerPlayer||sbCardsPerPlayer(sbCurrentRoomData?.maxPlayers||2))+' números antes de confirmar.');return;}
         const latest=await getDocs(sbPlayersPath(roomId));
         const claimed=new Set(latest.docs.filter(d=>d.id!==player.id).flatMap(d=>Array.isArray(d.data().selectedNumbers)?d.data().selectedNumbers.map(Number):[]));
