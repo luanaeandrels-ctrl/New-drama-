@@ -7275,7 +7275,7 @@
           const inputValue=board.querySelector('#sbMpActionInput')?.value||'';
           const myNumbersHtml=me&&Array.isArray(me.numbers)?'<div class="sb-mp-my-numbers"><strong>SEUS NÚMEROS</strong><span>'+esc(me.numbers.join(' · '))+'</span></div>':'';
 
-          board.innerHTML=submittedNoticeHtml+attackNumbersHtml+'<div class="sb-mp-board"><div class="sb-mp-corner">'+playerHtml(cornerPlayer,0)+'</div><div class="sb-mp-top-players">'+topPlayers.map((p,i)=>playerHtml(p,i+1)).join('')+'</div><aside class="sb-mp-side">'+left.map((p,i)=>playerHtml(p,i+8)).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main></div>'+duoOutcome+'<div class="sb-mp-player-panel">'+myNumbersHtml+hostControls+'</div><div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 # 07 > 11 *':'3 > 7 * 2 > 5 # 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+historyHtml;
+          board.innerHTML=submittedNoticeHtml+'<div class="sb-mp-board"><div class="sb-mp-corner">'+playerHtml(cornerPlayer,0)+'</div><div class="sb-mp-top-players">'+topPlayers.map((p,i)=>playerHtml(p,i+1)).join('')+'</div><aside class="sb-mp-side">'+left.map((p,i)=>playerHtml(p,i+8)).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main></div>'+duoOutcome+'<div class="sb-mp-player-panel">'+attackNumbersHtml+myNumbersHtml+'</div><div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 # 07 > 11 *':'3 > 7 * 2 > 5 # 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" style="'+(isHost&&allSent?'background:#16a34a!important;color:#fff!important;':'')+'" onclick="'+(isHost&&allSent?'sbMpResolveRound':'sbMpSubmitActions')+'(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+historyHtml;
           const newHistory=board.querySelector('.sb-mp-history-list');if(newHistory)newHistory.scrollTop=historyScrollTop;
           revealQueue.forEach((item,index)=>{const el=board.querySelector('[data-sb-reveal-card="'+item.number+'"]');if(el)sbAnimateActionFlight(el,reveals.find(r=>Number(r.cardNumber)===Number(item.number))?.resultType,Number(item.number),index*10500,item.actorSrc);});
           const mpRevealKey=String(game.round||0)+':'+JSON.stringify(reveals.map(r=>[r.cardNumber,r.resultType]));
@@ -14114,13 +14114,21 @@
 
 
 <style id="sb-mp-attack-strip-placement-and-history-height">
-/* Multiplayer: faixa de números encostada ao cabeçalho e aos participantes. */
-#sbMpBoard.sb-mp-board-only>.sb-mp-submitted-notice{box-sizing:border-box!important;display:block!important;width:100%!important;height:10px!important;min-height:10px!important;max-height:10px!important;overflow:hidden!important;margin:0!important;padding:0 2px!important;background:rgba(7,17,39,.45)!important;color:#fbbf24!important;font:700 8px/10px system-ui,sans-serif!important;white-space:nowrap!important;text-align:center!important;}\n#sbMpBoard.sb-mp-board-only>.sb-mp-attack-numbers{display:flex!important;width:100%!important;height:10px!important;min-height:10px!important;max-height:10px!important;margin:0!important;padding:0 2px!important;}
-#sbMpBoard.sb-mp-board-only>.sb-mp-board{margin-top:0!important;}\n#sbMpBoard.sb-mp-board-only .sb-mp-chatbar-status{display:none!important;}
-/* Histórico 20 px mais baixo, mantendo o conteúdo e a rolagem. */
-@media(max-width:520px){#sbMpBoard.sb-mp-board-only .sb-mp-history-list{height:92px!important;max-height:92px!important;}}
-@media(min-width:521px) and (max-width:760px){#sbMpBoard.sb-mp-board-only .sb-mp-history-list{max-height:160px!important;}}
-@media(min-width:761px){#sbMpBoard.sb-mp-board-only>.sb-mp-history .sb-mp-history-list{max-height:calc(100dvh - 200px)!important;}}
+/* Notificação abaixo do cabeçalho; números adversários junto aos números próprios. */
+#sbMpBoard.sb-mp-board-only>.sb-mp-submitted-notice{box-sizing:border-box!important;display:block!important;width:100%!important;height:10px!important;min-height:10px!important;max-height:10px!important;overflow:hidden!important;margin:0!important;padding:0 2px!important;background:rgba(7,17,39,.45)!important;color:#fbbf24!important;font:700 8px/10px system-ui,sans-serif!important;white-space:nowrap!important;text-align:center!important;}
+#sbMpBoard.sb-mp-board-only>.sb-mp-board{margin-top:0!important;}
+#sbMpBoard.sb-mp-board-only .sb-mp-chatbar-status{display:none!important;}
+#sbMpBoard.sb-mp-board-only .sb-mp-attack-numbers{position:fixed!important;left:auto!important;right:10px!important;bottom:calc(98px + env(safe-area-inset-bottom))!important;z-index:103!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;gap:2px!important;width:60px!important;height:18px!important;min-height:18px!important;max-height:18px!important;overflow-x:auto!important;overflow-y:hidden!important;white-space:nowrap!important;margin:0!important;padding:0 2px!important;border:1px solid rgba(96,165,250,.35)!important;border-radius:4px!important;background:rgba(7,17,39,.94)!important;color:#bfdbfe!important;font:9px/16px system-ui,sans-serif!important;}
+#sbMpBoard.sb-mp-board-only .sb-mp-attack-numbers span{height:14px!important;line-height:14px!important;padding:0 2px!important;font-size:9px!important;}
+@media(max-width:520px){
+ #sbMpBoard.sb-mp-board-only .sb-mp-history{width:max(110px,calc(100vw - 197px))!important;max-width:calc(100vw - 197px)!important;}
+ #sbMpBoard.sb-mp-board-only .sb-mp-history-list{display:block!important;box-sizing:border-box!important;width:100%!important;height:calc(100% - 12px)!important;min-height:0!important;max-height:none!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important;}
+}
+@media(min-width:521px) and (max-width:760px){
+ #sbMpBoard.sb-mp-board-only .sb-mp-history{width:calc(100% - 65px)!important;max-width:calc(100% - 65px)!important;}
+ #sbMpBoard.sb-mp-board-only .sb-mp-history-list{height:calc(100% - 12px)!important;min-height:0!important;max-height:none!important;overflow-y:auto!important;overflow-x:hidden!important;}
+}
+@media(min-width:761px){#sbMpBoard.sb-mp-board-only>.sb-mp-history .sb-mp-history-list{max-height:calc(100dvh - 200px)!important;overflow-y:auto!important;}}
 </style>
 </body>
 </html>
