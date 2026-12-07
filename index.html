@@ -6874,7 +6874,7 @@
               ? cleanFile.split('/').pop().replace(/\.[^.]+$/,'')
               : (entry.name || cleanFile.split('/').pop().replace(/\.[^.]+$/,''));
             const src = await sbResolvePhotoPath(folder,cleanFile);
-            return src ? {name,src,miniDrama:sbIsMiniDramaEntry(entry)} : null;
+            return src ? {name,src,miniDrama:sbIsMiniDramaEntry(entry),group:String(entry.group||'')} : null;
           }));
         return loaded.filter(Boolean);
       } catch (error) {
@@ -7137,6 +7137,27 @@
           const me=participants.find(p=>p.id===player.id);
           const others=participants.filter(p=>p.id!==player.id);
           const allCards=(game.cards||[]).slice().sort((a,b)=>a.number-b.number);
+          if(!window.__sbMpUttCardImageMaps)window.__sbMpUttCardImageMaps=new Map();
+          let uttCardImageMap=window.__sbMpUttCardImageMaps.get(roomId);
+          if(!uttCardImageMap){
+            uttCardImageMap=new Map();
+            try{
+              const uttRows=await getDocs(sbPlayersPath(roomId));
+              uttRows.docs.forEach(docSnap=>{
+                const data=docSnap.data();
+                const numbers=(Array.isArray(data.selectedNumbers)?data.selectedNumbers:[]).map(Number).filter(Number.isInteger).sort((a,b)=>a-b);
+                const src=String(data.uttFavoriteSrc||'');
+                if(!src||!numbers.length)return;
+                const seed=roomId+':'+docSnap.id;
+                let hash=2166136261;
+                for(let i=0;i<seed.length;i++){hash^=seed.charCodeAt(i);hash=Math.imul(hash,16777619);}
+                const targetNumber=numbers[(hash>>>0)%numbers.length];
+                uttCardImageMap.set(targetNumber,src);
+              });
+            }catch(uttError){console.warn('Não foi possível carregar os UTTs favoritos desta partida.',uttError);}
+            window.__sbMpUttCardImageMaps.set(roomId,uttCardImageMap);
+          }
+          for(const [number,src] of uttCardImageMap){const card=allCards.find(item=>Number(item.number)===Number(number));if(card)card.imageUrl=src;}
           const cardBacks=window.SEQUESTRO_BIAS_ASSETS?.cardBacks||['verso1.png','verso2.png','verso3.png','verso4.png'];
           if(window.__sbMpRevealRoom!==roomId){window.__sbMpRevealRoom=roomId;window.__sbMpRevealSeen=new Set();}
           const revealSeen=window.__sbMpRevealSeen||(window.__sbMpRevealSeen=new Set());
@@ -7299,7 +7320,7 @@
       document.getElementById('sbMultiplayerHome')?.classList.add('sb-multiplayer-in-room');
       document.getElementById('sequestroBiasLobbyPanel')?.classList.add('sb-multiplayer-in-room');
       result.innerHTML='<p class="sb-room-muted">Conectando à sala...</p>';
-      let roomData=null, playerDocs=[], boardStarted=false;
+      let roomData=null, playerDocs=[], boardStarted=false, uttOptionsLoaded=false, uttPhotoOptions=[];
       const handleCache=new Map();
       const hydrateHandles=async rows=>{
         const hydrated=await Promise.all(rows.map(async p=>{
@@ -7338,6 +7359,9 @@
           return `<span class="sb-room-card-back" style="background-image:url('${backFor(n||j+1)}')"><b>${n||'?'}</b></span>`;
         }).join('');
         const cardsEach=Number(roomData.cardsPerPlayer||sbCardsPerPlayer(roomData.maxPlayers));
+        if(!uttOptionsLoaded){uttPhotoOptions=await sbLoadCategoryPhotos(roomData.category,includeMiniDrama);uttOptionsLoaded=true;}
+        const uttOptionsHtml=uttPhotoOptions.map(item=>`<option value="${sbSafeText(item.src)}" ${mine.uttFavoriteSrc===item.src?'selected':''}>${sbSafeText(item.name)}${item.group?' — '+sbSafeText(item.group):''}</option>`).join('');
+        const uttPickerHtml=`<label style="display:block;margin:12px 0;color:#f2d9a5;font-weight:700">Escolha seu UTT favorito<select id="sbLocalUttFavorite" onchange="saveSequestroBiasUttFavorite('${roomId}',this.value)" style="display:block;width:100%;margin-top:7px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)"><option value="">Selecione seu UTT favorito</option>${uttOptionsHtml}</select></label><p class="sb-room-muted">Uma das cartas que você escolher terá a foto do seu UTT. A posição será definida automaticamente e ficará secreta.</p>`;
         if(sbSelectedLocalPhotos.length===0 && Array.isArray(mine.selectedNumbers)) sbSelectedLocalPhotos=mine.selectedNumbers.map(Number).filter(Number.isFinite).slice(0,cardsEach);
         const claimedNumbers=new Set(playerDocs.filter(p=>p.uid!==player.id).flatMap(p=>Array.isArray(p.selectedNumbers)?p.selectedNumbers.map(Number):[]));
         const totalNumbers=Number(roomData.maxPlayers||2)*cardsEach;
@@ -7372,6 +7396,7 @@
             const p=playerDocs[i];
             return `<div class="sb-room-slot"><b>${p?sbSafeText(p.handle||'@participante'):'Aguardando jogador'}</b><div class="sb-room-mini-cards">${cardHtml(p)}</div><span>${p?(p.selectedNumbers||[]).length+'/'+cardsEach+' números'+(p.ready?' • pronto':''):'Vaga '+(i+1)}</span></div>`;
           }).join('')}</div>
+          ${uttPickerHtml}
           <div class="sb-number-selection">Seus números: ${sbSelectedLocalPhotos.length}/${cardsEach}</div>
           <div id="sbLocalNumberGrid" class="sb-number-grid">${Array.from({length:totalNumbers},(_,i)=>{
             const n=i+1;const claimed=claimedNumbers.has(n);return `<button type="button" aria-label="Número ${n}${claimed?' ocupado':''}" class="sb-number-choice ${sbSelectedLocalPhotos.includes(n)?'selected':''} ${claimed?'claimed':''}" ${claimed?'disabled':''} style="background-image:url('${backFor(n)}');${claimed?'opacity:.38;filter:grayscale(.65);':''}" onclick="toggleSequestroBiasLocalPhoto('${roomId}',${n})"><span>${n}</span></button>`;
@@ -7418,7 +7443,19 @@
       const count=document.querySelector('.sb-number-selection');if(count)count.textContent='Seus números: '+sbSelectedLocalPhotos.length+'/'+Number(sbCurrentRoomData?.cardsPerPlayer||sbCardsPerPlayer(sbCurrentRoomData?.maxPlayers||2));
     };
 
+    window.saveSequestroBiasUttFavorite=async function(roomId,src){
+      try{
+        const item=uttPhotoOptions.find(photo=>photo.src===String(src||''));
+        if(!item)throw new Error('Escolha um UTT válido da categoria desta sala.');
+        const player=sbRoomPlayer();
+        await updateDoc(doc(db,SB_ROOMS_COLLECTION,roomId,'players',player.id),{uttFavoriteName:item.name,uttFavoriteSrc:item.src,uttFavoriteGroup:item.group||'',uttFavoriteUpdatedAt:serverTimestamp(),ready:false});
+      }catch(error){console.error(error);alert(error.message||'Não foi possível salvar seu UTT favorito.');}
+    };
+
     window.saveSequestroBiasLocalCards=async function(roomId){
+      const playerNow=sbRoomPlayer();
+      const latestMine=await getDoc(doc(db,SB_ROOMS_COLLECTION,roomId,'players',playerNow.id));
+      if(!latestMine.exists()||!latestMine.data().uttFavoriteSrc){alert('Escolha seu UTT favorito antes de confirmar os números.');return;}
       if(sbSelectedLocalPhotos.length!==Number(sbCurrentRoomData?.cardsPerPlayer||sbCardsPerPlayer(sbCurrentRoomData?.maxPlayers||2))){alert('Escolha exatamente '+Number(sbCurrentRoomData?.cardsPerPlayer||sbCardsPerPlayer(sbCurrentRoomData?.maxPlayers||2))+' números antes de confirmar.');return;}
       try{
         const player=sbRoomPlayer();
