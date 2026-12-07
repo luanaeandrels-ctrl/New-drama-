@@ -7360,8 +7360,17 @@
         }).join('');
         const cardsEach=Number(roomData.cardsPerPlayer||sbCardsPerPlayer(roomData.maxPlayers));
         if(!uttOptionsLoaded){uttPhotoOptions=await sbLoadCategoryPhotos(roomData.category,includeMiniDrama);uttOptionsLoaded=true;}
-        const uttOptionsHtml=uttPhotoOptions.map(item=>`<option value="${sbSafeText(item.src)}" ${mine.uttFavoriteSrc===item.src?'selected':''}>${sbSafeText(item.name)}${item.group?' — '+sbSafeText(item.group):''}</option>`).join('');
-        const uttPickerHtml=`<label style="display:block;margin:12px 0;color:#f2d9a5;font-weight:700">Escolha seu UTT favorito<select id="sbLocalUttFavorite" onchange="saveSequestroBiasUttFavorite('${roomId}',this.value)" style="display:block;width:100%;margin-top:7px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)"><option value="">Selecione seu UTT favorito</option>${uttOptionsHtml}</select></label><p class="sb-room-muted">Uma das cartas que você escolher terá a foto do seu UTT. A posição será definida automaticamente e ficará secreta.</p>`;
+        const uttGroups=[...new Set(uttPhotoOptions.map(item=>String(item.group||'').trim()).filter(Boolean))];
+        const savedUttGroup=String(mine.uttFavoriteGroup||'');
+        const selectedUttGroup=uttGroups.includes(savedUttGroup)?savedUttGroup:(uttGroups[0]||'');
+        const uttGroupOptionsHtml=uttGroups.map(group=>`<option value="${sbSafeText(group)}" ${selectedUttGroup===group?'selected':''}>${sbSafeText(group)}</option>`).join('');
+        const uttOptionsHtml=uttPhotoOptions.map(item=>`<option data-group="${sbSafeText(String(item.group||''))}" value="${sbSafeText(item.src)}" ${mine.uttFavoriteSrc===item.src?'selected':''}>${sbSafeText(item.name)}</option>`).join('');
+        const uttGroupPickerHtml=uttGroups.length?`<label style="display:block;margin:12px 0;color:#f2d9a5;font-weight:700">Escolha o grupo<select data-utt-group onchange="sbFilterUttMembers(this)" style="display:block;width:100%;margin-top:7px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)"><option value="">Selecione o grupo</option>${uttGroupOptionsHtml}</select></label>`:'';
+        const uttPickerHtml=`<div class="sb-utt-picker" data-room-id="${sbSafeText(roomId)}">${uttGroupPickerHtml}<label style="display:block;margin:12px 0;color:#f2d9a5;font-weight:700">Escolha seu UTT favorito<select data-utt-member id="sbLocalUttFavorite" onchange="saveSequestroBiasUttFavorite('${roomId}',this.value)" style="display:block;width:100%;margin-top:7px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)"><option value="">Selecione o integrante</option>${uttOptionsHtml}</select></label></div><p class="sb-room-muted">Uma das cartas que você escolher terá a foto do seu UTT. A posição será definida automaticamente e ficará secreta.</p>`;
+        if(uttGroups.length){
+          const groupSelect=document.querySelector('.sb-utt-picker[data-room-id="${roomId}"] [data-utt-group]');
+          if(groupSelect){groupSelect.value=selectedUttGroup;Array.from(document.querySelectorAll('.sb-utt-picker[data-room-id="${roomId}"] [data-utt-member] option')).forEach(option=>{if(option.value)option.hidden=!!selectedUttGroup&&option.dataset.group!==selectedUttGroup;});}
+        }
         if(sbSelectedLocalPhotos.length===0 && Array.isArray(mine.selectedNumbers)) sbSelectedLocalPhotos=mine.selectedNumbers.map(Number).filter(Number.isFinite).slice(0,cardsEach);
         const claimedNumbers=new Set(playerDocs.filter(p=>p.uid!==player.id).flatMap(p=>Array.isArray(p.selectedNumbers)?p.selectedNumbers.map(Number):[]));
         const totalNumbers=Number(roomData.maxPlayers||2)*cardsEach;
@@ -7441,6 +7450,22 @@
       const grid=document.getElementById('sbLocalNumberGrid');
       if(grid)grid.querySelectorAll('.sb-number-choice').forEach((el,index)=>el.classList.toggle('selected',sbSelectedLocalPhotos.includes(index+1)));
       const count=document.querySelector('.sb-number-selection');if(count)count.textContent='Seus números: '+sbSelectedLocalPhotos.length+'/'+Number(sbCurrentRoomData?.cardsPerPlayer||sbCardsPerPlayer(sbCurrentRoomData?.maxPlayers||2));
+    };
+
+    window.sbFilterUttMembers=function(groupSelect){
+      const picker=groupSelect?.closest('.sb-utt-picker');
+      const memberSelect=picker?.querySelector('[data-utt-member]');
+      if(!picker||!memberSelect)return;
+      const group=String(groupSelect.value||'');
+      let firstVisible='';
+      Array.from(memberSelect.options).forEach(option=>{
+        if(!option.value)return;
+        const visible=!group||String(option.dataset.group||'')===group;
+        option.hidden=!visible;
+        if(visible&&!firstVisible)firstVisible=option.value;
+      });
+      if(!memberSelect.value||memberSelect.selectedOptions[0]?.hidden)memberSelect.value=firstVisible;
+      if(memberSelect.value)window.saveSequestroBiasUttFavorite(picker.dataset.roomId,memberSelect.value);
     };
 
     window.saveSequestroBiasUttFavorite=async function(roomId,src){
