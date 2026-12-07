@@ -700,7 +700,7 @@ async function submitMultiplayerActions(request, env, roomId) {
     const target = p.cards.find(c => c.number === Number(a.target));
     if (!source || !ownNumbers.has(Number(a.source))) return fail('A carta de origem precisa ser uma das suas cartas ativas.');
     if (!target || !target.active) return fail('Escolha uma carta-alvo que ainda esteja na partida.');
-    if (source.number === target.number) return fail('Uma carta não pode mirar nela mesma.');
+    if (source.number === target.number && a.type !== 'defense') return fail('Uma carta não pode mirar nela mesma, exceto ao usar defesa (*).');
     if (!['attack','defense','denunciation'].includes(a.type)) return fail('Tipo de ação inválido.');
   }
   p.pendingActions = p.pendingActions || {};
@@ -737,7 +737,7 @@ async function processRound(game, env, roomId, lines, actorUid) {
     const source = p.cards.find(c => c.number === Number(a.source));
     const target = p.cards.find(c => c.number === Number(a.target));
     if (!source || !target || !source.active || !target.active) return fail(`Carta inválida ou fora da partida: ${a.source} > ${a.target}.`);
-    if (source.number === target.number) return fail('Uma carta não pode mirar nela mesma.');
+    if (source.number === target.number && a.type !== 'defense') return fail('Uma carta não pode mirar nela mesma, exceto ao usar defesa (*).');
     if (!['attack', 'defense', 'denunciation'].includes(a.type)) return fail('Tipo de ação inválido.');
     bySource.set(source.number, (bySource.get(source.number) || 0) + 1);
   }
@@ -783,18 +783,18 @@ async function processRound(game, env, roomId, lines, actorUid) {
     p.roundResults.push({type:'denunciation-correct',source:Number(reporter),target:Number(thiefCard.number),marked:p.marked.slice()});
     reveals.push({cardNumber:thiefCard.number,resultType:'correctDenunciation',showActor:false,returnFaceDown:true});
   }
-  const protection = actions.find(a => a.type === 'defense' && Number(a.source) === policeCard.number);
-  const protectedNo = protection ? Number(protection.target) : null;
+  const defendedNumbers = new Set(actions.filter(a => a.type === 'defense').map(a => Number(a.target)));
   const thiefAttack = actions.find(a => a.type === 'attack' && Number(a.source) === thiefCard.number);
-  if(protection && thiefAttack && protectedNo === Number(thiefAttack.target)){
+  const protectedNo = thiefAttack && defendedNumbers.has(Number(thiefAttack.target)) ? Number(thiefAttack.target) : null;
+  if(protectedNo !== null){
     p.events.push('Existe uma carta sob defesa.');
     reveals.push({cardNumber:protectedNo,resultType:'protection',showActor:false,returnFaceDown:true});
-    p.roundResults.push({type:'protection',source:Number(policeCard.number),target:Number(protectedNo)});
+    p.roundResults.push({type:'protection',source:null,target:Number(protectedNo)});
   }
   let captured = false, eliminatedVictim = null;
   if (thiefAttack) {
     const target = p.cards.find(c => c.number === Number(thiefAttack.target));
-    if (target.number === policeCard.number) {
+    if (target.number === policeCard.number && protectedNo !== target.number) {
       eliminate(thiefCard, 'thief'); thiefCard.statusLabel = 'PRESO'; captured = true;
       policeCard.revealed = true; policeCard.statusLabel = 'REALOCADO';
       p.events.push({ type:'police-capture', round:p.round, message:'PRESO', statusLabel:'PRESO' });
@@ -862,7 +862,7 @@ async function processRound(game, env, roomId, lines, actorUid) {
       } else if (eliminatedVictim !== null && Number(eliminatedVictim) === Number(action.target)) {
         resultType = 'thief-attack-success';
         resultLabel = 'Ataque bem-sucedido — carta sequestrada';
-      } else if (protectedNo !== null && Number(action.target) === Number(protectedNo)) {
+      } else if (defendedNumbers.has(Number(action.target))) {
         resultLabel = 'Ataque bloqueado pela defesa';
       }
     }
