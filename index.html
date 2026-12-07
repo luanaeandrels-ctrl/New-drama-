@@ -7341,7 +7341,7 @@
           const finalNotice=duoOutcome+(isFinal?'<div class="sb-mp-final-notice"><strong>Apenas '+activeCardCount+' cartas na mesa ('+activeParticipantCount+' participantes ativos).</strong><br>Envie uma ação para cada carta ativa que você controla; se tiver duas cartas, envie duas ações separadas por espaço.</div>':'');
           const actionPanel=me&&me.submitted
             ? '<div class="sb-mp-action-panel">'+finalNotice+'<p class="sb-mp-action-status">Sua jogada foi enviada. Aguardando os outros participantes.</p><button type="button" onclick="sbMpEditActions()">Editar jogada</button></div>'
-            : '<div class="sb-mp-action-panel">'+finalNotice+'<strong>Enviar sua jogada</strong><p class="sb-mp-action-status">'+(isFinal?'No mata-mata, envie uma ação para cada carta ativa sua, separadas por espaço. Ex.: 06 > 18 # 07 > 11 *':'Na rodada normal, envie uma ação para cada carta ativa sua, separadas por espaço. Ex.: 06 > 18 * 07 > 11 # 08 > 20 !')+'</p><textarea id="sbMpActionInput" placeholder="'+(isFinal?'06 > 18 # 07 > 11 *':'06 > 18 * 07 > 11 # 08 > 20 !')+'"></textarea><div class="sb-mp-action-status" id="sbMpActionStatus"></div><button type="button" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">Enviar jogada</button></div>';
+            : '<div class="sb-mp-action-panel">'+finalNotice+'<strong>Enviar sua jogada</strong><p class="sb-mp-action-status">'+(isFinal?'No mata-mata, envie uma ação para cada carta ativa sua, separadas por espaço. Ex.: 06 > 18 # 07 > 11 *':'Na rodada normal, envie uma ação para cada carta ativa sua, separadas por espaço. Ex.: 06 > 18 * 07 > 11 # 08 > 20 !')+'</p><textarea id="sbMpActionInput" placeholder="'+(isFinal?'5 cartas: 06 > 18 # 07 > 11 * 08 > 20 ! 09 > 14 # 10 > 03 *':'5 cartas: 06 > 18 * 07 > 11 # 08 > 20 ! 09 > 14 * 10 > 03 #')+'"></textarea><div class="sb-mp-action-status" id="sbMpActionStatus"></div><button type="button" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">Enviar jogada</button></div>';
           const isHost=game.hostUid===player.id;
           const allSent=Number(game.submittedCount||0)>=activeParticipantCount;
           const bottomName='';
@@ -14345,6 +14345,35 @@ const slides=[...track.children];dots.innerHTML=slides.map((_,i)=>'<button type=
   z-index:1202!important;pointer-events:none!important;
 }
 #sbMpBoard.sb-mp-board-only .sb-mp-chatbar-send:disabled{opacity:.65!important}
+</style>
+<style id="sb-mp-visible-submit-status-and-placeholder">
+/* Mostra o retorno do servidor: havia uma regra posterior escondendo todos os erros. */
+#sbMpBoard.sb-mp-board-only #sbMpActionStatus{
+  display:block!important;position:fixed!important;
+  left:10px!important;right:10px!important;
+  bottom:calc(122px + env(safe-area-inset-bottom))!important;
+  z-index:1305!important;box-sizing:border-box!important;
+  max-height:84px!important;overflow:auto!important;
+  padding:8px 10px!important;border:1px solid rgba(251,191,36,.35)!important;
+  border-radius:9px!important;background:rgba(8,12,27,.96)!important;
+  color:#fff!important;font:600 12px/1.4 system-ui,sans-serif!important;
+  text-align:left!important;white-space:normal!important;
+  pointer-events:none!important;
+}
+#sbMpBoard.sb-mp-board-only #sbMpActionStatus:empty{display:none!important}
+/* A confirmação fica legível logo abaixo do cabeçalho, sem ser cortada em 10px. */
+#sbMpBoard.sb-mp-board-only>.sb-mp-submitted-notice{
+  display:block!important;height:auto!important;min-height:25px!important;
+  max-height:none!important;overflow:visible!important;
+  margin:0!important;padding:5px 8px!important;
+  color:#fbbf24!important;background:rgba(7,17,39,.78)!important;
+  font:700 12px/1.35 system-ui,sans-serif!important;
+  white-space:normal!important;text-align:center!important;
+}
+/* O placeholder é apenas uma dica, não texto digitado. */
+#sbMpBoard.sb-mp-board-only #sbMpActionInput::placeholder{
+  color:rgba(255,255,255,.28)!important;opacity:1!important;
+}
 </style>
 </body>
 </html>
