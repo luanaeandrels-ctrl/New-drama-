@@ -199,16 +199,16 @@ function publicState(game) {
   };
 }
 function parseActionLine(line) {
-  const m = String(line).trim().match(/^(\d{1,3})\s*(?:>|→|-)\s*(\d{1,3})\s*(\*|#|!|ataque|atacar|attack|defesa|defender|defense|den[uú]ncia|denunciar|denunciation)$/i);
+  const m = String(line).trim().match(/^(\d{1,3})\s*(?:>|→|-)\s*(\d{1,3})\s*(\*|🛡️?|#|⚔️?|!|⛓️?|ataque|atacar|attack|defesa|defender|defense|den[uú]ncia|denunciar|denunciation)$/i);
   if (!m) throw new Error(`Comando inválido: "${line}". Use: 06 > 18 #`);
   const raw = m[3].toLowerCase();
-  const kind = raw === '*' ? 'defesa' : raw === '#' ? 'ataque' : raw === '!' ? 'denuncia' : raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const kind = raw === '*' || raw === '🛡' || raw === '🛡️' ? 'defesa' : raw === '#' || raw === '⚔' || raw === '⚔️' ? 'ataque' : raw === '!' || raw === '⛓' || raw === '⛓️' ? 'denuncia' : raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   return { source: Number(m[1]), target: Number(m[2]), type: kind.startsWith('ata') || kind === 'attack' ? 'attack' : kind.startsWith('def') ? 'defense' : 'denunciation' };
 }
 function parseLiveRoundCommands(value) {
   const blocks = String(value || '').split(/\s*-\s*/);
   const actions = [];
-  const commandPattern = /(\d{1,3})\s*>\s*(\d{1,3})\s*(#|\*|!|atacar|defender|denunciar)/gi;
+  const commandPattern = /(\d{1,3})\s*>\s*(\d{1,3})\s*(#|⚔️?|\*|🛡️?|!|⛓️?|atacar|defender|denunciar)/gi;
   for (const block of blocks) {
     const matches = [...block.matchAll(commandPattern)];
     const remainder = block.replace(commandPattern, '').replace(/[\s,，]/g, '');
@@ -220,7 +220,7 @@ function parseLiveRoundCommands(value) {
       actions.push({
         source: Number(match[1]),
         target: Number(match[2]),
-        type: action === '#' || action === 'atacar' ? 'attack' : action === '*' || action === 'defender' ? 'defense' : 'denunciation'
+        type: action === '#' || action === '⚔' || action === '⚔️' || action === 'atacar' ? 'attack' : action === '*' || action === '🛡' || action === '🛡️' || action === 'defender' ? 'defense' : 'denunciation'
       });
     }
   }
