@@ -724,7 +724,8 @@ async function submitMultiplayerActions(request, env, roomId) {
   const ownCards = p.cards.filter(c => c.active && c.ownerId === user.sub);
   const ownNumbers = new Set(ownCards.map(c => Number(c.number)));
   const finalSources=new Set(actions.map(a=>Number(a.source)));
-  if(actions.length!==3||finalSources.size!==3)return fail('Envie exatamente três comandos: um referente ao policial, um ao ladrão e um à vítima.');
+  const actionTypes=new Set(actions.map(a=>a.type));
+  if(actions.length!==3||finalSources.size!==3||actionTypes.size!==3||!['defense','attack','denunciation'].every(type=>actionTypes.has(type)))return fail('Envie exatamente três comandos: defesa (*) do policial, ataque (#) do ladrão e denúncia (!) da vítima.');
   if(ownCards.length<3)return fail('Você precisa ter pelo menos três cartas ativas para enviar os três comandos.');
   if([...finalSources].some(number=>!ownNumbers.has(number)))return fail('Cada comando precisa partir de uma das suas cartas ativas.');
   for (const a of actions) {
