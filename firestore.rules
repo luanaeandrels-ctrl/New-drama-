@@ -67,17 +67,51 @@ service cloud.firestore {
     function validCardsPerPlayer(playerCount, cardsPerPlayer) {
       return
         (
-          playerCount >= 2
-          && playerCount <= 5
-          && cardsPerPlayer >= 5
-          && cardsPerPlayer <= 10
+          playerCount == 3
+          && cardsPerPlayer in [3, 4, 5]
         )
         ||
         (
-          playerCount >= 6
-          && playerCount <= 20
-          && cardsPerPlayer >= 1
-          && cardsPerPlayer <= 5
+          playerCount == 4
+          && cardsPerPlayer in [4, 5]
+        )
+        ||
+        (
+          playerCount >= 5
+          && playerCount <= 6
+          && cardsPerPlayer in [3, 4, 5]
+        )
+        ||
+        (
+          playerCount >= 7
+          && playerCount <= 9
+          && cardsPerPlayer in [2, 3, 4, 5]
+        )
+        ||
+        (
+          playerCount == 10
+          && cardsPerPlayer in [2, 3, 4]
+        )
+        ||
+        (
+          playerCount in [11, 12]
+          && cardsPerPlayer in [2, 3]
+        )
+        ||
+        (
+          playerCount == 13
+          && cardsPerPlayer == 2
+        )
+        ||
+        (
+          playerCount in [14, 15]
+          && cardsPerPlayer in [2, 3]
+        )
+        ||
+        (
+          playerCount >= 16
+          && playerCount <= 22
+          && cardsPerPlayer == 2
         );
     }
 
@@ -87,8 +121,8 @@ service cloud.firestore {
         && (
           (
             mode == 'solo'
-            && playerCount >= 2
-            && playerCount <= 20
+            && playerCount >= 3
+            && playerCount <= 22
           )
           ||
           (
@@ -379,10 +413,10 @@ service cloud.firestore {
         && request.resource.data.status == 'waiting'
         && request.resource.data.mode in ['solo', 'duo']
         && request.resource.data.minPlayers is int
-        && request.resource.data.minPlayers == 2
+        && request.resource.data.minPlayers == 3
         && request.resource.data.maxPlayers is int
         && request.resource.data.maxPlayers >= 2
-        && request.resource.data.maxPlayers <= 20
+        && request.resource.data.maxPlayers <= 22
         && validRoomSettings(
           request.resource.data.mode,
           request.resource.data.maxPlayers,
