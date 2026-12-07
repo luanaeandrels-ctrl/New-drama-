@@ -588,7 +588,8 @@ async function startFirestoreRoom(request, env, roomId) {
   if (players.length > Number(room.maxPlayers || 20)) return fail('A sala ultrapassou o limite de participantes.');
   const cardCount = Number(room.cardsPerPlayer || cardsPerPlayer(players.length));
   if (players.length !== Number(room.maxPlayers || players.length)) return fail('A sala precisa estar completa antes de iniciar.');
-  if(!Number.isInteger(cardCount)||cardCount<5||cardCount>20)return fail('Escolha de 5 a 20 cartas por participante.');
+  const minCards=players.length<=5?5:1,maxCards=players.length<=5?10:5;
+  if(!Number.isInteger(cardCount)||cardCount<minCards||cardCount>maxCards)return fail(`Para ${players.length} participantes, escolha de ${minCards} a ${maxCards} cartas por participante.`);
   if (players.some(p => p.ready !== true || !Array.isArray(p.selectedNumbers) || p.selectedNumbers.length !== cardCount)) return fail(`Todos os participantes precisam confirmar ${cardCount} números.`);
   const allNumbers = players.flatMap(p => p.selectedNumbers.map(Number));
   const maxNumber = players.length * cardCount;
