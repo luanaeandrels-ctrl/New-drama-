@@ -6503,7 +6503,7 @@
     const SB_CATEGORY_TREE={'atores-asiaticos':{options:[{id:'geral-asiaticos',label:'Geral',category:'geral-asiaticos'},{id:'atores-asiaticos',label:'Atores',category:'atores-asiaticos'},{id:'atrizes-asiaticas',label:'Atrizes',category:'atrizes-asiaticas'}]},'atores-ocidentais':{options:[{id:'geral-ocidentais',label:'Geral',category:'geral-ocidentais'},{id:'atores-ocidentais',label:'Atores',category:'atores-ocidentais'},{id:'atrizes-ocidentais',label:'Atrizes',category:'atrizes-ocidentais'},{id:'ocidentais-marvel',label:'Marvel',category:'atores-ocidentais',filter:'Marvel'},{id:'ocidentais-dc',label:'DC',category:'atores-ocidentais',filter:'DC'},{id:'ocidentais-outras-franquias',label:'Outras franquias',category:'atores-ocidentais',filter:'Outras franquias'}]},idols:{options:[{id:'idols',label:'Geral',category:'idols'},{id:'idols-bts',label:'BTS',category:'idols-bts'},{id:'idols-suju',label:'Super Junior',category:'idols-suju'},{id:'idols-exo',label:'EXO',category:'idols-exo'},{id:'idols-blackpink',label:'BLACKPINK',category:'idols-blackpink'},{id:'idols-outros-grupos',label:'Outros grupos',category:'idols-outros-grupos'},{id:'idols-solo-kpop-masculino',label:'Solistas K-pop masculinos',category:'idols-solo-kpop-masculino'},{id:'idols-solo-kpop-feminino',label:'Solistas K-pop femininos',category:'idols-solo-kpop-feminino'},{id:'idols-solistas-pop',label:'Solistas pop ocidental',category:'idols-solistas-pop'}]},anime:{options:[{id:'anime',label:'Geral',category:'anime'},{id:'anime-one-piece',label:'One Piece',category:'anime',filter:'One Piece'},{id:'anime-naruto',label:'Naruto',category:'anime',filter:'Naruto'},{id:'anime-outros-titulos',label:'Outros títulos',category:'anime',filter:'__other__'}]}};
     function sbFillCategoryOptions(parentId,selectId,preferredId){const el=document.getElementById(selectId);if(!el)return;const opts=SB_CATEGORY_TREE[parentId]?.options||[];el.innerHTML=opts.map(o=>'<option value="'+o.category+'" data-option-id="'+o.id+'" data-category="'+o.category+'" data-filter="'+(o.filter||'')+'">'+o.label+'</option>').join('');el.value=opts.some(o=>o.id===preferredId)?opts.find(o=>o.id===preferredId).category:(opts[0]?.category||'');return el;}
     window.sbSelectRoomCategoryOption=function(el){const p=document.getElementById('sbBiasCategorySelect'),o=el?.selectedOptions[0];if(o)window.selectSequestroBiasCategory(p?.dataset.intent||'entrar',o.dataset.category||o.value,o.textContent,o.dataset.filter||'');};
-    window.sbUpdateRoomCategorySubcategory=function(){const p=document.getElementById('sbBiasCategorySelect'),el=sbFillCategoryOptions(p?.value,'sbBiasSubcategorySelect');if(el)window.sbSelectRoomCategoryOption(el);};
+    window.sbUpdateRoomCategorySubcategory=function(){const p=document.getElementById('sbBiasCategorySelect'),sub=document.getElementById('sbBiasSubcategorySelect');if(!p||!sub)return;if(p.value==='all'){sub.innerHTML='<option value="">Todas as subcategorias</option>';sub.disabled=true;if(p.dataset.intent==='entrar')window.sbRenderAvailableRooms('','','Todas as categorias');return;}sub.disabled=false;const el=sbFillCategoryOptions(p.value,'sbBiasSubcategorySelect',p.value==='atores-asiaticos'?'geral-asiaticos':undefined);if(el)window.sbSelectRoomCategoryOption(el);};
     window.sbUpdateLiveCategorySubcategory=function(){const p=document.getElementById('sbLiveParentCategory'),el=sbFillCategoryOptions(p?.value,'sbLiveCategory',p?.value==='atores-asiaticos'?'geral-asiaticos':undefined);if(el)window.sbLiveShowCategoryStatus();};
     window.showSequestroBiasLobby = function(intent) {
       const panel = document.getElementById('sequestroBiasLobbyPanel');
@@ -6518,8 +6518,8 @@
           ${intent === 'entrar' ? `<div class="sb-room-code-entry"><input id="sbRoomCodeInput" type="text" inputmode="numeric" maxlength="6" placeholder="Digite o código de 6 números"><button type="button" class="btn-pill-gold" onclick="joinSequestroBiasRoomByCode()">Entrar pelo código</button></div>` : ''}
           <div id="sbPendingGameInvites" style="margin:10px 0;padding:10px;border-radius:10px;background:rgba(12,28,62,.7)">Carregando convites...</div>
           <label class="sb-room-muted" style="display:block;margin:12px 0 6px">Categoria principal e subcategoria</label>
-          <select id="sbBiasCategorySelect" class="form-control" onchange="sbUpdateRoomCategorySubcategory()" data-intent="${intent}" style="width:100%;padding:9px 10px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5);font-size:12px"><option value="atores-asiaticos" selected>Atores asiáticos</option><option value="atores-ocidentais">Atores ocidentais</option><option value="idols">Idols</option><option value="anime">Anime</option></select>
-          <select id="sbBiasSubcategorySelect" class="form-control" onchange="sbSelectRoomCategoryOption(this)" style="width:100%;margin-top:7px;padding:9px 10px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5);font-size:12px"><option value="geral-asiaticos" selected>Geral</option><option value="atores-asiaticos">Atores</option><option value="atrizes-asiaticas">Atrizes</option></select>
+          <select id="sbBiasCategorySelect" class="form-control" onchange="sbUpdateRoomCategorySubcategory()" data-intent="${intent}" style="width:100%;padding:9px 10px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5);font-size:12px">${intent === 'entrar' ? '<option value="all" selected>Todas as categorias</option>' : ''}<option value="atores-asiaticos">Atores asiáticos</option><option value="atores-ocidentais">Atores ocidentais</option><option value="idols">Idols</option><option value="anime">Anime</option></select>
+          <select id="sbBiasSubcategorySelect" class="form-control" onchange="sbSelectRoomCategoryOption(this)" ${intent === 'entrar' ? 'disabled' : ''} style="width:100%;margin-top:7px;padding:9px 10px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5);font-size:12px"><option value="">Todas as subcategorias</option></select>
           ${intent === 'criar' ? '<button type="button" class="btn-pill-gold" style="margin-top:8px" onclick="sbCreateRoomFromSelectedCategory()">Criar partida</button>' : ''}
           <div id="sequestroBiasCategoryResult" class="sb-bias-category-result">Selecione uma categoria.</div>
         </div>`;
@@ -6859,11 +6859,11 @@
         return [];
       }
     }
-    async function sbGetAvailableRooms(category,filter='') {
+    async function sbGetAvailableRooms(category='',filter='') {
       const roomCollection=collection(db,SB_ROOMS_COLLECTION);
       const [waitingSnap,activeSnap]=await Promise.all([
-        getDocs(query(roomCollection,where('category','==',category),where('status','==','waiting'))),
-        getDocs(query(roomCollection,where('category','==',category),where('status','==','active')))
+        getDocs(query(roomCollection,where('status','==','waiting'))),
+        getDocs(query(roomCollection,where('status','==','active')))
       ]);
       const roomDocs=[...waitingSnap.docs,...activeSnap.docs];
       const available = [];
@@ -6872,7 +6872,8 @@
       for (const roomDoc of roomDocs) {
         try {
           const roomData=roomDoc.data();
-          if(String(roomData.categoryFilter||'')!==String(filter||''))continue;
+          if(category&&String(roomData.category||'')!==String(category))continue;
+          if(category&&String(roomData.categoryFilter||'')!==String(filter||''))continue;
           if(!['waiting','active'].includes(roomData.status))continue;
           const lifeResponse=await fetch(SB_GAME_WORKER_URL.replace(/\/$/,'')+'/api/sequestro-bias/rooms/'+encodeURIComponent(roomDoc.id)+'/lifecycle',{cache:'no-store'}).catch(()=>null);
           const lifecycle=lifeResponse?.ok?await lifeResponse.json().catch(()=>({})):{};
@@ -6900,6 +6901,19 @@
       return available;
     }
 
+    window.sbRenderAvailableRooms=async function(category='',filter='',label='Todas as categorias'){
+      const result=document.getElementById('sequestroBiasCategoryResult');if(!result)return;
+      if(!auth?.currentUser){result.textContent='Entre na sua conta SherBluss para ver as salas.';return;}
+      result.innerHTML='<strong>'+sbSafeText(label)+'</strong><p>Salas disponíveis:</p><p class="sb-room-muted">Carregando salas abertas...</p>';
+      try{
+        const rooms=await sbGetAvailableRooms(category,filter);
+        result.innerHTML='';const title=document.createElement('strong');title.textContent=label;result.appendChild(title);const intro=document.createElement('p');intro.textContent='Salas disponíveis:';result.appendChild(intro);
+        if(!rooms.length){const empty=document.createElement('p');empty.className='sb-room-muted';empty.textContent='Nenhuma sala aberta com esse filtro. Você pode escolher outra categoria ou criar uma sala.';result.appendChild(empty);return;}
+        const list=document.createElement('div');list.className='sb-room-list';
+        rooms.forEach(r=>{const item=document.createElement('div');item.className='sb-room-list-item';const info=document.createElement('span');const name=document.createElement('b');name.textContent=sbRoomCategoryLabel(r.category,r.gameVersion==='1.0-mini',r.categoryFilter||'')+' • Sala '+(r.roomCode||r.id.slice(0,6));info.appendChild(name);info.appendChild(document.createElement('br'));const detail=document.createElement('small');detail.textContent=Number(r.playerCount||0)+'/'+Number(r.maxPlayers||2)+' participantes • '+(r.status==='active'?'Partida em andamento':'Aguardando jogadores');info.appendChild(detail);item.appendChild(info);const actions=document.createElement('div');actions.style.cssText='display:flex;align-items:center;gap:6px;flex-wrap:wrap';if(auth.currentUser?.uid===ADMIN_UID){const close=document.createElement('button');close.type='button';close.className='btn-pill-gold';close.textContent='Fechar sala';close.onclick=()=>sbAdminForceCloseRoom(r.id,category||r.category,label);actions.appendChild(close);}const join=document.createElement('button');join.type='button';join.className='btn-pill-gold';join.textContent='Entrar';join.onclick=()=>window.joinSequestroBiasLocalRoom(r.id);actions.appendChild(join);item.appendChild(actions);list.appendChild(item);});
+        result.appendChild(list);
+      }catch(error){console.error(error);result.innerHTML='<p class="sb-room-muted">Não foi possível consultar as salas no Firestore. Confira a conexão e as regras publicadas.</p>';}
+    };
     window.sbAdminForceCloseRoom=async function(roomId,category,label){
       if(auth?.currentUser?.uid!==ADMIN_UID){alert('Apenas a administração principal pode fechar salas.');return;}
       if(!confirm('Fechar esta sala de verdade? Todos serão desconectados e a sala deixará de aparecer na lista.'))return;
@@ -7483,7 +7497,7 @@
             const refs=[oldNameRef,oldSrcRef].filter(Boolean),uniqueRefs=[...new Map(refs.map(ref=>[ref.path,ref])).values()];
             const snapshots=await Promise.all(uniqueRefs.map(ref=>transaction.get(ref)));
             uniqueRefs.forEach((ref,index)=>{if(snapshots[index].exists()&&snapshots[index].data().uid===player.id)transaction.delete(ref);});
-            transaction.update(playerRef,{uttFavoriteName:'',uttFavoriteSrc:'',uttFavoriteGroup:'',uttFavoriteUpdatedAt:serverTimestamp(),ready:false});
+            transaction.update(playerRef,{uttFavoriteName:'',uttFavoriteSrc:'',uttFavoriteGroup:'',uttFavoriteUpdatedAt:serverTimestamp()});
           });
           return;
         }
@@ -7503,7 +7517,7 @@
           transaction.set(newNameRef,{uid:player.id,roomId,kind:'name',key:nameKey,updatedAt:serverTimestamp()});
           transaction.set(newSrcRef,{uid:player.id,roomId,kind:'src',key:srcKey,updatedAt:serverTimestamp()});
           for(const ref of [currentNameRef,currentSrcRef].filter(Boolean)){if(ref.path===newNameRef.path||ref.path===newSrcRef.path)continue;const snapshot=byPath.get(ref.path);if(snapshot?.exists()&&snapshot.data().uid===player.id)transaction.delete(ref);}
-          transaction.update(playerRef,{uttFavoriteName:item.name,uttFavoriteSrc:item.src,uttFavoriteGroup:item.group||'',uttFavoriteUpdatedAt:serverTimestamp(),ready:false});
+          transaction.update(playerRef,{uttFavoriteName:item.name,uttFavoriteSrc:item.src,uttFavoriteGroup:item.group||'',uttFavoriteUpdatedAt:serverTimestamp()});
         });
       }catch(error){console.error(error);alert(error.message||'Não foi possível salvar seu UTT favorito.');}
     };
