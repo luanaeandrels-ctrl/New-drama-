@@ -7453,18 +7453,17 @@
     };
 
     window.saveSequestroBiasLocalCards=async function(roomId){
-      const playerNow=sbRoomPlayer();
-      const latestMine=await getDoc(doc(db,SB_ROOMS_COLLECTION,roomId,'players',playerNow.id));
-      if(!latestMine.exists()||!latestMine.data().uttFavoriteSrc){alert('Escolha seu UTT favorito antes de confirmar os números.');return;}
-      if(sbSelectedLocalPhotos.length!==Number(sbCurrentRoomData?.cardsPerPlayer||sbCardsPerPlayer(sbCurrentRoomData?.maxPlayers||2))){alert('Escolha exatamente '+Number(sbCurrentRoomData?.cardsPerPlayer||sbCardsPerPlayer(sbCurrentRoomData?.maxPlayers||2))+' números antes de confirmar.');return;}
       try{
         const player=sbRoomPlayer();
+        const latestMine=await getDoc(doc(db,SB_ROOMS_COLLECTION,roomId,'players',player.id));
+        if(!latestMine.exists()||!latestMine.data().uttFavoriteSrc){alert('Escolha seu UTT favorito antes de confirmar os números.');return;}
+        if(sbSelectedLocalPhotos.length!==Number(sbCurrentRoomData?.cardsPerPlayer||sbCardsPerPlayer(sbCurrentRoomData?.maxPlayers||2))){alert('Escolha exatamente '+Number(sbCurrentRoomData?.cardsPerPlayer||sbCardsPerPlayer(sbCurrentRoomData?.maxPlayers||2))+' números antes de confirmar.');return;}
         const latest=await getDocs(sbPlayersPath(roomId));
         const claimed=new Set(latest.docs.filter(d=>d.id!==player.id).flatMap(d=>Array.isArray(d.data().selectedNumbers)?d.data().selectedNumbers.map(Number):[]));
         if(sbSelectedLocalPhotos.some(n=>claimed.has(Number(n))))throw new Error('Um dos seus números acabou de ser escolhido por outra pessoa. Atualize a sala e escolha números livres.');
         await updateDoc(doc(db,SB_ROOMS_COLLECTION,roomId,'players',player.id),{selectedNumbers:sbSelectedLocalPhotos.slice().sort((a,b)=>a-b),ready:true,displayName:player.name});
         // O listener muda esta tela para o painel de espera assim que o Firestore confirmar.
-      }catch(error){console.error(error);alert('Não foi possível salvar seus números no Firestore.');}
+      }catch(error){console.error(error);alert(error.message||'Não foi possível salvar seus números no Firestore.');}
     };
 
     window.startSequestroBiasFirestoreRoom=async function(roomId,button){
