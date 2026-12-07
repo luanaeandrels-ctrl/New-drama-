@@ -5524,7 +5524,7 @@
           <section class="sb-bias-subpanel" id="sbLiveAdminPanel">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Preparar partida</h3><button type="button" class="btn-pill-gold" id="sbLiveResumeRoomButton" hidden style="display:none" onclick="sbLiveResumeLastRoom()">Sala aberta — retomar</button></div>
             <div class="sb-live-setup-row">
-              <label>Categoria<br><select id="sbLiveCategory" onchange="sbLiveRenderParticipants();sbLiveShowCategoryStatus()"><option value="geral-misto">Geral / Misto</option><option value="atores-asiaticos">Atores asiáticos</option><option value="atrizes-asiaticas">Atrizes asiáticas — aguardando imagens</option><option value="atores-ocidentais">Atores ocidentais — aguardando imagens</option><option value="atrizes-ocidentais">Atrizes ocidentais — aguardando imagens</option><option value="anime">Anime — aguardando imagens</option><option value="idols">Idols — Geral</option><option value="idols-exo">Idols — EXO</option><option value="idols-suju">Idols — Super Junior</option></select></label>
+              <label>Categoria<br><select id="sbLiveParentCategory" onchange="sbUpdateLiveCategorySubcategory()"><option value="atores-asiaticos" selected>Atores asiáticos</option><option value="atores-ocidentais">Atores ocidentais</option><option value="idols">Idols</option><option value="anime">Anime</option></select><select id="sbLiveCategory" onchange="sbLiveRenderParticipants();sbLiveShowCategoryStatus()" style="margin-top:5px"><option value="geral-asiaticos" selected>Geral</option><option value="atores-asiaticos">Atores</option><option value="atrizes-asiaticas">Atrizes</option></select></label>
               <label>Quantidade de participantes<br><select id="sbLiveCount" onchange="sbLiveUpdateCardChoices();sbLiveRenderParticipants()"><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option></select></label>
               <label>Cartas por participante<br><select id="sbLiveCardsPerPlayer" onchange="sbLiveRenderParticipants()"><option value="1">1 carta</option><option value="2">2 cartas</option><option value="3">3 cartas</option><option value="4">4 cartas</option><option value="5" selected>5 cartas</option><option value="7">7 cartas</option><option value="10">10 cartas</option></select></label>
             </div>
@@ -5644,22 +5644,20 @@
         if(!document.hidden&&document.getElementById('sbLiveIndependentScreen'))window.sbLiveRefreshAdmin();
         else if(!document.getElementById('sbLiveIndependentScreen')){clearInterval(window.__sbLiveAdminRefreshTimer);window.__sbLiveAdminRefreshTimer=null;}
       },2000);
+      window.sbUpdateLiveCategorySubcategory();
       if(typeof window.sbLiveCheckLastOpenRoom==='function')window.sbLiveCheckLastOpenRoom();
     };
 
     window.__sbLiveParticipants = window.__sbLiveParticipants || [];
 
-    function sbLiveSelectedCategories(){
-      const selected=document.getElementById("sbLiveCategory")?.value||"geral-misto";
-      return selected==="geral-misto"?["atores-asiaticos","idols"]:[selected];
-    }
+    function sbLiveSelectedCategories(){const selected=document.getElementById("sbLiveCategory")?.value||"geral-asiaticos";if(selected==="geral-misto")return ["atores-asiaticos","idols"];if(selected==="geral-asiaticos")return ["atores-asiaticos","atrizes-asiaticas"];if(selected==="geral-ocidentais")return ["atores-ocidentais","atrizes-ocidentais"];return [selected];}
     window.sbLiveShowCategoryStatus=async function(){
       const status=document.getElementById('sbLiveCategoryStatus');
       const select=document.getElementById('sbLiveCategory');
       if(!status||!select)return;
-      const category=String(select.value||'geral-misto');
+      const category=String(select.selectedOptions[0]?.dataset.category||select.value||'geral-asiaticos'),filter=String(select.selectedOptions[0]?.dataset.filter||'');
       const label=String(select.options[select.selectedIndex]?.text||category);
-      const waiting=await sbCategoryAwaitingImages(category);
+      const waiting=await sbCategoryAwaitingImages(category,filter);
       status.textContent=waiting?label+' — ainda aguardando imagens. Esta categoria não está liberada para partidas.':'Categoria com imagens disponíveis.';
     };
 
@@ -5815,11 +5813,10 @@
       }
     }
     async function sbLiveAttachUploadedPhotos(chatText, count, includeMiniDrama = false, cardsPerPlayer = 5) {
-      const categories = sbLiveSelectedCategories();
-      const photos = [];
-      window.__sbLiveArtistByUrl = window.__sbLiveArtistByUrl || Object.create(null);
-      for (const category of categories) {
-        const items = await sbLoadCategoryPhotos(category, includeMiniDrama);
+      const categories=sbLiveSelectedCategories(),photos=[],categoryFilter=String(document.getElementById('sbLiveCategory')?.selectedOptions[0]?.dataset.filter||'');
+      window.__sbLiveArtistByUrl=window.__sbLiveArtistByUrl||Object.create(null);
+      for(const category of categories){
+        const items=await sbLoadCategoryPhotos(category,includeMiniDrama,categoryFilter);
         for (const item of items) {
           const absoluteUrl = new URL(item.src, location.href).href;
           if (absoluteUrl.startsWith('https://')) {
@@ -6503,57 +6500,41 @@
       return data;
     }
 
+    const SB_CATEGORY_TREE={'atores-asiaticos':{options:[{id:'geral-asiaticos',label:'Geral',category:'geral-asiaticos'},{id:'atores-asiaticos',label:'Atores',category:'atores-asiaticos'},{id:'atrizes-asiaticas',label:'Atrizes',category:'atrizes-asiaticas'}]},'atores-ocidentais':{options:[{id:'geral-ocidentais',label:'Geral',category:'geral-ocidentais'},{id:'atores-ocidentais',label:'Atores',category:'atores-ocidentais'},{id:'atrizes-ocidentais',label:'Atrizes',category:'atrizes-ocidentais'},{id:'ocidentais-marvel',label:'Marvel',category:'atores-ocidentais',filter:'Marvel'},{id:'ocidentais-dc',label:'DC',category:'atores-ocidentais',filter:'DC'},{id:'ocidentais-outras-franquias',label:'Outras franquias',category:'atores-ocidentais',filter:'Outras franquias'}]},idols:{options:[{id:'idols',label:'Geral',category:'idols'},{id:'idols-bts',label:'BTS',category:'idols-bts'},{id:'idols-suju',label:'Super Junior',category:'idols-suju'},{id:'idols-exo',label:'EXO',category:'idols-exo'},{id:'idols-blackpink',label:'BLACKPINK',category:'idols-blackpink'},{id:'idols-outros-grupos',label:'Outros grupos',category:'idols-outros-grupos'},{id:'idols-solo-kpop-masculino',label:'Solistas K-pop masculinos',category:'idols-solo-kpop-masculino'},{id:'idols-solo-kpop-feminino',label:'Solistas K-pop femininos',category:'idols-solo-kpop-feminino'},{id:'idols-solistas-pop',label:'Solistas pop ocidental',category:'idols-solistas-pop'}]},anime:{options:[{id:'anime',label:'Geral',category:'anime'},{id:'anime-one-piece',label:'One Piece',category:'anime',filter:'One Piece'},{id:'anime-naruto',label:'Naruto',category:'anime',filter:'Naruto'},{id:'anime-outros-titulos',label:'Outros títulos',category:'anime',filter:'__other__'}]}};
+    function sbFillCategoryOptions(parentId,selectId,preferredId){const el=document.getElementById(selectId);if(!el)return;const opts=SB_CATEGORY_TREE[parentId]?.options||[];el.innerHTML=opts.map(o=>'<option value="'+o.category+'" data-option-id="'+o.id+'" data-category="'+o.category+'" data-filter="'+(o.filter||'')+'">'+o.label+'</option>').join('');el.value=opts.some(o=>o.id===preferredId)?opts.find(o=>o.id===preferredId).category:(opts[0]?.category||'');return el;}
+    window.sbSelectRoomCategoryOption=function(el){const p=document.getElementById('sbBiasCategorySelect'),o=el?.selectedOptions[0];if(o)window.selectSequestroBiasCategory(p?.dataset.intent||'entrar',o.dataset.category||o.value,o.textContent,o.dataset.filter||'');};
+    window.sbUpdateRoomCategorySubcategory=function(){const p=document.getElementById('sbBiasCategorySelect'),el=sbFillCategoryOptions(p?.value,'sbBiasSubcategorySelect');if(el)window.sbSelectRoomCategoryOption(el);};
+    window.sbUpdateLiveCategorySubcategory=function(){const p=document.getElementById('sbLiveParentCategory'),el=sbFillCategoryOptions(p?.value,'sbLiveCategory',p?.value==='atores-asiaticos'?'geral-asiaticos':undefined);if(el)window.sbLiveShowCategoryStatus();};
     window.showSequestroBiasLobby = function(intent) {
       const panel = document.getElementById('sequestroBiasLobbyPanel');
       if (!panel) return;
       panel.classList.remove('sb-multiplayer-in-room');
       document.getElementById('sequestroBiasHome')?.classList.remove('sb-multiplayer-in-room');
       document.getElementById('sbMultiplayerHome')?.classList.remove('sb-multiplayer-in-room');
-      const categories = [
-        ['geral-misto', 'Geral / Misto'],
-        ['atores-asiaticos', 'Atores asiáticos'],
-        ['atrizes-asiaticas', 'Atrizes asiáticas — aguardando imagens'],
-        ['atores-ocidentais', 'Atores ocidentais — aguardando imagens'],
-        ['atrizes-ocidentais', 'Atrizes ocidentais — aguardando imagens'],
-        ['anime', 'Anime — aguardando imagens'],
-        ['idols', 'Idols — Geral'],
-        ['idols-exo', 'Idols — EXO'],
-        ['idols-suju', 'Idols — Super Junior']
-      ];
       panel.innerHTML = `
         <div class="sb-bias-lobby-box">
-          <div class="sb-bias-actions" style="justify-content:flex-start;margin:0 0 10px">
-            <button type="button" class="btn-pill-gold" onclick="showSequestroBiasPanel('multiplayer')">← Voltar</button>
-          </div>
+          <div class="sb-bias-actions" style="justify-content:flex-start;margin:0 0 10px;flex-wrap:wrap"><button type="button" class="btn-pill-gold" onclick="showSequestroBiasPanel('multiplayer')">← Voltar</button><button type="button" class="btn-pill-gold" onclick="openGameContentRequestForm()">? Pedidos de conteúdo</button></div>
           <h4>${intent === 'criar' ? 'Criar uma sala' : 'Entrar em uma sala'}</h4>
           ${intent === 'entrar' ? `<div class="sb-room-code-entry"><input id="sbRoomCodeInput" type="text" inputmode="numeric" maxlength="6" placeholder="Digite o código de 6 números"><button type="button" class="btn-pill-gold" onclick="joinSequestroBiasRoomByCode()">Entrar pelo código</button></div>` : ''}
           <div id="sbPendingGameInvites" style="margin:10px 0;padding:10px;border-radius:10px;background:rgba(12,28,62,.7)">Carregando convites...</div>
-          <label for="sbBiasCategorySelect" class="sb-room-muted" style="display:block;margin:12px 0 6px">Categoria da sala</label>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap;max-width:100%">
-            <select id="sbBiasCategorySelect" class="form-control" onchange="selectSequestroBiasCategory(this.dataset.intent,this.value,this.options[this.selectedIndex].text)" data-intent="${intent}" style="width:${intent === 'criar' ? 'min(58%,260px)' : 'min(100%,320px)'};min-width:0;padding:9px 10px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5);font-size:12px">
-              <option value="" selected disabled>Escolha a categoria</option><option value="geral-misto">Geral / Misto</option><option value="atores-asiaticos">Atores asiáticos</option><option value="atrizes-asiaticas">Atrizes asiáticas — aguardando imagens</option><option value="atores-ocidentais">Atores ocidentais — aguardando imagens</option><option value="atrizes-ocidentais">Atrizes ocidentais — aguardando imagens</option><option value="anime">Anime — aguardando imagens</option><option value="idols">Idols — Geral</option><option value="idols-exo">Idols — EXO</option><option value="idols-suju">Idols — Super Junior</option>
-            </select>
-            ${intent === 'criar' ? '<button type="button" class="btn-pill-gold" style="white-space:nowrap;flex:0 0 auto" onclick="sbCreateRoomFromSelectedCategory()">Criar partida</button>' : ''}
-          </div>
+          <label class="sb-room-muted" style="display:block;margin:12px 0 6px">Categoria principal e subcategoria</label>
+          <select id="sbBiasCategorySelect" class="form-control" onchange="sbUpdateRoomCategorySubcategory()" data-intent="${intent}" style="width:100%;padding:9px 10px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5);font-size:12px"><option value="atores-asiaticos" selected>Atores asiáticos</option><option value="atores-ocidentais">Atores ocidentais</option><option value="idols">Idols</option><option value="anime">Anime</option></select>
+          <select id="sbBiasSubcategorySelect" class="form-control" onchange="sbSelectRoomCategoryOption(this)" style="width:100%;margin-top:7px;padding:9px 10px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5);font-size:12px"><option value="geral-asiaticos" selected>Geral</option><option value="atores-asiaticos">Atores</option><option value="atrizes-asiaticas">Atrizes</option></select>
+          ${intent === 'criar' ? '<button type="button" class="btn-pill-gold" style="margin-top:8px" onclick="sbCreateRoomFromSelectedCategory()">Criar partida</button>' : ''}
           <div id="sequestroBiasCategoryResult" class="sb-bias-category-result">Selecione uma categoria.</div>
         </div>`;
+      window.sbUpdateRoomCategorySubcategory();
       window.sbRenderPendingGameInvites?.();
     };
 
     window.sbCreateRoomFromSelectedCategory = async function() {
-      const select=document.getElementById('sbBiasCategorySelect');
-      const category=String(select?.value||'');
-      const label=String(select?.options?.[select.selectedIndex]?.text||'');
-      if(!category){alert('Escolha a categoria da partida primeiro.');return;}
-      if(await sbCategoryAwaitingImages(category)){
-        await window.selectSequestroBiasCategory('criar',category,label);
-        return;
-      }
-      if(!document.getElementById('sbRoomMode')){
-        window.selectSequestroBiasCategory('criar',category,label);
-        return;
-      }
-      window.createSequestroBiasLocalRoom(category,label);
+      const option=document.getElementById('sbBiasSubcategorySelect')?.selectedOptions[0];if(!option){alert('Escolha uma subcategoria primeiro.');return;}
+      let category=String(option.dataset.category||option.value),filter=String(option.dataset.filter||''),label=option.textContent;
+      if(category==='geral-asiaticos'&&document.getElementById('sbMergeGenders')?.checked===false)category='atores-asiaticos';
+      if(category==='geral-ocidentais'&&document.getElementById('sbMergeGenders')?.checked===false)category='atores-ocidentais';
+      if(await sbCategoryAwaitingImages(category,filter)){window.selectSequestroBiasCategory('criar',category,label,filter);return;}
+      if(!document.getElementById('sbRoomMode')){window.selectSequestroBiasCategory('criar',category,label,filter);return;}
+      window.createSequestroBiasLocalRoom(category,label,filter);
     };
 
     window.joinSequestroBiasRoomByCode = async function() {
@@ -6790,17 +6771,7 @@
     if (new URLSearchParams(location.search).has('sb-live')) { sbRenderLivePublicBoard(); }
     else if (new URLSearchParams(location.search).has('sb-live-pocket')) { sbRenderLivePocketWindow(); }
 
-    const sbCategoryFolders = {
-      'idols': '',
-      'idols-exo': '',
-      'idols-suju': '',
-      'atrizes-asiaticas': '',
-      'atores-asiaticos': 'atores asiaticos/',
-      'atrizes-ocidentais': '',
-      'atores-ocidentais': '',
-      'anime': 'anime/',
-      'geral-misto': ''
-    };
+    const sbCategoryFolders={'idols':'','idols-exo':'','idols-suju':'','idols-bts':'','idols-blackpink':'','idols-outros-grupos':'','idols-solo-kpop-masculino':'','idols-solo-kpop-feminino':'','idols-solistas-pop':'','geral-asiaticos':'','geral-ocidentais':'','atrizes-asiaticas':'','atores-asiaticos':'atores asiaticos/','atrizes-ocidentais':'','atores-ocidentais':'','anime':'anime/','geral-misto':''};
     let sbSelectedLocalPhotos = [];
     let sbCurrentRoomId = null;
     let sbRoomUnsubscribers = [];
@@ -6816,7 +6787,7 @@
         '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
       }[c]));
     }
-    function sbRoomCategoryLabel(category, miniDrama=false){ const labels={'geral-misto':'Geral / Misto','atrizes-asiaticas':'Atrizes asiáticas — aguardando imagens','atores-asiaticos':'Atores asiáticos','atrizes-ocidentais':'Atrizes ocidentais — aguardando imagens','atores-ocidentais':'Atores ocidentais — aguardando imagens','anime':'Anime — aguardando imagens','idols':'Idols — Geral','idols-exo':'Idols — EXO','idols-suju':'Idols — Super Junior','asiaticos-minidrama':'Asiáticos + minidramas'}; const base=labels[String(category||'')]||String(category||'Categoria'); return miniDrama&&!String(category||'').includes('minidrama')?base+' + minidramas':base; }
+    function sbRoomCategoryLabel(category,miniDrama=false,categoryFilter=''){const labels={'geral-misto':'Geral / Misto','geral-asiaticos':'Atores asiáticos — Geral','geral-ocidentais':'Atores ocidentais — Geral','atrizes-asiaticas':'Atrizes asiáticas — aguardando imagens','atores-asiaticos':'Atores asiáticos','atrizes-ocidentais':'Atrizes ocidentais — aguardando imagens','atores-ocidentais':'Atores ocidentais — aguardando imagens','anime':'Anime — aguardando imagens','idols':'Idols — Geral','idols-exo':'Idols — EXO','idols-suju':'Idols — Super Junior','idols-bts':'Idols — BTS — aguardando imagens','idols-blackpink':'Idols — BLACKPINK — aguardando imagens','idols-outros-grupos':'Idols — outros grupos — aguardando imagens','idols-solo-kpop-masculino':'Solistas K-pop masculinos — aguardando imagens','idols-solo-kpop-feminino':'Solistas K-pop femininos — aguardando imagens','idols-solistas-pop':'Solistas pop ocidentais — aguardando imagens'};const base=labels[String(category||'')]||String(category||'Categoria');return base+(categoryFilter?' — '+categoryFilter:'')+(miniDrama?' + minidramas':'');}
     function sbRoomPlayer() {
       const user = auth?.currentUser;
       if (!user) throw new Error('Entre na sua conta para usar as salas multiplayer.');
@@ -6871,14 +6842,8 @@
       }
       return null;
     }
-    async function sbLoadCategoryPhotos(category, includeMiniDrama = false) {
-      const baseFolder = './jogos/jogo-1/' + (sbCategoryFolders[category] || '');
-      try {
-        const response = await fetch('./jogos/jogo-1/manifest.json', {cache:'no-store'});
-        if (!response.ok) throw new Error('Manifesto não encontrado');
-        const manifest = await response.json();
-        const categoryKeys = category === 'geral-misto' ? (manifest.generalCategories || ['atores-asiaticos','idols']) : category === 'asiaticos-minidrama' ? ['atores-asiaticos'] : [category];
-        const entries = Array.isArray(manifest) ? manifest : categoryKeys.flatMap(key => (manifest.categories?.[key] || manifest[key] || []).map(entry => ({...entry,_category:key})));
+    async function sbLoadCategoryPhotos(category,includeMiniDrama=false,filter=''){
+      try{const response=await fetch('./jogos/jogo-1/manifest.json',{cache:'no-store'});if(!response.ok)throw new Error('Manifesto não encontrado');const manifest=await response.json(),keys=category==='asiaticos-minidrama'?['atores-asiaticos']:sbCategoryManifestKeys(category,manifest),entries=Array.isArray(manifest)?manifest:keys.flatMap(key=>(manifest.categories?.[key]||manifest[key]||[]).map(entry=>({...entry,_category:key}))).filter(entry=>sbCategoryEntryMatchesFilter(entry,filter,category,manifest));
         const loaded = await Promise.all(entries.filter(entry => includeMiniDrama || !sbIsMiniDramaEntry(entry))
           .map(async entry => {
             const file = typeof entry === 'string' ? entry : (entry.file || entry.src || '');
@@ -6900,7 +6865,7 @@
         return [];
       }
     }
-    async function sbGetAvailableRooms(category) {
+    async function sbGetAvailableRooms(category,filter='') {
       const roomCollection=collection(db,SB_ROOMS_COLLECTION);
       const [waitingSnap,activeSnap]=await Promise.all([
         getDocs(query(roomCollection,where('category','==',category),where('status','==','waiting'))),
@@ -6913,6 +6878,7 @@
       for (const roomDoc of roomDocs) {
         try {
           const roomData=roomDoc.data();
+          if(String(roomData.categoryFilter||'')!==String(filter||''))continue;
           if(!['waiting','active'].includes(roomData.status))continue;
           const lifeResponse=await fetch(SB_GAME_WORKER_URL.replace(/\/$/,'')+'/api/sequestro-bias/rooms/'+encodeURIComponent(roomDoc.id)+'/lifecycle',{cache:'no-store'}).catch(()=>null);
           const lifecycle=lifeResponse?.ok?await lifeResponse.json().catch(()=>({})):{};
@@ -6948,16 +6914,9 @@
         if(category&&label)await window.selectSequestroBiasCategory('entrar',category,label);
       }catch(error){console.error(error);alert(error.message||'Não foi possível fechar a sala. Verifique a conexão e as permissões.');}
     };
-    async function sbCategoryAwaitingImages(category){
-      try{
-        const response=await fetch('./jogos/jogo-1/manifest.json',{cache:'no-store'});
-        if(!response.ok)return true;
-        const manifest=await response.json();
-        const keys=category==='geral-misto'?(manifest.generalCategories||['atores-asiaticos','idols']):[category];
-        const entries=keys.flatMap(key=>manifest.categories?.[key]||manifest[key]||[]);
-        return !entries.some(entry=>typeof entry==='string'?!!entry:!!(entry?.file||entry?.src));
-      }catch(error){return true;}
-    }
+    function sbCategoryManifestKeys(category,manifest){if(category==='geral-misto')return manifest.generalCategories||['atores-asiaticos','idols'];if(category==='geral-asiaticos')return ['atores-asiaticos','atrizes-asiaticas'];if(category==='geral-ocidentais')return ['atores-ocidentais','atrizes-ocidentais'];return [category];}
+    function sbCategoryEntryMatchesFilter(entry,filter,category,manifest){if(!filter)return true;if(filter==='__other__'){const known=new Set((manifest.animeTitles||[]).map(x=>String(x).toLowerCase()));return !known.has(String(entry?.name||'').toLowerCase());}if(filter.toLowerCase()==='outras franquias')return !!entry?.franchise&&!['marvel','dc'].includes(String(entry.franchise).toLowerCase());const needle=String(filter).toLowerCase(),values=[entry?.name,entry?.group,entry?.franchise,entry?.category,entry?.studio,...(Array.isArray(entry?.tags)?entry.tags:[])].filter(Boolean).map(x=>String(x).toLowerCase());return values.some(value=>value===needle||value.includes(needle));}
+    async function sbCategoryAwaitingImages(category,filter=''){try{const response=await fetch('./jogos/jogo-1/manifest.json',{cache:'no-store'});if(!response.ok)return true;const manifest=await response.json(),keys=sbCategoryManifestKeys(category,manifest),entries=keys.flatMap(key=>(manifest.categories?.[key]||manifest[key]||[]).map(entry=>typeof entry==='string'?{file:entry,_category:key}:{...entry,_category:key})).filter(entry=>sbCategoryEntryMatchesFilter(entry,filter,category,manifest));return !entries.some(entry=>!!(entry?.file||entry?.src));}catch(error){return true;}}
     async function sbCategoryWaitingDetails(category){
       try{
         const response=await fetch('./jogos/jogo-1/manifest.json',{cache:'no-store'});
@@ -6966,24 +6925,21 @@
         return category==='anime'?(manifest.animeTitles||[]).join(' • '):'';
       }catch(error){return '';}
     }
-    window.selectSequestroBiasCategory = async function(intent,category,label) {
+    window.selectSequestroBiasCategory = async function(intent,category,label,filter='') {
       const result = document.getElementById('sequestroBiasCategoryResult');
       if (!result) return;
       if (!auth?.currentUser) {
         result.innerHTML = '<p class="sb-room-muted">Entre na sua conta SherBluss para usar o multiplayer.</p>';
         return;
       }
-      if(await sbCategoryAwaitingImages(category)){
+      if(await sbCategoryAwaitingImages(category,filter)){
         const animeDetails=category==='anime'?await sbCategoryWaitingDetails(category):'';
         result.innerHTML='<strong>'+sbSafeText(label||sbRoomCategoryLabel(category))+'</strong><p class="sb-room-muted">Esta categoria ainda está aguardando imagens. Ela ficará visível no SherBluss, mas não poderá ser usada em partidas até o catálogo receber fotos.</p>'+(animeDetails?'<p class="sb-room-muted"><strong>Animes cadastrados:</strong><br>'+sbSafeText(animeDetails)+'</p>':'');
         return;
       }
       if (intent === 'criar') {
-        const miniChoice = (category === 'geral-misto' || category === 'atores-asiaticos' || category === 'atrizes-asiaticas')
-          ? `<label style="display:flex;align-items:center;gap:9px;margin:12px 0;color:#f2d9a5">
-               <input type="checkbox" id="sbIncludeMiniDrama" style="width:18px;height:18px">
-               <span>Deseja incluir atores de mini drama nesta partida?</span>
-             </label>` : '';
+        const miniChoice=(category==='geral-misto'||category==='geral-asiaticos'||category==='atores-asiaticos'||category==='atrizes-asiaticas')?`<label style="display:flex;align-items:center;gap:9px;margin:12px 0;color:#f2d9a5"><input type="checkbox" id="sbIncludeMiniDrama" style="width:18px;height:18px"><span>Deseja incluir atores de mini drama nesta partida?</span></label>`:'';
+        const mergeChoice=(category==='geral-asiaticos'||category==='geral-ocidentais')?`<label style="display:flex;align-items:center;gap:9px;margin:12px 0;color:#f2d9a5"><input type="checkbox" id="sbMergeGenders" checked style="width:18px;height:18px"><span>Mesclar gêneros</span></label>`:'';
         result.innerHTML = `<p>Você será o Participante 1. Escolha a modalidade:</p>
           <label for="sbRoomMode" class="sb-room-muted" style="display:block;margin:10px 0 5px">Modalidade</label>
           <select id="sbRoomMode" class="form-control" onchange="sbUpdateSequestroBiasMode();sbUpdateSequestroBiasCardCount()" style="width:100%;max-width:260px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)"><option value="solo">Individual</option><option value="duo">Jogar em dupla (2 equipes de 2)</option></select>
@@ -6994,12 +6950,12 @@
           <label for="sbRoomCardsPerPlayer" class="sb-room-muted" style="display:block;margin:10px 0 5px">Cartas por participante</label>
           <select id="sbRoomCardsPerPlayer" class="form-control" style="width:100%;max-width:260px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)">
             <option value="1">1 carta cada</option><option value="2">2 cartas cada</option><option value="3">3 cartas cada</option><option value="4">4 cartas cada</option><option value="5" selected>5 cartas cada</option><option value="7">7 cartas cada</option><option value="10">10 cartas cada</option>
-          </select>${miniChoice}
+          </select>${miniChoice}${mergeChoice}
           <p class="sb-room-muted">A sala terá de 2 a 20 participantes no modo individual. Com 2, escolha 5 ou 10 cartas; com 3, 5 ou 7; com 6 a 9, a quantidade ajusta para 5, 4, 3 ou 2; com 10 a 20, escolha de 1 a 5 cartas por participante. O modo em dupla continua limitado a 14 participantes.</p>`;
       } else {
         result.innerHTML = `<strong>${sbSafeText(label)}</strong><p>Buscando salas no Firestore...</p>`;
         try {
-          const rooms = await sbGetAvailableRooms(category);
+          const rooms = await sbGetAvailableRooms(category,filter);
           result.innerHTML = `<strong>${sbSafeText(label)}</strong><p>Salas disponíveis:</p>` +
             (rooms.length ? `<div class="sb-room-list">${rooms.map(r=>{const adminView=auth.currentUser?.uid===ADMIN_UID;const inactive=adminView&&r.allDisconnected===true&&Number(r.inactiveForMs||0)>=10*60*1000;return `<div class="sb-room-list-item">
               <span><b>${sbSafeText(sbRoomCategoryLabel(r.category,r.gameVersion==='1.0-mini'))} • Sala ${sbSafeText(r.roomCode || r.id.slice(0,6))}</b>${inactive?'<br><small style="display:inline-block;margin-top:4px;padding:3px 7px;border-radius:5px;background:#facc15;color:#382900;font-weight:800">SALA INATIVA</small>':''}<br>
@@ -7040,14 +6996,16 @@
       if(cards)cards.disabled=false;
       window.sbUpdateSequestroBiasCardCount?.();
     };
-    window.createSequestroBiasLocalRoom = async function(category,label) {
+    window.createSequestroBiasLocalRoom = async function(category,label,filter='') {
+      if(category==='geral-asiaticos'&&document.getElementById('sbMergeGenders')?.checked===false)category='atores-asiaticos';
+      if(category==='geral-ocidentais'&&document.getElementById('sbMergeGenders')?.checked===false)category='atores-ocidentais';
       const mode=document.getElementById('sbRoomMode')?.value==='duo'?'duo':'solo';
       const maxPlayers = Math.max(2,Math.min(20,Number(document.getElementById('sbRoomMaxPlayers')?.value)||2));
       const cardsPerPlayer = Number(document.getElementById('sbRoomCardsPerPlayer')?.value)||5;
       if(mode==='duo'&&![4,6,8,10,12,14].includes(maxPlayers)){alert('No modo em dupla, escolha 4, 6, 8, 10, 12 ou 14 participantes.');return;}
       const allowedCards=maxPlayers===2?[5,10]:maxPlayers===3?[5,7]:maxPlayers>=6&&maxPlayers<=20?[1,2,3,4,5]:[5];
       if(!allowedCards.includes(cardsPerPlayer)){alert('Quantidade de cartas inválida para esse número de participantes.');return;}
-      const includeMiniDrama = category==='asiaticos-minidrama' || ((category==='atores-asiaticos' || category==='atrizes-asiaticas' || category==='geral-misto') && !!document.getElementById('sbIncludeMiniDrama')?.checked);
+      const includeMiniDrama = category==='asiaticos-minidrama' || ((category==='atores-asiaticos' || category==='atrizes-asiaticas' || category==='geral-asiaticos' || category==='geral-misto') && !!document.getElementById('sbIncludeMiniDrama')?.checked);
       let creationStage = 'validar participante';
       try {
         await window.ensureSherBlussGameHandle?.();
@@ -7055,7 +7013,7 @@
         const code = String(Math.floor(100000+Math.random()*900000));
         const roomRef = doc(collection(db,SB_ROOMS_COLLECTION));
         const roomData = {
-          hostUid:player.id, category, status:'waiting', roomCode:code, mode,
+          hostUid:player.id, category, categoryFilter:String(filter||''), status:'waiting', roomCode:code, mode,
           createdAt:serverTimestamp(), minPlayers:2, maxPlayers, cardsPerPlayer,
           playerCount:1, lastActivityAt:serverTimestamp(), gameVersion:includeMiniDrama?'1.0-mini':'1.0'
         };
@@ -7400,7 +7358,7 @@
           return `<span class="sb-room-card-back" style="background-image:url('${backFor(n||j+1)}')"><b>${n||'?'}</b></span>`;
         }).join('');
         const cardsEach=Number(roomData.cardsPerPlayer||sbCardsPerPlayer(roomData.maxPlayers));
-        if(!uttOptionsLoaded){uttPhotoOptions=await sbLoadCategoryPhotos(roomData.category,includeMiniDrama);uttOptionsLoaded=true;}
+        if(!uttOptionsLoaded){uttPhotoOptions=await sbLoadCategoryPhotos(roomData.category,includeMiniDrama,roomData.categoryFilter||'');uttOptionsLoaded=true;}
         const uttGroups=[...new Set(uttPhotoOptions.map(item=>String(item.group||'').trim()).filter(Boolean))];
         const savedUttGroup=String(mine.uttFavoriteGroup||'');
         const selectedUttGroup=uttGroups.includes(savedUttGroup)?savedUttGroup:(uttGroups[0]||'');
@@ -8473,6 +8431,8 @@
     let activeFandomFilter = null;
     let adminReportsCache = [];
     let adminReportsUnsubscribe = null;
+    let gameContentRequestsCache = [];
+    let gameContentRequestsUnsubscribe = null;
     let challengeModeratorRequestsCache = [];
     let challengeModeratorEditorsCache = [];
     let challengeModeratorRequestsUnsubscribe = null;
@@ -8990,9 +8950,11 @@
         if (isModAdminUser()) {
           startAdminReportsListener();
           startChallengeModeratorAdminListeners();
+          startGameContentRequestsListener();
         } else {
           stopAdminReportsListener();
           stopChallengeModeratorAdminListeners();
+          stopGameContentRequestsListener();
         }
         refreshChallengeModeratorRequestStatus();
 
@@ -9005,6 +8967,7 @@
         appState.user.loggedIn = false;
         stopAdminReportsListener();
         stopChallengeModeratorAdminListeners();
+        stopGameContentRequestsListener();
         challengeEditorAuthorizedUid = '';
         biasesDatabase = [];
         appState.user.uid = '';
@@ -9423,6 +9386,11 @@
         `;
       }
 
+      if(isModAdminUser()){const pendingRequests=gameContentRequestsCache.filter(r=>(r.status||'pending')==='pending').length;html+=`
+        <div class="aconchego-bubble-wrapper" onclick="openGameContentRequestsPanel()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openGameContentRequestsPanel();}">
+          <div class="aconchego-circle-100" style="position:relative;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#344b72,#1b2444);border:2px solid var(--gold-accent);"><span style="font-size:30px;line-height:1;">📨</span>${pendingRequests?`<span style="position:absolute;right:-2px;top:-3px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#dc3545;color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid var(--bg-main);">${pendingRequests>99?'99+':pendingRequests}</span>`:''}</div><span class="aconchego-bubble-label">Pedidos</span>
+        </div>`;}
+
       (appState.user.aconchegoGroups || []).forEach(grp => {
         const isAct = selectedAconchegoFilterId === grp.id;
         const isInact = selectedAconchegoFilterId && selectedAconchegoFilterId !== grp.id;
@@ -9672,6 +9640,32 @@
     window.selectAllChallengeRequests = function() { if (!isModAdminUser()) return; challengeModeratorRequestsCache.forEach(r => selectedChallengeModeratorRequests.add(r.id)); document.querySelectorAll('.challenge-request-item').forEach(el => {el.style.border='2px solid var(--gold-accent)';const m=el.querySelector('.challenge-request-select-mark');if(m)m.style.display='block';}); };
     window.deleteSelectedChallengeRequests = async function() { if (!isModAdminUser() || !selectedChallengeModeratorRequests.size) return; if (!confirm(`Excluir ${selectedChallengeModeratorRequests.size} solicitação(ões) selecionada(s)?`)) return; try { for (const id of [...selectedChallengeModeratorRequests]) await deleteDoc(doc(db,'challengeModeratorRequests',id)); selectedChallengeModeratorRequests.clear(); openChallengeModeratorsPanel(); } catch(e) { showSherBlussModal({title:'Exclusão não concluída',htmlBody:'A operação depende das regras do Firebase.'}); } };
 
+    window.openGameContentRequestForm=function(){
+      if(!auth?.currentUser){document.getElementById('authGateOverlay').style.display='flex';return;}
+      showSherBlussModal({title:'Solicitar conteúdo para o jogo',htmlBody:`
+        <div style="display:flex;flex-direction:column;gap:10px;text-align:left">
+          <label>O que deseja solicitar?<select id="sbGameRequestType" class="glass-input"><option value="artista">Artista / ator / atriz</option><option value="grupo">Grupo musical</option><option value="personagem">Personagem</option><option value="outro">Outro conteúdo</option></select></label>
+          <label>Nome solicitado<input id="sbGameRequestName" class="glass-input" maxlength="100" placeholder="Nome do artista, grupo ou personagem"></label>
+          <label>Categoria<select id="sbGameRequestCategory" class="glass-input"><option value="atores-asiaticos">Atores asiáticos</option><option value="atores-ocidentais">Atores ocidentais</option><option value="idols">Idols</option><option value="anime">Anime</option><option value="outra">Outra categoria</option></select></label>
+          <label>Detalhes (opcional)<textarea id="sbGameRequestDetails" class="glass-input" maxlength="500" rows="3" placeholder="Integrante, personagem, franquia ou observação"></textarea></label>
+          <button type="button" class="btn-pill-gold" onclick="submitGameContentRequest()">Enviar solicitação</button>
+        </div>`,buttons:[{label:'Cancelar',primary:false,onClick:closeSherBlussModal}]});
+    };
+    window.submitGameContentRequest=async function(){
+      const user=auth?.currentUser;if(!user){closeSherBlussModal();document.getElementById('authGateOverlay').style.display='flex';return;}
+      const name=String(document.getElementById('sbGameRequestName')?.value||'').trim(),type=String(document.getElementById('sbGameRequestType')?.value||'artista'),category=String(document.getElementById('sbGameRequestCategory')?.value||''),details=String(document.getElementById('sbGameRequestDetails')?.value||'').trim();
+      if(!name){alert('Digite o nome do conteúdo que deseja solicitar.');return;}
+      try{
+        const handle=localStorage.getItem('sherbluss_game_handle_'+user.uid)||appState.user.handle||appState.user.name||'Usuário';
+        await addDoc(collection(db,'gameContentRequests'),{requesterUid:user.uid,requesterHandle:String(handle).slice(0,60),requestType:type,name:name.slice(0,100),category,details:details.slice(0,500),status:'pending',createdAt:serverTimestamp()});
+        closeSherBlussModal();showSherBlussModal({title:'Solicitação enviada',htmlBody:'Solicitação enviada com sucesso! Tentaremos incluir o artista ou grupo solicitado em até 7 dias.',buttons:[{label:'Fechar',primary:true,onClick:closeSherBlussModal}]});
+      }catch(e){console.error(e);showSherBlussModal({title:'Não foi possível enviar',htmlBody:'Confira sua conexão e tente enviar a solicitação novamente.',buttons:[{label:'Fechar',primary:false,onClick:closeSherBlussModal}]});}
+    };
+
+    window.openGameContentRequestsPanel=function(){if(!isModAdminUser()){showSherBlussModal({title:'Acesso restrito',htmlBody:'Somente a administradora principal pode consultar os pedidos.'});return;}const list=[...gameContentRequestsCache].sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0)),html=list.length?list.map(r=>`<div class="glass-panel" style="padding:12px;margin-bottom:9px;text-align:left"><strong>${escapeHtml(r.name||'Pedido sem nome')}</strong><div style="font-size:11px;line-height:1.5;margin-top:5px"><b>Tipo:</b> ${escapeHtml(r.requestType||'—')}<br><b>Categoria:</b> ${escapeHtml(r.category||'—')}<br><b>Solicitado por:</b> ${escapeHtml(r.requesterHandle||'Usuário')}<br><b>UID:</b> ${escapeHtml(r.requesterUid||'')}<br><b>Status:</b> ${escapeHtml(r.status||'pending')}${r.details?'<br><b>Detalhes:</b> '+escapeHtml(r.details):''}</div><div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:9px">${r.status==='reviewed'?'':`<button class="btn-pill-gold" onclick="markGameContentRequestReviewed('${escapeAttr(r.id)}')">Marcar analisado</button>`}<button class="btn-danger-pill" onclick="deleteGameContentRequest('${escapeAttr(r.id)}')">Excluir</button></div></div>`).join(''):'<div class="glass-panel empty-state-box">Nenhum pedido recebido.</div>';showSherBlussModal({title:'📨 Pedidos ('+list.length+')',htmlBody:`<div style="max-height:65vh;overflow:auto;padding-right:3px">${html}</div>`,buttons:[{label:'Fechar',primary:false,onClick:closeSherBlussModal}]});};
+    window.markGameContentRequestReviewed=async function(id){if(!isModAdminUser())return;try{await updateDoc(doc(db,'gameContentRequests',id),{status:'reviewed',reviewedAt:serverTimestamp(),reviewedBy:appState.user.uid});window.openGameContentRequestsPanel();}catch(e){console.error(e);alert('Não foi possível marcar como analisado.');}};
+    window.deleteGameContentRequest=async function(id){if(!isModAdminUser()||!confirm('Excluir este pedido permanentemente?'))return;try{await deleteDoc(doc(db,'gameContentRequests',id));window.openGameContentRequestsPanel();}catch(e){console.error(e);alert('Não foi possível excluir o pedido.');}};
+
     window.openAdminReportsPanel = function() {
       if (!isModAdminUser()) {
         showSherBlussModal({ title: 'Acesso restrito', htmlBody: 'Somente a administradora pode consultar as denúncias.' });
@@ -9745,6 +9739,9 @@
         else showSherBlussModal({ title: 'Publicação denunciada', htmlBody: renderPostCardHTML(post) });
       });
     };
+
+    function startGameContentRequestsListener(){if(gameContentRequestsUnsubscribe||!isModAdminUser())return;gameContentRequestsUnsubscribe=onSnapshot(collection(db,'gameContentRequests'),snapshot=>{gameContentRequestsCache=snapshot.docs.map(item=>({id:item.id,...item.data()}));renderMyAconchegoShowcase();},error=>console.warn('Pedidos de conteúdo:',error.code||error.message));}
+    function stopGameContentRequestsListener(){if(gameContentRequestsUnsubscribe){try{gameContentRequestsUnsubscribe();}catch(e){}gameContentRequestsUnsubscribe=null;}gameContentRequestsCache=[];}
 
     function startAdminReportsListener() {
       if (adminReportsUnsubscribe || !isModAdminUser()) return;

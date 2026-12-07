@@ -296,6 +296,21 @@ service cloud.firestore {
     // DENÚNCIAS
     // =====================================================
 
+    match /gameContentRequests/{requestId} {
+      allow create: if isSignedIn()
+        && request.resource.data.requesterUid == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.requestType in ['artista','grupo','personagem','outro']
+        && request.resource.data.category in ['atores-asiaticos','atores-ocidentais','idols','anime','outra']
+        && request.resource.data.details is string
+        && request.resource.data.details.size() <= 500
+        && request.resource.data.status == 'pending';
+      allow read: if isAdmin();
+      allow update, delete: if isAdmin();
+    }
+
     match /reports/{reportId} {
       allow create: if isSocialAccount()
         && request.resource.data.reporterUid == request.auth.uid
@@ -366,15 +381,9 @@ service cloud.firestore {
 
       allow create: if isSignedIn()
         && request.resource.data.hostUid == request.auth.uid
-        && request.resource.data.category in [
-          'geral',
-          'geral-misto',
-          'todos',
-          'atrizes-asiaticas',
-          'atores-asiaticos',
-          'atrizes-ocidentais',
-          'atores-ocidentais'
-        ]
+        && request.resource.data.category in ['geral','geral-misto','geral-asiaticos','geral-ocidentais','todos','atrizes-asiaticas','atores-asiaticos','atrizes-ocidentais','atores-ocidentais','idols','idols-bts','idols-suju','idols-exo','idols-blackpink','idols-outros-grupos','idols-solo-kpop-masculino','idols-solo-kpop-feminino','idols-solistas-pop','anime']
+        && request.resource.data.get('categoryFilter','') is string
+        && request.resource.data.get('categoryFilter','').size() <= 80
         && request.resource.data.status == 'waiting'
         && request.resource.data.mode in ['solo', 'duo']
         && request.resource.data.minPlayers is int
@@ -406,6 +415,7 @@ service cloud.firestore {
         && request.resource.data.mode == resource.data.mode
         && request.resource.data.maxPlayers == resource.data.maxPlayers
         && request.resource.data.cardsPerPlayer == resource.data.cardsPerPlayer
+        && request.resource.data.get('categoryFilter','') == resource.data.get('categoryFilter','')
         && request.resource.data.playerCount is int
         && request.resource.data.playerCount >= 0
         && request.resource.data.playerCount <= resource.data.maxPlayers
@@ -472,7 +482,11 @@ service cloud.firestore {
             'connected',
             'lastSeen',
             'lastActivityAt',
-            'leftAt'
+            'leftAt',
+            'uttFavoriteName',
+            'uttFavoriteSrc',
+            'uttFavoriteGroup',
+            'uttFavoriteUpdatedAt'
           ]);
 
         allow update: if isOwner(uid)
@@ -491,13 +505,22 @@ service cloud.firestore {
               'connected',
               'lastSeen',
               'lastActivityAt',
-              'leftAt'
+              'leftAt',
+              'uttFavoriteName',
+              'uttFavoriteSrc',
+              'uttFavoriteGroup',
+              'uttFavoriteUpdatedAt'
             ])
-          && request.resource.data.displayName is string
-          && request.resource.data.displayName.size() <= 40
-          && request.resource.data.selectedNumbers is list
-          && request.resource.data.ready is bool
-          && request.resource.data.connected is bool;
+          && request.resource.data.get('displayName',resource.data.displayName) is string
+          && request.resource.data.get('displayName',resource.data.displayName).size() <= 40
+          && request.resource.data.get('selectedNumbers',resource.data.selectedNumbers) is list
+          && request.resource.data.get('selectedNumbers',resource.data.selectedNumbers).size() <= 10
+          && request.resource.data.get('selectedNumbers',resource.data.selectedNumbers).toSet().size() == request.resource.data.get('selectedNumbers',resource.data.selectedNumbers).size()
+          && request.resource.data.get('ready',resource.data.ready) is bool
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['connected']) || request.resource.data.connected is bool)
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['uttFavoriteName']) || (request.resource.data.uttFavoriteName is string && request.resource.data.uttFavoriteName.size() <= 70))
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['uttFavoriteSrc']) || (request.resource.data.uttFavoriteSrc is string && request.resource.data.uttFavoriteSrc.size() <= 500))
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['uttFavoriteGroup']) || (request.resource.data.uttFavoriteGroup is string && request.resource.data.uttFavoriteGroup.size() <= 80));
 
         allow delete: if isOwner(uid) || isAdmin();
       }

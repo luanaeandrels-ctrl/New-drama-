@@ -540,8 +540,10 @@ function firestoreToken(request) {
 function assetUrl(category, entry) {
   const folder = String(entry.folder || '');
   const resolvedCategory = String(entry.sourceCategory || entry.category || category);
-  const categoryFolders = {'atrizes-asiaticas':'atriz asiatica','atores-asiaticos':'atores asiaticos','atrizes-ocidentais':'atriz ocidental','atores-ocidentais':'ator ocidental'};
-  const parts = ['jogos','jogo-1',categoryFolders[resolvedCategory]||resolvedCategory];
+  const categoryFolders = {'atrizes-asiaticas':'atriz asiatica','atores-asiaticos':'atores asiaticos','atrizes-ocidentais':'atriz ocidental','atores-ocidentais':'ator ocidental','idols':'','idols-exo':'','idols-suju':'','idols-bts':'','idols-blackpink':'','idols-outros-grupos':'','idols-solo-kpop-masculino':'','idols-solo-kpop-feminino':'','idols-solistas-pop':''};
+  const mappedCategory = Object.prototype.hasOwnProperty.call(categoryFolders,resolvedCategory) ? categoryFolders[resolvedCategory] : resolvedCategory;
+  const parts = ['jogos','jogo-1'];
+  if (mappedCategory) parts.push(mappedCategory);
   if (folder) parts.push(folder.replace(/^\/+|\/+$/g, ''));
   parts.push(String(entry.file || entry.src || ''));
   return SITE_ROOT + '/' + parts.join('/').split('/').map((part, i) => i < 3 ? part : encodeURIComponent(part)).join('/');
@@ -593,13 +595,15 @@ async function startFirestoreRoom(request, env, roomId) {
   const maxNumber = players.length * cardCount;
   if (allNumbers.some(n => !Number.isInteger(n) || n < 1 || n > maxNumber) || new Set(allNumbers).size !== allNumbers.length) return fail('Há números inválidos ou repetidos entre os participantes. Atualize a sala e confirme os números novamente.');
   const category = String(room.category || '');
-  if (!['atores-asiaticos','atrizes-asiaticas','atores-ocidentais','atrizes-ocidentais','geral-misto'].includes(category)) return fail('Categoria de artistas da sala inválida.');
+  if (!['atores-asiaticos','atrizes-asiaticas','atores-ocidentais','atrizes-ocidentais','geral-misto','geral-asiaticos','geral-ocidentais','idols','idols-bts','idols-suju','idols-exo','idols-blackpink','idols-outros-grupos','idols-solo-kpop-masculino','idols-solo-kpop-feminino','idols-solistas-pop','anime'].includes(category)) return fail('Categoria de artistas da sala inválida.');
   const manifestResponse = await fetch(`${SITE_ROOT}/jogos/jogo-1/manifest.json`, { cf: { cacheTtl: 300 } });
   if (!manifestResponse.ok) return fail('Não consegui carregar o manifesto de artistas do SherBluss.');
   const manifest = await manifestResponse.json();
   const includeMini = String(room.gameVersion || '') === '1.0-mini';
-  const categoryKeys = category === 'geral-misto' ? (manifest.generalCategories || ['atrizes-asiaticas','atores-asiaticos','atrizes-ocidentais','atores-ocidentais']) : [category];
-  const pool = categoryKeys.flatMap(sourceCategory => (manifest.categories?.[sourceCategory] || []).map(entry => ({...entry, sourceCategory}))).filter(x => includeMini || !x.miniDrama);
+  const categoryKeys = category === 'geral-misto' ? (manifest.generalCategories || ['atores-asiaticos','idols']) : category === 'geral-asiaticos' ? ['atores-asiaticos','atrizes-asiaticas'] : category === 'geral-ocidentais' ? ['atores-ocidentais','atrizes-ocidentais'] : [category];
+  const categoryFilter = String(room.categoryFilter || '').trim().toLowerCase();
+  let pool = categoryKeys.flatMap(sourceCategory => (manifest.categories?.[sourceCategory] || []).map(entry => ({...entry, sourceCategory}))).filter(x => includeMini || !x.miniDrama);
+  if(categoryFilter){const knownAnime=new Set((manifest.animeTitles||[]).map(title=>String(title).toLowerCase()));pool=pool.filter(entry=>{if(categoryFilter==='__other__')return category==='anime'&&!knownAnime.has(String(entry.name||'').toLowerCase());if(categoryFilter==='outras franquias')return !!entry.franchise&&!['marvel','dc'].includes(String(entry.franchise).toLowerCase());const values=[entry.name,entry.group,entry.franchise,entry.category,entry.studio,...(Array.isArray(entry.tags)?entry.tags:[])].filter(Boolean).map(value=>String(value).toLowerCase());return values.some(value=>value===categoryFilter||value.includes(categoryFilter));});}
   if (pool.length < allNumbers.length) return fail(`A categoria ${category} tem ${pool.length} artistas disponíveis, mas esta sala precisa de ${allNumbers.length}. Adicione imagens ao manifesto antes de iniciar.`);
   const shuffled = pool.slice().sort(() => Math.random() - 0.5);
   const cards = [];
