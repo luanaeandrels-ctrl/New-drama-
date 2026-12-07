@@ -5524,7 +5524,7 @@
           <section class="sb-bias-subpanel" id="sbLiveAdminPanel">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Preparar partida</h3><button type="button" class="btn-pill-gold" id="sbLiveResumeRoomButton" hidden style="display:none" onclick="sbLiveResumeLastRoom()">Sala aberta — retomar</button></div>
             <div class="sb-live-setup-row">
-              <label>Categoria<br><select id="sbLiveCategory" onchange="sbLiveRenderParticipants()"><option value="geral-misto">Geral</option><option value="atores-asiaticos">Atores Asiáticos</option><option value="atrizes-asiaticas">Atrizes Asiáticas</option><option value="atores-ocidentais">Atores Ocidentais</option><option value="atrizes-ocidentais">Atrizes Ocidentais</option><option value="anime">Anime</option></select></label>
+              <label>Categoria<br><select id="sbLiveCategory" onchange="sbLiveRenderParticipants()"><option value="geral-misto">Geral</option><option value="atores-asiaticos">Atores Asiáticos</option><option value="atrizes-asiaticas">Atrizes Asiáticas</option><option value="atores-ocidentais">Atores Ocidentais</option><option value="atrizes-ocidentais">Atrizes Ocidentais</option><option value="anime">Anime</option><option value="idols">Idols (EXO + Super Junior)</option></select></label>
               <label>Quantidade de participantes<br><select id="sbLiveCount" onchange="sbLiveUpdateCardChoices();sbLiveRenderParticipants()"><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option></select></label>
               <label>Cartas por participante<br><select id="sbLiveCardsPerPlayer" onchange="sbLiveRenderParticipants()"><option value="1">1 carta</option><option value="2">2 cartas</option><option value="3">3 cartas</option><option value="4">4 cartas</option><option value="5" selected>5 cartas</option><option value="7">7 cartas</option><option value="10">10 cartas</option></select></label>
             </div>
@@ -5650,7 +5650,7 @@
 
     function sbLiveSelectedCategories(){
       const selected=document.getElementById("sbLiveCategory")?.value||"geral-misto";
-      return selected==="geral-misto"?["atrizes-asiaticas","atores-asiaticos","atrizes-ocidentais","atores-ocidentais"]:[selected];
+      return selected==="geral-misto"?["atrizes-asiaticas","atores-asiaticos","atrizes-ocidentais","atores-ocidentais","idols"]:[selected];
     }
 
     window.sbLiveUpdateCardChoices=function(){
@@ -6517,7 +6517,7 @@
           <label for="sbBiasCategorySelect" class="sb-room-muted" style="display:block;margin:12px 0 6px">Categoria da sala</label>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap;max-width:100%">
             <select id="sbBiasCategorySelect" class="form-control" onchange="selectSequestroBiasCategory(this.dataset.intent,this.value,this.options[this.selectedIndex].text)" data-intent="${intent}" style="width:${intent === 'criar' ? 'min(58%,260px)' : 'min(100%,320px)'};min-width:0;padding:9px 10px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5);font-size:12px">
-              <option value="" selected disabled>Escolha a categoria</option><option value="geral-misto">Geral</option><option value="atrizes-asiaticas">Atriz asiática</option><option value="atores-asiaticos">Ator asiático</option><option value="atrizes-ocidentais">Atriz ocidental</option><option value="atores-ocidentais">Ator ocidental</option>
+              <option value="" selected disabled>Escolha a categoria</option><option value="geral-misto">Geral</option><option value="atrizes-asiaticas">Atriz asiática</option><option value="atores-asiaticos">Ator asiático</option><option value="atrizes-ocidentais">Atriz ocidental</option><option value="atores-ocidentais">Ator ocidental</option><option value="idols">Idols (EXO + Super Junior)</option>
             </select>
             ${intent === 'criar' ? '<button type="button" class="btn-pill-gold" style="white-space:nowrap;flex:0 0 auto" onclick="sbCreateRoomFromSelectedCategory()">Criar partida</button>' : ''}
           </div>
@@ -6773,6 +6773,7 @@
     else if (new URLSearchParams(location.search).has('sb-live-pocket')) { sbRenderLivePocketWindow(); }
 
     const sbCategoryFolders = {
+      'idols': '',
       'atrizes-asiaticas': 'atriz asiatica/',
       'atores-asiaticos': 'atores asiaticos/',
       'atrizes-ocidentais': 'atriz ocidental/',
@@ -6795,7 +6796,7 @@
         '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
       }[c]));
     }
-    function sbRoomCategoryLabel(category, miniDrama=false){ const labels={'geral-misto':'Geral / Misto','atrizes-asiaticas':'Atriz asiática','atores-asiaticos':'Ator asiático','atrizes-ocidentais':'Atriz ocidental','atores-ocidentais':'Ator ocidental','asiaticos-minidrama':'Asiáticos + minidramas'}; const base=labels[String(category||'')]||String(category||'Categoria'); return miniDrama&&!String(category||'').includes('minidrama')?base+' + minidramas':base; }
+    function sbRoomCategoryLabel(category, miniDrama=false){ const labels={'geral-misto':'Geral / Misto','atrizes-asiaticas':'Atriz asiática','atores-asiaticos':'Ator asiático','atrizes-ocidentais':'Atriz ocidental','atores-ocidentais':'Ator ocidental','idols':'Idols (EXO + Super Junior)','asiaticos-minidrama':'Asiáticos + minidramas'}; const base=labels[String(category||'')]||String(category||'Categoria'); return miniDrama&&!String(category||'').includes('minidrama')?base+' + minidramas':base; }
     function sbRoomPlayer() {
       const user = auth?.currentUser;
       if (!user) throw new Error('Entre na sua conta para usar as salas multiplayer.');
