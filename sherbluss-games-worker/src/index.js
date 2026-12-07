@@ -182,7 +182,7 @@ function publicState(game) {
   return {
     roomId: game.roomId, status: game.status, round: p.round, phase: p.phase,
     participantCount: p.participants.length, activeParticipantCount, activeCardCount, submittedCount,
-    mode: p.mode || 'solo', teams: (p.teams || []).map(t => ({ id:t.id, name:t.name, members:(t.memberUids || []).map(uid => p.participants.find(x => x.id === uid)?.name || '@participante') })), teamResult: p.teamResult || null, victoryResult: p.victoryResult || null,
+    mode: p.mode || 'solo', teams: (p.teams || []).map(t => ({ id:t.id, name:t.name, members:(t.memberUids || []).map(uid => p.participants.find(x => x.id === uid)?.name || '@participante') })), teamResult: p.teamResult || null, victoryResult: p.victoryResult || null, podiumResult: p.podiumResult || [],
     hostUid: p.hostUid || null,
     participants: p.participants.map(x => ({ id: x.id, name: publicName(x.name), teamId:x.teamId || null, numbers: p.cards.filter(c => c.ownerId === x.id).map(c => Number(c.number)).sort((a,b)=>a-b), connected: x.connected !== false, active: activeOwnerIds.has(x.id),
       submitted: Boolean(p.pendingActions && p.pendingActions[x.id]),
@@ -752,9 +752,31 @@ async function resolveMultiplayerRound(request, env, roomId) {
   return processRound(game, env, roomId, actions, user.sub);
 }
 
+function buildMultiplayerPodium(p,role){
+ const stats=p.performanceStats||{},groups=new Map();
+ const roleLabel=role==='thief'?'Sequestrador':role==='police'?'Policial':'Vítima';
+ for(const card of p.cards.filter(c=>c.active&&(p.roles[Number(c.number)]||'victim')===role)){
+  const owner=p.participants.find(x=>x.id===card.ownerId);if(!owner)continue;
+  const current=groups.get(owner.id)||{owner,cards:[],captures:0,sequestrations:0,defenses:0};
+  current.cards.push(card);
+  const score=stats[owner.id]||{};
+  current.captures=Number(score.captures||0);current.sequestrations=Number(score.sequestrations||0);current.defenses=Number(score.defenses||0);
+  groups.set(owner.id,current);
+ }
+ const rows=[...groups.values()],metric=role==='police'?'captures':role==='thief'?'sequestrations':'defenses';
+ rows.sort((a,b)=>(b[metric]-a[metric])||(role==='police'?b.defenses-a.defenses:0)||((b.captures+b.sequestrations+b.defenses)-(a.captures+a.sequestrations+a.defenses))||a.owner.id.localeCompare(b.owner.id));
+ return rows.slice(0,3).map((row,index)=>({
+  place:index+1,cardNumber:Number(row.cards[0].number),role,roleLabel,
+  participantLabel:'Participante '+(p.participants.findIndex(x=>x.id===row.owner.id)+1),
+  handle:safePublicHandle(row.owner.name),
+  captures:row.captures,sequestrations:row.sequestrations,defenses:row.defenses,
+  achievement:role==='police'?(row.captures+' prisões'+(row.defenses?' · '+row.defenses+' defesas':'')):role==='thief'?(row.sequestrations+' sequestros bem-sucedidos'):(row.defenses+' vítimas defendidas')
+ }));
+}
 function finishMultiplayerVictory(game,p,role,reason){
  game.status='finished';p.phase='finished';
  p.victoryResult={role,winner:role==='thief'?'Ladrões':role==='police'?'Policiais':'Vítimas',reason,round:Number(p.round||0)};
+ p.podiumResult=buildMultiplayerPodium(p,role);
  p.events.push('Vitória dos '+(role==='thief'?'ladrões':role==='police'?'policiais':'vítimas')+'.');
  for(const c of p.cards)if(!c.revealed){c.revealed=true;c.revealedRole=p.roles[Number(c.number)]||'victim';}
 }
@@ -789,14 +811,14 @@ function resolveMultiplayerFinal(game,p,finalPhase,caught,stolen,thieves,police,
 }
 async function processMultiplayerRound(game,env,roomId,lines,actorUid){
  if(game.status==='closed')return fail('Esta sala foi encerrada.');if(game.status==='finished')return fail('A partida já terminou.');if(game.status==='paused')return fail('A partida está pausada porque não há participantes elegíveis para realocar os papéis.');if(!lines.length)return fail('Cole os comandos da rodada.');
- const p=game.private,actions=lines.map(x=>typeof x==='string'?parseActionLine(x):x),active=p.cards.filter(c=>c.active);if(actions.length!==active.length)return fail('Envie exatamente uma ação para cada carta ativa.');
+ const p=game.private,actions=lines.map(x=>typeof x==='string'?parseActionLine(x):x),active=p.cards.filter(c=>c.active);p.performanceStats=p.performanceStats||{};const addPerformance=(ownerId,key)=>{if(!ownerId)return;const row=p.performanceStats[ownerId]||(p.performanceStats[ownerId]={captures:0,sequestrations:0,defenses:0});row[key]=Number(row[key]||0)+1;};if(actions.length!==active.length)return fail('Envie exatamente uma ação para cada carta ativa.');
  const seen=new Set();for(const a of actions){const s=p.cards.find(c=>Number(c.number)===Number(a.source)),t=p.cards.find(c=>Number(c.number)===Number(a.target));if(!s||!s.active)return fail('A carta de origem precisa ser uma das suas cartas ativas.');if(!t||!t.active)return fail('Escolha uma carta-alvo que ainda esteja na partida.');if(seen.has(Number(s.number)))return fail('Cada carta ativa pode enviar somente uma ação por rodada.');seen.add(Number(s.number));if(s.number===t.number&&a.type!=='defense')return fail('Uma carta não pode mirar nela mesma, exceto ao usar defesa (*).');if(!['attack','defense','denunciation'].includes(a.type))return fail('Tipo de ação inválido.');}if(active.some(c=>!seen.has(Number(c.number))))return fail('Faltam ações de cartas ativas.');
  const finalPhase=p.phase==='final';p.round=Number(p.round||0)+1;p.lastActions=actions;p.roundResults=[];p.lastRoundParticipantIds=[...new Set(actions.map(a=>p.cards.find(c=>Number(c.number)===Number(a.source))?.ownerId).filter(Boolean))];p.pendingActions={};
  const roles=p.roles||{},reveals=[],thieves=active.filter(c=>roles[c.number]==='thief'),police=active.filter(c=>roles[c.number]==='police');if(!thieves.length||!police.length)return fail('Papéis secretos inconsistentes; a rodada não foi processada.');
  const thiefSet=new Set(thieves.map(c=>Number(c.number))),reports=actions.filter(a=>a.type==='denunciation'&&thiefSet.has(Number(a.target))&&roles[Number(a.source)]==='victim');
  if(reports.length){const reporter=reports[0].source,reporterCard=p.cards.find(c=>Number(c.number)===Number(reporter)),others=active.filter(c=>roles[c.number]==='victim'&&Number(c.number)!==Number(reporter)).sort(()=>Math.random()-.5),marked=[...thieves.map(c=>Number(c.number)),...others.slice(0,Math.min(2,others.length)).map(c=>Number(c.number))];p.marked=[...new Set([...(p.marked||[]),...marked])];p.events.push('Denúncia certa: suspeitos marcados em vermelho.');p.lastCorrectReporter=Number(reporter);p.lastCorrectReporterOwner=reporterCard?.ownerId||null;for(const r of reports)p.roundResults.push({type:'denunciation-correct',source:Number(r.source),target:Number(r.target),marked:p.marked.slice()});for(const t of thieves)reveals.push({cardNumber:Number(t.number),resultType:'correctDenunciation',showActor:false,returnFaceDown:true});}
  const defended=new Set(actions.filter(a=>a.type==='defense'&&roles[Number(a.target)]!=='thief').map(a=>Number(a.target))),attacks=actions.filter(a=>a.type==='attack'&&roles[Number(a.source)]==='thief');let caught=[],policeHit=null,stolen=[];
- for(const a of attacks){const s=p.cards.find(c=>Number(c.number)===Number(a.source)),t=p.cards.find(c=>Number(c.number)===Number(a.target));if(!s?.active||!t?.active)continue;if(defended.has(Number(t.number))){p.roundResults.push({type:'protection',source:null,target:Number(t.number)});reveals.push({cardNumber:Number(t.number),resultType:'protection',showActor:false,returnFaceDown:true});p.events.push('Existe uma carta sob defesa.');continue;}if(roles[t.number]==='police'){eliminate(s,'thief');s.statusLabel='PRESO';t.revealed=true;t.statusLabel='REALOCADO';caught.push(s);policeHit=policeHit||t;p.events.push({type:'police-capture',round:p.round,message:'PRESO',statusLabel:'PRESO'});p.roundResults.push({type:'police-capture',source:Number(s.number),target:Number(t.number)});reveals.push({cardNumber:Number(s.number),resultType:'attackFailed',showActor:true,returnFaceDown:false});}else if(roles[t.number]==='victim'){p.stolenCardsByOwner=p.stolenCardsByOwner||{};p.stolenCardsByOwner[t.ownerId]=Number(t.number);eliminate(t,'victim');t.statusLabel='SEQUESTRADO';stolen.push(t);p.events.push({type:'thief-attack-success',round:p.round,message:'SEQUESTRADO',statusLabel:'SEQUESTRADO'});p.roundResults.push({type:'thief-attack-success',source:Number(s.number),target:Number(t.number)});reveals.push({cardNumber:Number(t.number),resultType:'sequesterSuccess',showActor:true,returnFaceDown:false});}}
+ for(const a of attacks){const s=p.cards.find(c=>Number(c.number)===Number(a.source)),t=p.cards.find(c=>Number(c.number)===Number(a.target));if(!s?.active||!t?.active)continue;if(defended.has(Number(t.number))){for(const defender of actions.filter(x=>x.type==='defense'&&Number(x.target)===Number(t.number))){const defenderCard=p.cards.find(c=>Number(c.number)===Number(defender.source));addPerformance(defenderCard?.ownerId,'defenses');}p.roundResults.push({type:'protection',source:null,target:Number(t.number)});reveals.push({cardNumber:Number(t.number),resultType:'protection',showActor:false,returnFaceDown:true});p.events.push('Existe uma carta sob defesa.');continue;}if(roles[t.number]==='police'){eliminate(s,'thief');s.statusLabel='PRESO';t.revealed=true;t.statusLabel='REALOCADO';caught.push(s);addPerformance(t.ownerId,'captures');policeHit=policeHit||t;p.events.push({type:'police-capture',round:p.round,message:'PRESO',statusLabel:'PRESO'});p.roundResults.push({type:'police-capture',source:Number(s.number),target:Number(t.number)});reveals.push({cardNumber:Number(s.number),resultType:'attackFailed',showActor:true,returnFaceDown:false});}else if(roles[t.number]==='victim'){p.stolenCardsByOwner=p.stolenCardsByOwner||{};p.stolenCardsByOwner[t.ownerId]=Number(t.number);eliminate(t,'victim');t.statusLabel='SEQUESTRADO';stolen.push(t);addPerformance(s.ownerId,'sequestrations');p.events.push({type:'thief-attack-success',round:p.round,message:'SEQUESTRADO',statusLabel:'SEQUESTRADO'});p.roundResults.push({type:'thief-attack-success',source:Number(s.number),target:Number(t.number)});reveals.push({cardNumber:Number(t.number),resultType:'sequesterSuccess',showActor:true,returnFaceDown:false});}}
  updateOwners(p);if(caught.length){const owner=p.lastCorrectReporterOwner,lost=owner?p.stolenCardsByOwner?.[owner]:null;let recovered=false;if(lost){const c=p.cards.find(x=>Number(x.number)===Number(lost));if(c){c.active=true;c.revealed=true;c.revealedRole='victim';c.statusLabel=null;p.stolenCardsByOwner[owner]=null;recovered=true;reveals.push({cardNumber:Number(c.number),resultType:'recovery',showActor:true,returnFaceDown:false});p.roundResults.push({type:'denunciation-recovery',source:Number(p.lastCorrectReporter||0),target:Number(c.number)});}}updateOwners(p);if(recovered){p.events.push('Denúncia certa, recuperou meu Bias.');p.lastCorrectReporterOwner=null;}else p.events.push('Ataque falhou, Bias recuperado.');
  const allThievesCaptured=caught.length===thieves.length&&thieves.length>0;
  if(allThievesCaptured&&p.cards.filter(c=>c.active).length>4){

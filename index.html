@@ -7274,7 +7274,7 @@
           };
           const ownAttackNumbers=new Set((Array.isArray(me?.numbers)?me.numbers:[]).map(Number));const availableAttackNumbers=allCards.filter(card=>card.active!==false&&!ownAttackNumbers.has(Number(card.number))).map(card=>Number(card.number)).filter(Number.isFinite).sort((a,b)=>a-b);const submittedNoticeHtml='<div class="sb-mp-submitted-notice" id="sbMpSubmittedNotice" role="status" aria-live="polite">'+(me?.submitted?'Jogada enviada · aguardando início da rodada':'')+'</div>';const attackNumbersHtml='<div class="sb-mp-attack-numbers" aria-label="Números disponíveis para atacar">'+availableAttackNumbers.map(number=>'<span>'+String(number).padStart(2,'0')+'</span>').join('')+'</div>';
           const historyHtml='<section class="sb-mp-history" aria-label="Histórico de jogadas"><h4>Histórico</h4><div class="sb-mp-history-list">'+(historyRows.length?historyRows.map(row=>'<div class="sb-mp-history-entry"><span class="sb-mp-history-name" title="@'+esc(row.name)+'">@'+esc(row.name)+(row.round?' · R'+row.round:'')+'</span><div class="sb-mp-history-actions">'+historyActionTypes.map(([type,label])=>{const action=row.actions[type];const color='is-history-grey';const command=action?String(action.command||(action.source!=null&&action.target!=null?String(action.source)+' > '+String(action.target):action.target??'')):'—';const result=action?historyResultText(action):'Sem '+label.toLowerCase();const title=action?command+' • '+label+' • '+result:'Sem '+label.toLowerCase();return '<span class="sb-mp-history-action is-history-grey" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+(action?esc(command)+'<small>'+esc(result)+'</small>':'—')+'</span>';}).join('')+'</div></div>').join(''):'<div class="sb-mp-history-empty-message">Nenhuma jogada registrada</div>')+'</div></section>';
-          const signature=JSON.stringify({status:game.status,round:game.round,phase:game.phase,teamResult:game.teamResult,history:historyEntries,cards:cards.map(c=>[c.number,c.active,c.revealed,c.imageUrl]),participants:participants.map(p=>[p.id,p.name,p.teamId,p.numbers,p.active,p.submitted,p.actedLastRound]),submitted:game.submittedCount});
+          const signature=JSON.stringify({status:game.status,round:game.round,phase:game.phase,teamResult:game.teamResult,podiumResult:game.podiumResult||[],history:historyEntries,cards:cards.map(c=>[c.number,c.active,c.revealed,c.imageUrl]),participants:participants.map(p=>[p.id,p.name,p.teamId,p.numbers,p.active,p.submitted,p.actedLastRound]),submitted:game.submittedCount});
           if(signature===lastSignature)return;
           lastSignature=signature;
           const scrollTop=board.querySelector('.sb-mp-cards')?.scrollTop||0;
@@ -7283,7 +7283,22 @@
           const inputValue=board.querySelector('#sbMpActionInput')?.value||'';
           const myNumbersHtml=me&&Array.isArray(me.numbers)?'<div class="sb-mp-my-numbers"><strong>SEUS NÚMEROS</strong><span>'+esc(me.numbers.join(' · '))+'</span></div>':'';
 
-          board.innerHTML=submittedNoticeHtml+'<div class="sb-mp-board"><div class="sb-mp-corner">'+playerHtml(cornerPlayer,0)+'</div><div class="sb-mp-top-players">'+topPlayers.map((p,i)=>playerHtml(p,i+1)).join('')+'</div><aside class="sb-mp-side">'+left.map((p,i)=>playerHtml(p,i+8)).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main></div>'+duoOutcome+'<div class="sb-mp-player-panel">'+attackNumbersHtml+myNumbersHtml+'</div><div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 # 07 > 11 *':'3 > 7 * 2 > 5 # 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" style="'+(isHost&&allSent?'background:#16a34a!important;color:#fff!important;':'')+'" onclick="'+(isHost&&allSent?'sbMpResolveRound':'sbMpSubmitActions')+'(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+historyHtml;
+          if(game.status==='finished'&&Array.isArray(game.podiumResult)){
+ const ordered=[...game.podiumResult].sort((a,b)=>a.place-b.place);
+ const podiumCard=(entry,place)=>{
+  const card=entry&&cards.find(c=>Number(c.number)===Number(entry.cardNumber));
+  const backSrc='./jogos/jogo-1/'+cardBacks[(Number(entry?.cardNumber||place)-1)%cardBacks.length];
+  const frontSrc=card?.imageUrl||'';
+  const achievement=entry?.achievement||'Participação na equipe vencedora';
+  return '<article class="sb-mp-podium-slot place-'+place+'"><div class="sb-mp-podium-card"><div class="sb-mp-podium-inner"><div class="sb-mp-podium-face sb-mp-podium-back"><img src="'+esc(backSrc)+'" alt="Verso da carta"></div><div class="sb-mp-podium-face sb-mp-podium-front">'+(frontSrc?'<img src="'+esc(frontSrc)+'" alt="'+esc(entry?.roleLabel||'Personagem')+'">':'<div class="sb-mp-podium-empty">SherBluss</div>')+'</div></div></div><strong>'+place+'º LUGAR</strong><b>'+esc(entry?.participantLabel||'Aguardando')+'</b><span>'+esc(entry?.handle||'')+'</span><small>'+esc(entry?.roleLabel||'')+(entry?' · '+esc(achievement):'')+'</small></article>';
+ };
+ const byPlace=new Map(ordered.map(entry=>[Number(entry.place),entry]));
+ board.innerHTML='<section class="sb-mp-podium-screen"><h2>Vitória: '+esc(game.victoryResult?.winner||'Equipe vencedora')+'</h2><p>Os destaques da partida</p><div class="sb-mp-podium-grid">'+[1,2,3].map(place=>podiumCard(byPlace.get(place),place)).join('')+'</div></section>';
+ board.querySelectorAll('.sb-mp-podium-card').forEach((slot,index)=>setTimeout(()=>slot.classList.add('is-flipped'),220+index*850));
+ window.sbMpEnsureNativeLeave(roomId);
+ return;
+}
+board.innerHTML=submittedNoticeHtml+'<div class="sb-mp-board"><div class="sb-mp-corner">'+playerHtml(cornerPlayer,0)+'</div><div class="sb-mp-top-players">'+topPlayers.map((p,i)=>playerHtml(p,i+1)).join('')+'</div><aside class="sb-mp-side">'+left.map((p,i)=>playerHtml(p,i+8)).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main></div>'+duoOutcome+'<div class="sb-mp-player-panel">'+attackNumbersHtml+myNumbersHtml+'</div><div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 # 07 > 11 *':'3 > 7 * 2 > 5 # 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" style="'+(isHost&&allSent?'background:#16a34a!important;color:#fff!important;':'')+'" onclick="'+(isHost&&allSent?'sbMpResolveRound':'sbMpSubmitActions')+'(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+historyHtml;
           const newHistory=board.querySelector('.sb-mp-history-list');if(newHistory)newHistory.scrollTop=historyScrollTop;
           revealQueue.forEach((item,index)=>{const el=board.querySelector('[data-sb-reveal-card="'+item.number+'"]');if(el)sbAnimateActionFlight(el,reveals.find(r=>Number(r.cardNumber)===Number(item.number))?.resultType,Number(item.number),index*10500,item.actorSrc);});
           const mpRevealKey=String(game.round||0)+':'+JSON.stringify(reveals.map(r=>[r.cardNumber,r.resultType]));
@@ -14170,5 +14185,27 @@
   }
 }
 </style>
-</body>
+<style id="sb-mp-final-podium">
+#sbMpBoard .sb-mp-podium-screen{box-sizing:border-box;width:100%;min-height:calc(100dvh - 50px);padding:22px 14px 40px;color:#fff;text-align:center;background:radial-gradient(ellipse at top,rgba(212,175,55,.16),transparent 58%),#0b1020}
+#sbMpBoard .sb-mp-podium-screen h2{margin:4px 0 5px;color:#f3d58a;font-size:clamp(20px,5vw,30px)}
+#sbMpBoard .sb-mp-podium-screen>p{margin:0 0 22px;color:#cbd5e1}
+#sbMpBoard .sb-mp-podium-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"first first" "second third";gap:18px 12px;max-width:560px;margin:0 auto}
+#sbMpBoard .sb-mp-podium-slot{display:flex;min-width:0;flex-direction:column;align-items:center;gap:5px}
+#sbMpBoard .sb-mp-podium-slot.place-1{grid-area:first}
+#sbMpBoard .sb-mp-podium-slot.place-2{grid-area:second}
+#sbMpBoard .sb-mp-podium-slot.place-3{grid-area:third}
+#sbMpBoard .sb-mp-podium-card{width:min(100%,150px);aspect-ratio:2/3;perspective:1000px}
+#sbMpBoard .sb-mp-podium-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform 1s cubic-bezier(.2,.75,.2,1)}
+#sbMpBoard .sb-mp-podium-card.is-flipped .sb-mp-podium-inner{transform:rotateY(180deg)}
+#sbMpBoard .sb-mp-podium-face{position:absolute;inset:0;overflow:hidden;border:2px solid #c9a64c;border-radius:12px;backface-visibility:hidden;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#sbMpBoard .sb-mp-podium-face img{display:block;width:100%;height:100%;object-fit:cover}
+#sbMpBoard .sb-mp-podium-front{transform:rotateY(180deg);background:#171d30}
+#sbMpBoard .sb-mp-podium-back{background:#171d30}
+#sbMpBoard .sb-mp-podium-empty{display:grid;place-items:center;width:100%;height:100%;color:#d8c18a;font-weight:800}
+#sbMpBoard .sb-mp-podium-slot>strong{color:#e9c66b;font-size:12px}
+#sbMpBoard .sb-mp-podium-slot>b{max-width:100%;font-size:14px;overflow-wrap:anywhere}
+#sbMpBoard .sb-mp-podium-slot>span{color:#cbd5e1;font-size:12px}
+#sbMpBoard .sb-mp-podium-slot>small{max-width:100%;color:#e5d7b4;font-size:11px;line-height:1.35}
+@media(max-width:380px){#sbMpBoard .sb-mp-podium-card{width:min(100%,128px)}}
+</style></body>
 </html>
