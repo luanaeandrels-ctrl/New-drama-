@@ -5665,7 +5665,7 @@
       const count=Number(document.getElementById('sbLiveCount')?.value||4);
       const select=document.getElementById('sbLiveCardsPerPlayer');
       if(!select)return;
-      const options=Array.from({length:16},(_,i)=>i+5);
+      const options=count===2?[5,10]:count===3?[5,7]:count>=10?[1,2,3,4,5]:[5];
       const previous=Number(select.value||5);
       select.innerHTML=options.map(n=>'<option value="'+n+'">'+n+' cartas</option>').join('');
       select.value=options.includes(previous)?String(previous):'5';
@@ -5674,9 +5674,9 @@
       const count=Number(document.getElementById('sbLiveCount')?.value||4);
       const select=document.getElementById('sbLiveCardsPerPlayer');
       if(!select)return;
-      const allowed=Array.from({length:16},(_,i)=>i+5);
+      const allowed=count===2?[5,10]:count===3?[5,7]:count>=6&&count<=20?[1,2,3,4,5]:[5];
       select.innerHTML=allowed.map(n=>'<option value="'+n+'">'+n+' '+(n===1?'carta':'cartas')+'</option>').join('');
-      select.value=String(count===3?5:sbCardsPerPlayer(count));
+      select.value=String(count===3?5:count>=6&&count<=20?1:5);
     };
 
     window.sbLiveAddParticipant = function() {
