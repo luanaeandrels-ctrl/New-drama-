@@ -5524,10 +5524,11 @@
           <section class="sb-bias-subpanel" id="sbLiveAdminPanel">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Preparar partida</h3><button type="button" class="btn-pill-gold" id="sbLiveResumeRoomButton" hidden style="display:none" onclick="sbLiveResumeLastRoom()">Sala aberta — retomar</button></div>
             <div class="sb-live-setup-row">
-              <label>Categoria<br><select id="sbLiveCategory" onchange="sbLiveRenderParticipants()"><option value="geral-misto">Geral</option><option value="atores-asiaticos">Atores Asiáticos</option><option value="atrizes-asiaticas">Atrizes Asiáticas</option><option value="atores-ocidentais">Atores Ocidentais</option><option value="atrizes-ocidentais">Atrizes Ocidentais</option><option value="anime">Anime</option><option value="idols">Idols — Geral</option><option value="idols-exo">Idols — EXO</option><option value="idols-suju">Idols — Super Junior</option></select></label>
+              <label>Categoria<br><select id="sbLiveCategory" onchange="sbLiveRenderParticipants();sbLiveShowCategoryStatus()"><option value="geral-misto">Geral / Misto</option><option value="atores-asiaticos">Atores asiáticos</option><option value="atrizes-asiaticas">Atrizes asiáticas — aguardando imagens</option><option value="atores-ocidentais">Atores ocidentais — aguardando imagens</option><option value="atrizes-ocidentais">Atrizes ocidentais — aguardando imagens</option><option value="anime">Anime — aguardando imagens</option><option value="idols">Idols — Geral</option><option value="idols-exo">Idols — EXO</option><option value="idols-suju">Idols — Super Junior</option></select></label>
               <label>Quantidade de participantes<br><select id="sbLiveCount" onchange="sbLiveUpdateCardChoices();sbLiveRenderParticipants()"><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option></select></label>
               <label>Cartas por participante<br><select id="sbLiveCardsPerPlayer" onchange="sbLiveRenderParticipants()"><option value="1">1 carta</option><option value="2">2 cartas</option><option value="3">3 cartas</option><option value="4">4 cartas</option><option value="5" selected>5 cartas</option><option value="7">7 cartas</option><option value="10">10 cartas</option></select></label>
             </div>
+            <p id="sbLiveCategoryStatus" style="margin:8px 0;color:#f2d9a5;font-size:12px">Geral / Misto usa as imagens disponíveis de atores asiáticos e Idols.</p>
             <label style="display:flex;align-items:center;gap:9px;margin:14px 0 8px;color:#f2d9a5">
               <input type="checkbox" id="sbLiveIncludeMiniDrama" style="width:18px;height:18px">
               <span>Você deseja incluir artistas de mini dramas asiáticos nesta partida?</span>
@@ -5650,8 +5651,17 @@
 
     function sbLiveSelectedCategories(){
       const selected=document.getElementById("sbLiveCategory")?.value||"geral-misto";
-      return selected==="geral-misto"?["atrizes-asiaticas","atores-asiaticos","atrizes-ocidentais","atores-ocidentais","idols"]:[selected];
+      return selected==="geral-misto"?["atores-asiaticos","idols"]:[selected];
     }
+    window.sbLiveShowCategoryStatus=async function(){
+      const status=document.getElementById('sbLiveCategoryStatus');
+      const select=document.getElementById('sbLiveCategory');
+      if(!status||!select)return;
+      const category=String(select.value||'geral-misto');
+      const label=String(select.options[select.selectedIndex]?.text||category);
+      const waiting=await sbCategoryAwaitingImages(category);
+      status.textContent=waiting?label+' — ainda aguardando imagens. Esta categoria não está liberada para partidas.':'Categoria com imagens disponíveis.';
+    };
 
     window.sbLiveUpdateCardChoices=function(){
       const count=Number(document.getElementById('sbLiveCount')?.value||4);
@@ -5747,7 +5757,7 @@
         const participants=list.slice(0,count);
         const cardsEach=Number(document.getElementById('sbLiveCardsPerPlayer')?.value||5);
         const totalCards=count*cardsEach;
-        if(availablePhotos<totalCards){if(status)status.textContent='A categoria escolhida precisa disponibilizar pelo menos '+totalCards+' imagens para esta partida.';return;}
+        if(availablePhotos<totalCards){if(status)status.textContent=availablePhotos===0?'Esta categoria ainda está aguardando imagens.':'A categoria escolhida precisa disponibilizar pelo menos '+totalCards+' imagens para esta partida.';return;}
         const used=participants.flatMap(item=>typeof item==='string'?[]:(item.numbers||[]));
         if(used.some(n=>!Number.isInteger(n)||n<1||n>totalCards)||new Set(used).size!==used.length){
           if(status)status.textContent='Há números repetidos ou fora do total de '+totalCards+' cartas desta partida. Corrija antes de distribuir.';
@@ -6501,10 +6511,14 @@
       document.getElementById('sbMultiplayerHome')?.classList.remove('sb-multiplayer-in-room');
       const categories = [
         ['geral-misto', 'Geral / Misto'],
-        ['atrizes-asiaticas', 'Atriz asiática'],
-        ['atores-asiaticos', 'Ator asiático'],
-        ['atrizes-ocidentais', 'Atriz ocidental'],
-        ['atores-ocidentais', 'Ator ocidental']
+        ['atores-asiaticos', 'Atores asiáticos'],
+        ['atrizes-asiaticas', 'Atrizes asiáticas — aguardando imagens'],
+        ['atores-ocidentais', 'Atores ocidentais — aguardando imagens'],
+        ['atrizes-ocidentais', 'Atrizes ocidentais — aguardando imagens'],
+        ['anime', 'Anime — aguardando imagens'],
+        ['idols', 'Idols — Geral'],
+        ['idols-exo', 'Idols — EXO'],
+        ['idols-suju', 'Idols — Super Junior']
       ];
       panel.innerHTML = `
         <div class="sb-bias-lobby-box">
@@ -6517,7 +6531,7 @@
           <label for="sbBiasCategorySelect" class="sb-room-muted" style="display:block;margin:12px 0 6px">Categoria da sala</label>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap;max-width:100%">
             <select id="sbBiasCategorySelect" class="form-control" onchange="selectSequestroBiasCategory(this.dataset.intent,this.value,this.options[this.selectedIndex].text)" data-intent="${intent}" style="width:${intent === 'criar' ? 'min(58%,260px)' : 'min(100%,320px)'};min-width:0;padding:9px 10px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5);font-size:12px">
-              <option value="" selected disabled>Escolha a categoria</option><option value="geral-misto">Geral</option><option value="atrizes-asiaticas">Atriz asiática</option><option value="atores-asiaticos">Ator asiático</option><option value="atrizes-ocidentais">Atriz ocidental</option><option value="atores-ocidentais">Ator ocidental</option><option value="idols">Idols — Geral</option><option value="idols-exo">Idols — EXO</option><option value="idols-suju">Idols — Super Junior</option>
+              <option value="" selected disabled>Escolha a categoria</option><option value="geral-misto">Geral / Misto</option><option value="atores-asiaticos">Atores asiáticos</option><option value="atrizes-asiaticas">Atrizes asiáticas — aguardando imagens</option><option value="atores-ocidentais">Atores ocidentais — aguardando imagens</option><option value="atrizes-ocidentais">Atrizes ocidentais — aguardando imagens</option><option value="anime">Anime — aguardando imagens</option><option value="idols">Idols — Geral</option><option value="idols-exo">Idols — EXO</option><option value="idols-suju">Idols — Super Junior</option>
             </select>
             ${intent === 'criar' ? '<button type="button" class="btn-pill-gold" style="white-space:nowrap;flex:0 0 auto" onclick="sbCreateRoomFromSelectedCategory()">Criar partida</button>' : ''}
           </div>
@@ -6526,11 +6540,15 @@
       window.sbRenderPendingGameInvites?.();
     };
 
-    window.sbCreateRoomFromSelectedCategory = function() {
+    window.sbCreateRoomFromSelectedCategory = async function() {
       const select=document.getElementById('sbBiasCategorySelect');
       const category=String(select?.value||'');
       const label=String(select?.options?.[select.selectedIndex]?.text||'');
       if(!category){alert('Escolha a categoria da partida primeiro.');return;}
+      if(await sbCategoryAwaitingImages(category)){
+        await window.selectSequestroBiasCategory('criar',category,label);
+        return;
+      }
       if(!document.getElementById('sbRoomMode')){
         window.selectSequestroBiasCategory('criar',category,label);
         return;
@@ -6776,10 +6794,10 @@
       'idols': '',
       'idols-exo': '',
       'idols-suju': '',
-      'atrizes-asiaticas': 'atriz asiatica/',
+      'atrizes-asiaticas': '',
       'atores-asiaticos': 'atores asiaticos/',
-      'atrizes-ocidentais': 'atriz ocidental/',
-      'atores-ocidentais': 'ator ocidental/',
+      'atrizes-ocidentais': '',
+      'atores-ocidentais': '',
       'anime': 'anime/',
       'geral-misto': ''
     };
@@ -6798,7 +6816,7 @@
         '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
       }[c]));
     }
-    function sbRoomCategoryLabel(category, miniDrama=false){ const labels={'geral-misto':'Geral / Misto','atrizes-asiaticas':'Atriz asiática','atores-asiaticos':'Ator asiático','atrizes-ocidentais':'Atriz ocidental','atores-ocidentais':'Ator ocidental','idols':'Idols — Geral','idols-exo':'Idols — EXO','idols-suju':'Idols — Super Junior','asiaticos-minidrama':'Asiáticos + minidramas'}; const base=labels[String(category||'')]||String(category||'Categoria'); return miniDrama&&!String(category||'').includes('minidrama')?base+' + minidramas':base; }
+    function sbRoomCategoryLabel(category, miniDrama=false){ const labels={'geral-misto':'Geral / Misto','atrizes-asiaticas':'Atrizes asiáticas — aguardando imagens','atores-asiaticos':'Atores asiáticos','atrizes-ocidentais':'Atrizes ocidentais — aguardando imagens','atores-ocidentais':'Atores ocidentais — aguardando imagens','anime':'Anime — aguardando imagens','idols':'Idols — Geral','idols-exo':'Idols — EXO','idols-suju':'Idols — Super Junior','asiaticos-minidrama':'Asiáticos + minidramas'}; const base=labels[String(category||'')]||String(category||'Categoria'); return miniDrama&&!String(category||'').includes('minidrama')?base+' + minidramas':base; }
     function sbRoomPlayer() {
       const user = auth?.currentUser;
       if (!user) throw new Error('Entre na sua conta para usar as salas multiplayer.');
@@ -6859,7 +6877,7 @@
         const response = await fetch('./jogos/jogo-1/manifest.json', {cache:'no-store'});
         if (!response.ok) throw new Error('Manifesto não encontrado');
         const manifest = await response.json();
-        const categoryKeys = category === 'geral-misto' ? (manifest.generalCategories || ['atrizes-asiaticas','atores-asiaticos','atrizes-ocidentais','atores-ocidentais']) : category === 'asiaticos-minidrama' ? ['atrizes-asiaticas','atores-asiaticos'] : [category];
+        const categoryKeys = category === 'geral-misto' ? (manifest.generalCategories || ['atores-asiaticos','idols']) : category === 'asiaticos-minidrama' ? ['atores-asiaticos'] : [category];
         const entries = Array.isArray(manifest) ? manifest : categoryKeys.flatMap(key => (manifest.categories?.[key] || manifest[key] || []).map(entry => ({...entry,_category:key})));
         const loaded = await Promise.all(entries.filter(entry => includeMiniDrama || !sbIsMiniDramaEntry(entry))
           .map(async entry => {
@@ -6930,11 +6948,34 @@
         if(category&&label)await window.selectSequestroBiasCategory('entrar',category,label);
       }catch(error){console.error(error);alert(error.message||'Não foi possível fechar a sala. Verifique a conexão e as permissões.');}
     };
+    async function sbCategoryAwaitingImages(category){
+      try{
+        const response=await fetch('./jogos/jogo-1/manifest.json',{cache:'no-store'});
+        if(!response.ok)return true;
+        const manifest=await response.json();
+        const keys=category==='geral-misto'?(manifest.generalCategories||['atores-asiaticos','idols']):[category];
+        const entries=keys.flatMap(key=>manifest.categories?.[key]||manifest[key]||[]);
+        return !entries.some(entry=>typeof entry==='string'?!!entry:!!(entry?.file||entry?.src));
+      }catch(error){return true;}
+    }
+    async function sbCategoryWaitingDetails(category){
+      try{
+        const response=await fetch('./jogos/jogo-1/manifest.json',{cache:'no-store'});
+        if(!response.ok)return '';
+        const manifest=await response.json();
+        return category==='anime'?(manifest.animeTitles||[]).join(' • '):'';
+      }catch(error){return '';}
+    }
     window.selectSequestroBiasCategory = async function(intent,category,label) {
       const result = document.getElementById('sequestroBiasCategoryResult');
       if (!result) return;
       if (!auth?.currentUser) {
         result.innerHTML = '<p class="sb-room-muted">Entre na sua conta SherBluss para usar o multiplayer.</p>';
+        return;
+      }
+      if(await sbCategoryAwaitingImages(category)){
+        const animeDetails=category==='anime'?await sbCategoryWaitingDetails(category):'';
+        result.innerHTML='<strong>'+sbSafeText(label||sbRoomCategoryLabel(category))+'</strong><p class="sb-room-muted">Esta categoria ainda está aguardando imagens. Ela ficará visível no SherBluss, mas não poderá ser usada em partidas até o catálogo receber fotos.</p>'+(animeDetails?'<p class="sb-room-muted"><strong>Animes cadastrados:</strong><br>'+sbSafeText(animeDetails)+'</p>':'');
         return;
       }
       if (intent === 'criar') {
@@ -7416,6 +7457,9 @@
           <div class="sb-bias-actions"><button class="btn-pill-gold" type="button" onclick="saveSequestroBiasLocalCards('${roomId}')">Confirmar minhas ${cardsEach} cartas</button><button class="btn-pill-gold" type="button" onclick="leaveSequestroBiasLocalRoom('${roomId}')">Sair da sala</button></div>
           <p class="sb-room-muted" style="margin-top:10px">As cartas usam seus versos fofinhos. O rosto do ator não aparece durante a escolha.</p>
         </section>`;
+        const renderedPicker=Array.from(result.querySelectorAll('.sb-utt-picker')).find(element=>element.dataset.roomId===String(roomId));
+        const renderedGroup=renderedPicker?.querySelector('[data-utt-group]');
+        if(renderedGroup){renderedGroup.value=selectedUttGroup;window.sbFilterUttMembers(renderedGroup,false);}
       };
       sbRoomUnsubscribers.push(onSnapshot(sbRoomPath(roomId),snap=>{
         if(!snap.exists()||snap.data().status==='closed'){result.innerHTML='<p class="sb-room-muted">Esta sala foi encerrada.</p>';sbStopRoomListeners();if(sbRoomWaitingPollTimer){clearInterval(sbRoomWaitingPollTimer);sbRoomWaitingPollTimer=null;}return;}
@@ -7455,16 +7499,18 @@
       const count=document.querySelector('.sb-number-selection');if(count)count.textContent='Seus números: '+sbSelectedLocalPhotos.length+'/'+Number(sbCurrentRoomData?.cardsPerPlayer||sbCardsPerPlayer(sbCurrentRoomData?.maxPlayers||2));
     };
 
-    window.sbFilterUttMembers=function(groupSelect){
+    window.sbFilterUttMembers=function(groupSelect,clearSelection=true){
       const picker=groupSelect?.closest('.sb-utt-picker');
       const memberSelect=picker?.querySelector('[data-utt-member]');
       if(!picker||!memberSelect)return;
       const group=String(groupSelect.value||'');
+      const currentValue=memberSelect.value;
       Array.from(memberSelect.options).forEach(option=>{
         if(!option.value)return;
         option.hidden=!!group&&String(option.dataset.group||'')!==group;
       });
-      memberSelect.value='';
+      if(clearSelection||memberSelect.selectedOptions[0]?.hidden)memberSelect.value='';
+      else memberSelect.value=currentValue;
     };
 
     window.saveSequestroBiasUttFavorite=async function(roomId,src){
@@ -7472,7 +7518,21 @@
         const item=uttPhotoOptions.find(photo=>photo.src===String(src||''));
         if(!item)throw new Error('Escolha um UTT válido da categoria desta sala.');
         const player=sbRoomPlayer();
-        await updateDoc(doc(db,SB_ROOMS_COLLECTION,roomId,'players',player.id),{uttFavoriteName:item.name,uttFavoriteSrc:item.src,uttFavoriteGroup:item.group||'',uttFavoriteUpdatedAt:serverTimestamp(),ready:false});
+        const playerRef=doc(db,SB_ROOMS_COLLECTION,roomId,'players',player.id);
+        const chosenName=String(item.name||'').trim().toLocaleLowerCase();
+        await runTransaction(db,async transaction=>{
+          const playersSnapshot=await transaction.get(sbPlayersPath(roomId));
+          const mineSnapshot=await transaction.get(playerRef);
+          if(!mineSnapshot.exists())throw new Error('Seu cadastro nesta sala não foi encontrado.');
+          const alreadyUsed=playersSnapshot.docs.some(playerDoc=>{
+            if(playerDoc.id===player.id)return false;
+            const data=playerDoc.data();
+            const usedName=String(data.uttFavoriteName||'').trim().toLocaleLowerCase();
+            return usedName===chosenName||String(data.uttFavoriteSrc||'')===String(item.src);
+          });
+          if(alreadyUsed)throw new Error('Já em uso. Escolha outro nome.');
+          transaction.update(playerRef,{uttFavoriteName:item.name,uttFavoriteSrc:item.src,uttFavoriteGroup:item.group||'',uttFavoriteUpdatedAt:serverTimestamp(),ready:false});
+        });
       }catch(error){console.error(error);alert(error.message||'Não foi possível salvar seu UTT favorito.');}
     };
 
