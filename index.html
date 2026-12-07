@@ -6884,11 +6884,13 @@
             if(isCombinedIdolRoom&&filter&&!roomGroups.includes(String(filter)))continue;
           }
           if(!['waiting','active'].includes(roomData.status))continue;
+          // O Worker mantém o encerramento canônico; consultar para TODAS as salas,
+          // inclusive as que ainda têm participantes registrados no Firestore.
+          const lifeResponse=await fetch(SB_GAME_WORKER_URL.replace(/\/$/,'')+'/api/sequestro-bias/rooms/'+encodeURIComponent(roomDoc.id)+'/lifecycle',{cache:'no-store'}).catch(()=>null);
+          const lifecycle=lifeResponse?.ok?await lifeResponse.json().catch(()=>({})):{};
+          if(lifecycle.closed)continue;
           const members = await getDocs(sbPlayersPath(roomDoc.id));
           if (members.empty) {
-            const lifeResponse=await fetch(SB_GAME_WORKER_URL.replace(/\/$/,'')+'/api/sequestro-bias/rooms/'+encodeURIComponent(roomDoc.id)+'/lifecycle',{cache:'no-store'}).catch(()=>null);
-            const lifecycle=lifeResponse?.ok?await lifeResponse.json().catch(()=>({})):{};
-            if(lifecycle.closed){await setDoc(sbRoomPath(roomDoc.id),{status:'closed',closedAt:serverTimestamp()},{merge:true}).catch(()=>{});continue;}
             if(auth.currentUser?.uid===ADMIN_UID){const activity=Number(lifecycle.lastSeenMs||0);available.push({id:roomDoc.id,...roomData,playerCount:0,lastActivityMs:activity,inactiveForMs:activity?Date.now()-activity:0,allDisconnected:true});}
             continue;
           }
