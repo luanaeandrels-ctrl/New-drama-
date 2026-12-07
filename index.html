@@ -6872,8 +6872,14 @@
       for (const roomDoc of roomDocs) {
         try {
           const roomData=roomDoc.data();
-          if(category&&String(roomData.category||'')!==String(category))continue;
-          if(category&&String(roomData.categoryFilter||'')!==String(filter||''))continue;
+          if(category){
+            const roomCategory=String(roomData.category||''),roomGroups=String(roomData.categoryFilter||'').split(',').map(x=>x.trim()).filter(Boolean);
+            const isCombinedIdolRoom=roomCategory==='idols-confronto';
+            const matchesCategory=roomCategory===String(category)||(isCombinedIdolRoom&&category==='idols')||(isCombinedIdolRoom&&roomGroups.includes(String(category)));
+            if(!matchesCategory)continue;
+            if(!isCombinedIdolRoom&&String(roomData.categoryFilter||'')!==String(filter||''))continue;
+            if(isCombinedIdolRoom&&filter&&!roomGroups.includes(String(filter)))continue;
+          }
           if(!['waiting','active'].includes(roomData.status))continue;
           const members = await getDocs(sbPlayersPath(roomDoc.id));
           if (members.empty) {
