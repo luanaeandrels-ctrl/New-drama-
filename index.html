@@ -7368,8 +7368,11 @@
         const uttGroupPickerHtml=uttGroups.length?`<label style="display:block;margin:12px 0;color:#f2d9a5;font-weight:700">Escolha o grupo<select data-utt-group onchange="sbFilterUttMembers(this)" style="display:block;width:100%;margin-top:7px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)"><option value="">Selecione o grupo</option>${uttGroupOptionsHtml}</select></label>`:'';
         const uttPickerHtml=`<div class="sb-utt-picker" data-room-id="${sbSafeText(roomId)}">${uttGroupPickerHtml}<label style="display:block;margin:12px 0;color:#f2d9a5;font-weight:700">Escolha seu UTT favorito<select data-utt-member id="sbLocalUttFavorite" onchange="saveSequestroBiasUttFavorite('${roomId}',this.value)" style="display:block;width:100%;margin-top:7px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)"><option value="">Selecione o integrante</option>${uttOptionsHtml}</select></label></div><p class="sb-room-muted">Uma das cartas que você escolher terá a foto do seu UTT. A posição será definida automaticamente e ficará secreta.</p>`;
         if(uttGroups.length){
-          const groupSelect=document.querySelector('.sb-utt-picker[data-room-id="${roomId}"] [data-utt-group]');
-          if(groupSelect){groupSelect.value=selectedUttGroup;Array.from(document.querySelectorAll('.sb-utt-picker[data-room-id="${roomId}"] [data-utt-member] option')).forEach(option=>{if(option.value)option.hidden=!!selectedUttGroup&&option.dataset.group!==selectedUttGroup;});}
+          const currentPicker=Array.from(document.querySelectorAll('.sb-utt-picker')).find(element=>element.dataset.roomId===String(roomId));
+          const groupSelect=currentPicker?.querySelector('[data-utt-group]');
+          const memberSelect=currentPicker?.querySelector('[data-utt-member]');
+          if(groupSelect){groupSelect.value=selectedUttGroup;}
+          if(memberSelect){Array.from(memberSelect.options).forEach(option=>{if(option.value)option.hidden=!!selectedUttGroup&&option.dataset.group!==selectedUttGroup;});}
         }
         if(sbSelectedLocalPhotos.length===0 && Array.isArray(mine.selectedNumbers)) sbSelectedLocalPhotos=mine.selectedNumbers.map(Number).filter(Number.isFinite).slice(0,cardsEach);
         const claimedNumbers=new Set(playerDocs.filter(p=>p.uid!==player.id).flatMap(p=>Array.isArray(p.selectedNumbers)?p.selectedNumbers.map(Number):[]));
