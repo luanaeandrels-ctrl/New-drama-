@@ -6971,12 +6971,13 @@
       const select=document.getElementById('sbRoomCardsPerPlayer');
       if(!select)return;
       const allowed=Array.from({length:16},(_,i)=>i+5);
+      const previous=Number(select.value||5);
       Array.from(select.options).forEach(option=>{
         const valid=allowed.includes(Number(option.value));
         option.hidden=!valid;
         option.disabled=!valid;
       });
-      select.value=String(sbCardsPerPlayer(count));
+      select.value=String(allowed.includes(previous)?previous:5);
     };
     window.sbUpdateSequestroBiasMode = function(){
       const duo=document.getElementById('sbRoomMode')?.value==='duo';
