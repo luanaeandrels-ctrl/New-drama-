@@ -591,6 +591,9 @@ async function startFirestoreRoom(request, env, roomId) {
   const minCards=players.length<=5?5:1,maxCards=players.length<=5?10:5;
   if(!Number.isInteger(cardCount)||cardCount<minCards||cardCount>maxCards)return fail(`Para ${players.length} participantes, escolha de ${minCards} a ${maxCards} cartas por participante.`);
   if (players.some(p => p.ready !== true || !Array.isArray(p.selectedNumbers) || p.selectedNumbers.length !== cardCount)) return fail(`Todos os participantes precisam confirmar ${cardCount} números.`);
+  if (players.some(p => !String(p.uttFavoriteName || '').trim() || !String(p.uttFavoriteSrc || '').trim())) return fail('Todos os participantes precisam escolher seu UTT antes de iniciar.');
+  const normalizedUtts = players.map(p => String(p.uttFavoriteName || '').trim().normalize('NFKC').toLocaleLowerCase());
+  if (new Set(normalizedUtts).size !== normalizedUtts.length) return fail('O mesmo UTT não pode ser escolhido por duas pessoas nesta sala.');
   const allNumbers = players.flatMap(p => p.selectedNumbers.map(Number));
   const maxNumber = players.length * cardCount;
   if (allNumbers.some(n => !Number.isInteger(n) || n < 1 || n > maxNumber) || new Set(allNumbers).size !== allNumbers.length) return fail('Há números inválidos ou repetidos entre os participantes. Atualize a sala e confirme os números novamente.');
@@ -606,14 +609,15 @@ async function startFirestoreRoom(request, env, roomId) {
   const categoryFilter = String(room.categoryFilter || '').trim().toLowerCase();
   let pool = categoryKeys.flatMap(sourceCategory => (manifest.categories?.[sourceCategory] || []).map(entry => ({...entry, sourceCategory}))).filter(x => includeMini || !x.miniDrama);
   if(categoryFilter&&category!=='idols-confronto'){const knownAnime=new Set((manifest.animeTitles||[]).map(title=>String(title).toLowerCase()));pool=pool.filter(entry=>{if(categoryFilter==='__other__')return category==='anime'&&!knownAnime.has(String(entry.name||'').toLowerCase());if(categoryFilter==='outras franquias')return !!entry.franchise&&!['marvel','dc'].includes(String(entry.franchise).toLowerCase());const values=[entry.name,entry.group,entry.franchise,entry.category,entry.studio,...(Array.isArray(entry.tags)?entry.tags:[])].filter(Boolean).map(value=>String(value).toLowerCase());return values.some(value=>value===categoryFilter||value.includes(categoryFilter));});}
-  if (pool.length < allNumbers.length) return fail(`A categoria ${category} tem ${pool.length} artistas disponíveis, mas esta sala precisa de ${allNumbers.length}. Adicione imagens ao manifesto antes de iniciar.`);
-  const shuffled = pool.slice().sort(() => Math.random() - 0.5);
+  if (pool.length < cardCount) return fail(`A categoria ${category} tem apenas ${pool.length} imagens distintas, mas cada participante precisa de ${cardCount}. Adicione mais imagens ao manifesto antes de iniciar.`);
   const cards = [];
-  let cursor = 0;
   for (const player of players) {
+    // Cada participante recebe imagens distintas dentro da própria mão; entre participantes,
+    // o mesmo integrante/foto pode aparecer novamente sem exigir duplicação do acervo.
+    const shuffled = pool.slice().sort(() => Math.random() - 0.5);
     const nums = player.selectedNumbers.map(Number);
     for (let i = 0; i < nums.length; i++) {
-      const artist = shuffled[cursor++];
+      const artist = shuffled[i];
       cards.push({ number: nums[i], ownerId: player.uid, ownerName: player.publicHandle || '@participante', imageUrl: assetUrl(category, artist), artistCategory:artist.sourceCategory||artist.category||category, back: `${SITE_ROOT}/jogos/jogo-1/verso${((nums[i]-1)%4)+1}.png`, active: true, revealed: false, revealedRole: null });
     }
   }
