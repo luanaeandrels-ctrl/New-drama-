@@ -783,7 +783,8 @@ async function processRound(game, env, roomId, lines, actorUid) {
     p.roundResults.push({type:'denunciation-correct',source:Number(reporter),target:Number(thiefCard.number),marked:p.marked.slice()});
     reveals.push({cardNumber:thiefCard.number,resultType:'correctDenunciation',showActor:false,returnFaceDown:true});
   }
-  const defendedNumbers = new Set(actions.filter(a => a.type === 'defense').map(a => Number(a.target)));
+  // A defesa representa a ação do policial: protege vítimas, nunca o ladrão.
+  const defendedNumbers = new Set(actions.filter(a => a.type === 'defense' && roles[Number(a.target)] !== 'thief').map(a => Number(a.target)));
   const thiefAttack = actions.find(a => a.type === 'attack' && Number(a.source) === thiefCard.number);
   const protectedNo = thiefAttack && defendedNumbers.has(Number(thiefAttack.target)) ? Number(thiefAttack.target) : null;
   if(protectedNo !== null){
@@ -855,6 +856,8 @@ async function processRound(game, env, roomId, lines, actorUid) {
     if (type === 'denunciation' && correctReports.some(report => Number(report.source) === Number(action.source) && Number(report.target) === Number(action.target))) {
       resultType = 'correct-denunciation';
       resultLabel = 'Denúncia correta';
+    } else if (type === 'defense' && roles[Number(action.target)] === 'thief') {
+      resultLabel = 'Não teve ação nessa jogada';
     } else if (type === 'attack' && Number(action.source) === Number(thiefCard.number)) {
       if (captured && Number(action.target) === Number(policeCard.number)) {
         resultType = 'police-capture';
