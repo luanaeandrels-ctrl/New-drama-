@@ -7275,7 +7275,7 @@
           const inputValue=board.querySelector('#sbMpActionInput')?.value||'';
           const myNumbersHtml=me&&Array.isArray(me.numbers)?'<div class="sb-mp-my-numbers"><strong>SEUS NÚMEROS</strong><span>'+esc(me.numbers.join(' · '))+'</span></div>':'';
 
-          board.innerHTML='<div class="sb-mp-board"><div class="sb-mp-corner">'+playerHtml(cornerPlayer,0)+'</div><div class="sb-mp-top-players">'+topPlayers.map((p,i)=>playerHtml(p,i+1)).join('')+'</div><aside class="sb-mp-side">'+left.map((p,i)=>playerHtml(p,i+8)).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main></div>'+duoOutcome+'<div class="sb-mp-player-panel">'+myNumbersHtml+hostControls+'</div><div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 # 07 > 11 *':'3 > 7 * 2 > 5 # 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+attackNumbersHtml+historyHtml;
+          board.innerHTML=attackNumbersHtml+'<div class="sb-mp-board"><div class="sb-mp-corner">'+playerHtml(cornerPlayer,0)+'</div><div class="sb-mp-top-players">'+topPlayers.map((p,i)=>playerHtml(p,i+1)).join('')+'</div><aside class="sb-mp-side">'+left.map((p,i)=>playerHtml(p,i+8)).join('')+'</aside><main class="sb-mp-center"><div class="sb-mp-cards">'+cardHtml+'</div></main></div>'+duoOutcome+'<div class="sb-mp-player-panel">'+myNumbersHtml+hostControls+'</div><div class="sb-mp-chatbar">'+bottomName+'<textarea id="sbMpActionInput" rows="1" placeholder="'+(isFinal?'06 > 18 # 07 > 11 *':'3 > 7 * 2 > 5 # 9 > 12 !')+'" aria-label="Escreva sua jogada"></textarea><button type="button" class="sb-mp-chatbar-send" aria-label="Enviar jogada" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">➤</button></div><div class="sb-mp-chatbar-status" id="sbMpActionStatus"></div>'+historyHtml;
           const newHistory=board.querySelector('.sb-mp-history-list');if(newHistory)newHistory.scrollTop=historyScrollTop;
           revealQueue.forEach((item,index)=>{const el=board.querySelector('[data-sb-reveal-card="'+item.number+'"]');if(el)sbAnimateActionFlight(el,reveals.find(r=>Number(r.cardNumber)===Number(item.number))?.resultType,Number(item.number),index*10500,item.actorSrc);});
           const mpRevealKey=String(game.round||0)+':'+JSON.stringify(reveals.map(r=>[r.cardNumber,r.resultType]));
@@ -14112,5 +14112,15 @@
 }
 </style>
 
+
+<style id="sb-mp-attack-strip-placement-and-history-height">
+/* Multiplayer: faixa de números encostada ao cabeçalho e aos participantes. */
+#sbMpBoard.sb-mp-board-only>.sb-mp-attack-numbers{display:flex!important;width:100%!important;height:10px!important;min-height:10px!important;max-height:10px!important;margin:0!important;padding:0 2px!important;}
+#sbMpBoard.sb-mp-board-only>.sb-mp-board{margin-top:0!important;}
+/* Histórico 20 px mais baixo, mantendo o conteúdo e a rolagem. */
+@media(max-width:520px){#sbMpBoard.sb-mp-board-only .sb-mp-history-list{height:92px!important;max-height:92px!important;}}
+@media(min-width:521px) and (max-width:760px){#sbMpBoard.sb-mp-board-only .sb-mp-history-list{max-height:160px!important;}}
+@media(min-width:761px){#sbMpBoard.sb-mp-board-only>.sb-mp-history .sb-mp-history-list{max-height:calc(100dvh - 200px)!important;}}
+</style>
 </body>
 </html>
