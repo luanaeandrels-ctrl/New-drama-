@@ -5798,7 +5798,7 @@
 
     window.__sbLiveArtistByUrl = window.__sbLiveArtistByUrl || Object.create(null);
     async function sbLiveBuildArtistNameMap() {
-      const categories = ['atrizes-asiaticas', 'atores-asiaticos', 'atrizes-ocidentais', 'atores-ocidentais'];
+      const categories = ['atrizes-asiaticas', 'atores-asiaticos', 'atrizes-ocidentais', 'atores-ocidentais', 'idols', 'idols-exo', 'idols-suju'];
       for (const category of categories) {
         const items = await sbLoadCategoryPhotos(category,true);
         for (const item of items) window.__sbLiveArtistByUrl[new URL(item.src,location.href).href] = item.name;
@@ -7200,7 +7200,7 @@
             const shouldAnimate=Boolean(reveal&&!revealSeen.has(revealKey));
             if(shouldAnimate)revealSeen.add(revealKey);
             const artSrc=reveal?sbActionArtForReveal(reveal.resultType,c.artistCategory):null;
-            const actorSrc=reveal?.imageUrl||c.imageUrl||'';
+            const actorSrc=c.imageUrl||reveal?.imageUrl||'';
             const src=shouldAnimate&&artSrc?artSrc:(c.revealed&&c.imageUrl?c.imageUrl:(game.status==='finished'?(c.imageUrl||backSrc):(c.active?backSrc:(c.imageUrl||backSrc))));
             if(shouldAnimate&&artSrc)revealQueue.push({number:c.number,actorSrc,backSrc,keepActor:!c.active||Boolean(c.statusLabel)||game.status==='finished',removeAfter:false});
             const statusColor=c.statusLabel==='SEQUESTRADO'?'#f59e0b':c.statusLabel==='REALOCADO'?'#38bdf8':c.statusLabel==='PRESO'?'#ef4444':'';
