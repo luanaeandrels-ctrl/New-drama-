@@ -193,7 +193,7 @@ function publicState(game) {
     cards: p.cards.slice().sort((a,b)=>Number(a.number)-Number(b.number)).map(c => ({ number: c.number, ownerName: publicName(c.ownerName), back: c.back,
       imageUrl: c.revealed ? c.imageUrl : null, revealed: c.revealed, revealedRole: c.revealedRole,
       statusLabel: c.statusLabel || null,
-      active: c.active, marked: p.marked.includes(c.number), artistCategory: c.artistCategory || null,
+      active: c.active, marked: (p.marked||[]).some(n=>Number(n)===Number(c.number)), artistCategory: c.artistCategory || null,
       ownerActedLastRound: (p.lastRoundParticipantIds || []).includes(c.ownerId) })),
     history: isMultiplayer ? (p.history || []) : undefined,
     pendingHistory: isMultiplayer ? Object.entries(p.pendingActions || {}).flatMap(([uid, actions]) => { const participant=p.participants.find(x=>x.id===uid); return Array.isArray(actions) ? actions.map(action=>{ const source=Number(action.source), target=Number(action.target), type=String(action.type||''); const symbol=type==='attack'?'#':type==='defense'?'*':'!'; return {round:Number(p.round||0),participantName:publicName(participant?.name||'Participante'),source,target,actionType:type,command:source+' > '+target+' '+symbol}; }) : []; }) : [],
