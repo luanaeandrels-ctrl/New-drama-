@@ -7403,6 +7403,9 @@
             <div class="sb-room-wait-note">${readyCount} de ${playerDocs.length} participantes confirmaram. ${allJoinedReady?'A anfitriã já pode iniciar a partida.':'Aguardando os outros participantes…'}</div>
             ${player.id===roomData.hostUid?`<div class="sb-bias-actions"><button class="btn-pill-gold" type="button" ${allJoinedReady?'':'disabled'} onclick="if(!document.getElementById('sbLocalUttFavorite')?.value&&!confirm('Você ainda não escolheu seu UTT. Deseja iniciar mesmo assim, sem UTT?'))return;startSequestroBiasFirestoreRoom('${roomId}',this)">${allJoinedReady?'Iniciar partida':'Aguardando confirmações'}</button><button class="btn-pill-gold" type="button" onclick="leaveSequestroBiasLocalRoom('${roomId}')">Sair da sala</button></div>`:`<div class="sb-bias-actions"><button class="btn-pill-gold" type="button" onclick="leaveSequestroBiasLocalRoom('${roomId}')">Sair da sala</button></div>`}
           </section>`;
+          const confirmedPicker=Array.from(result.querySelectorAll('.sb-utt-picker')).find(element=>element.dataset.roomId===String(roomId));
+          const confirmedGroup=confirmedPicker?.querySelector('[data-utt-group]');
+          if(confirmedGroup)window.sbFilterUttMembers(confirmedGroup,false);
           return;
         }
         result.innerHTML=`<section class="sb-room-screen" style="background-image:linear-gradient(135deg,rgba(10,34,82,.80),rgba(10,34,82,.80)),url('./jogos/jogo-1/fundo.png');background-size:cover;background-position:center">
