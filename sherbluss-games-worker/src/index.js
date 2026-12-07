@@ -769,7 +769,8 @@ function resolveMultiplayerFinal(game,p,finalPhase,caught,stolen,thieves,police,
   return true;
  }
  // Em empate, prevalece o último acontecimento decisivo registrado na rodada.
- const decisive=[...(p.roundResults||[])].reverse().find(x=>x.type==='police-capture'||x.type==='thief-attack-success')||[...(p.history||[])].reverse().find(x=>x.resultType==='police-capture'||x.resultType==='thief-attack-success');
+ const balancedOneEach=active.length===3&&counts.thief===1&&counts.police===1&&counts.victim===1;
+ const decisive=[...(p.roundResults||[])].reverse().find(x=>x.type==='police-capture'||x.type==='thief-attack-success')||(!balancedOneEach?[...(p.history||[])].reverse().find(x=>x.resultType==='police-capture'||x.resultType==='thief-attack-success'):null);
  if(decisive){
   const role=decisive.type==='police-capture'?'police':'thief';
   finishMultiplayerVictory(game,p,role,'last-decisive-event');
