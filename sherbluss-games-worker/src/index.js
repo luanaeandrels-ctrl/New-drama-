@@ -624,7 +624,7 @@ async function startFirestoreRoom(request, env, roomId) {
   const cards = [];
   for (const player of players) {
     const playerGroup=String(player.selectedIdolGroup||((player.uid===room.hostUid&&idolFightAllowed.includes(category))?category:''));
-    const isIdolRoom=category.startsWith('idols');
+    const isIdolRoom=category==='idols'||category==='idols-confronto'||idolFightAllowed.includes(category);
     let playerCategoryKeys=categoryKeys;
     if(isIdolRoom){
       if(idolFightAllowed.includes(playerGroup))playerCategoryKeys=[playerGroup];
