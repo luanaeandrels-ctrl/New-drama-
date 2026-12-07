@@ -7330,9 +7330,9 @@
             const statusHtml=c.revealed&&artistName?'<span class="sb-card-status sb-mp-card-status" style="--sb-status-color:'+statusColor+'"><strong class="sb-mp-card-artist-name">'+esc(artistName)+'</strong></span>':'';
             const adminRole=player.id===ADMIN_UID?String(adminCardRoles[c.number]||adminCardRoles[String(c.number)]||''):'';
             const adminRoleLabel=adminRole==='thief'?'LADRÃO':adminRole==='police'?'POLICIAL':'';
-            const adminRoleColor=adminRole==='thief'?'#fb4b5f':adminRole==='police'?'#38bdf8':'';
+            const adminRoleColor=adminRole==='thief'?'#fb4b5f':adminRole==='police'?'#38bdf8':'';const markedStyle=c.marked?'border:2px solid #e34d61':'';
             const adminRoleHtml=adminRoleLabel?'<em class="sb-mp-admin-role" style="position:absolute;top:2px;right:2px;z-index:4;padding:2px 3px;border-radius:3px;background:'+adminRoleColor+';color:#07111f;font-size:7px;font-style:normal;font-weight:900;line-height:1">'+adminRoleLabel+'</em>':'';
-            return '<div class="sb-mp-card'+(c.active?'':' is-out')+(c.statusLabel&&c.revealed?' has-status':'')+(shouldAnimate&&artSrc?' is-revealing':'')+'" style="--sb-status-color:'+statusColor+(adminRoleColor?';border:2px solid '+adminRoleColor:'')+'" data-sb-reveal-card="'+c.number+'" data-artist-category="'+esc(c.artistCategory||'')+'"><img loading="lazy" src="'+esc(src)+'" alt="Carta '+c.number+'"><b>'+String(c.number).padStart(2,'0')+'</b>'+adminRoleHtml+statusHtml+'</div>';
+            return '<div class="sb-mp-card'+(c.active?'':' is-out')+(c.statusLabel&&c.revealed?' has-status':'')+(shouldAnimate&&artSrc?' is-revealing':'')+'" style="--sb-status-color:'+statusColor+(c.marked?';'+markedStyle:(adminRoleColor?';border:2px solid '+adminRoleColor:''))+'" data-sb-reveal-card="'+c.number+'" data-artist-category="'+esc(c.artistCategory||'')+'"><img loading="lazy" src="'+esc(src)+'" alt="Carta '+c.number+'"><b>'+String(c.number).padStart(2,'0')+'</b>'+adminRoleHtml+statusHtml+'</div>';
           }).join('');
           const playerColors=['#f472b6','#60a5fa','#a78bfa','#34d399','#fbbf24','#fb7185','#22d3ee','#c084fc','#a3e635','#f97316','#818cf8','#2dd4bf'];
           const colorFor=(p,index)=>playerColors[(Number.isInteger(index)?index:Math.max(0,participants.findIndex(x=>x.id===p.id)))%playerColors.length];
