@@ -607,18 +607,39 @@ async function startFirestoreRoom(request, env, roomId) {
   const categoryKeys = category === 'geral-misto' ? (manifest.generalCategories || ['atores-asiaticos','idols']) : category === 'geral-asiaticos' ? ['atores-asiaticos','atrizes-asiaticas'] : category === 'geral-ocidentais' ? ['atores-ocidentais','atrizes-ocidentais'] : category === 'idols-confronto' ? String(room.categoryFilter||'').split(',').map(x=>x.trim()).filter(x=>idolFightAllowed.includes(x)) : [category];
   if(category==='idols-confronto'&&categoryKeys.length<1)return fail('Escolha pelo menos um grupo de idols para este confronto.');
   const categoryFilter = String(room.categoryFilter || '').trim().toLowerCase();
-  let pool = categoryKeys.flatMap(sourceCategory => (manifest.categories?.[sourceCategory] || []).map(entry => ({...entry, sourceCategory}))).filter(x => includeMini || !x.miniDrama);
-  if(categoryFilter&&category!=='idols-confronto'){const knownAnime=new Set((manifest.animeTitles||[]).map(title=>String(title).toLowerCase()));pool=pool.filter(entry=>{if(categoryFilter==='__other__')return category==='anime'&&!knownAnime.has(String(entry.name||'').toLowerCase());if(categoryFilter==='outras franquias')return !!entry.franchise&&!['marvel','dc'].includes(String(entry.franchise).toLowerCase());const values=[entry.name,entry.group,entry.franchise,entry.category,entry.studio,...(Array.isArray(entry.tags)?entry.tags:[])].filter(Boolean).map(value=>String(value).toLowerCase());return values.some(value=>value===categoryFilter||value.includes(categoryFilter));});}
-  if (pool.length < cardCount) return fail(`A categoria ${category} tem apenas ${pool.length} imagens distintas, mas cada participante precisa de ${cardCount}. Adicione mais imagens ao manifesto antes de iniciar.`);
+  const makePool = (sourceKeys, filterValue='') => {
+    let result = sourceKeys.flatMap(sourceCategory => (manifest.categories?.[sourceCategory] || []).map(entry => ({...entry, sourceCategory}))).filter(x => includeMini || !x.miniDrama);
+    if(filterValue){
+      const knownAnime=new Set((manifest.animeTitles||[]).map(title=>String(title).toLowerCase()));
+      result=result.filter(entry=>{
+        if(filterValue==='__other__')return category==='anime'&&!knownAnime.has(String(entry.name||'').toLowerCase());
+        if(filterValue==='outras franquias')return !!entry.franchise&&!['marvel','dc'].includes(String(entry.franchise).toLowerCase());
+        const values=[entry.name,entry.group,entry.franchise,entry.category,entry.studio,...(Array.isArray(entry.tags)?entry.tags:[])].filter(Boolean).map(value=>String(value).toLowerCase());
+        return values.some(value=>value===filterValue||value.includes(filterValue));
+      });
+    }
+    return result;
+  };
+  const defaultPool=makePool(categoryKeys,category==='idols-confronto'?'':categoryFilter);
   const cards = [];
   for (const player of players) {
+    const playerGroup=String(player.selectedIdolGroup||((player.uid===room.hostUid&&idolFightAllowed.includes(category))?category:''));
+    const isIdolRoom=category.startsWith('idols');
+    let playerCategoryKeys=categoryKeys;
+    if(isIdolRoom){
+      if(idolFightAllowed.includes(playerGroup))playerCategoryKeys=[playerGroup];
+      else if(category==='idols-confronto'&&categoryKeys.length)playerCategoryKeys=[categoryKeys[0]];
+      else return fail(`${player.publicHandle||'Um participante'} precisa escolher o grupo que vai desafiar antes de iniciar.`);
+    }
+    const pool=isIdolRoom?makePool(playerCategoryKeys,''):defaultPool;
+    if(pool.length<cardCount)return fail(`O grupo ${playerGroup||category} tem apenas ${pool.length} imagens disponíveis, mas cada participante precisa de ${cardCount}. Confira o manifesto antes de iniciar.`);
     // Cada participante recebe imagens distintas dentro da própria mão; entre participantes,
     // o mesmo integrante/foto pode aparecer novamente sem exigir duplicação do acervo.
     const shuffled = pool.slice().sort(() => Math.random() - 0.5);
     const nums = player.selectedNumbers.map(Number);
     for (let i = 0; i < nums.length; i++) {
       const artist = shuffled[i];
-      cards.push({ number: nums[i], ownerId: player.uid, ownerName: player.publicHandle || '@participante', imageUrl: assetUrl(category, artist), artistCategory:artist.sourceCategory||artist.category||category, back: `${SITE_ROOT}/jogos/jogo-1/verso${((nums[i]-1)%4)+1}.png`, active: true, revealed: false, revealedRole: null });
+      cards.push({ number: nums[i], ownerId: player.uid, ownerName: player.publicHandle || '@participante', imageUrl: assetUrl(isIdolRoom?playerGroup:category, artist), artistCategory:artist.sourceCategory||artist.category||(isIdolRoom?playerGroup:category), back: `${SITE_ROOT}/jogos/jogo-1/verso${((nums[i]-1)%4)+1}.png`, active: true, revealed: false, revealedRole: null });
     }
   }
   cards.sort((a,b) => a.number-b.number);
