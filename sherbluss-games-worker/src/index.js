@@ -1074,6 +1074,14 @@ export default {
         await saveGame(env, game);
         return json({ok:true,status:game.status,participantCount:p.participants.length});
       }
+      const roomAdmin = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/admin$/i);
+      if (roomAdmin && request.method === 'GET') {
+        const user = await authenticate(request);
+        if (user.sub !== ADMIN_UID) return fail('Somente a administração principal pode consultar os papéis secretos.', 403);
+        const game = await loadGame(env, decodeURIComponent(roomAdmin[1]), 'multiplayer');
+        if (!game) return fail('Partida multiplayer não encontrada.', 404);
+        return json({ ok:true, round:game.private.round, roles:game.private.roles || {}, cards:game.private.cards.map(card => ({number:Number(card.number),active:Boolean(card.active)})) });
+      }
       const roomPublic = path.match(/^\/api\/sequestro-bias\/rooms\/([^/]+)\/public$/i);
       if (roomPublic && request.method === 'GET') {
         const game = await loadGame(env, decodeURIComponent(roomPublic[1]), 'multiplayer');
