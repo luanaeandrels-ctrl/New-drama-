@@ -1669,7 +1669,10 @@
     #sequestroBiasLobbyPanel.sb-multiplayer-in-room .sb-bias-lobby-box>h4,
     #sequestroBiasLobbyPanel.sb-multiplayer-in-room .sb-bias-lobby-box>.sb-bias-actions,
     #sequestroBiasLobbyPanel.sb-multiplayer-in-room .sb-room-code-entry,
-    #sequestroBiasLobbyPanel.sb-multiplayer-in-room .sb-bias-category-grid{display:none!important}
+    #sequestroBiasLobbyPanel.sb-multiplayer-in-room .sb-bias-category-grid,
+    #sequestroBiasLobbyPanel.sb-multiplayer-in-room .sb-bias-lobby-box>label,
+    #sequestroBiasLobbyPanel.sb-multiplayer-in-room .sb-bias-lobby-box>select,
+    #sequestroBiasLobbyPanel.sb-multiplayer-in-room #sbPendingGameInvites{display:none!important}
     #sequestroBiasLobbyPanel.sb-multiplayer-in-room .sb-bias-lobby-box{padding:0;margin:0;border:0;background:transparent;box-shadow:none}
     .sb-room-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
     .sb-room-slot{min-height:112px;border:1px solid rgba(135,177,235,.48);border-radius:15px;background:#0d224c;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:7px;text-align:center;color:#f8fafc;font-size:11px;overflow:hidden}
@@ -6851,7 +6854,7 @@
               ? cleanFile.split('/').pop().replace(/\.[^.]+$/,'')
               : (entry.name || cleanFile.split('/').pop().replace(/\.[^.]+$/,''));
             const src = await sbResolvePhotoPath(folder,cleanFile);
-            return src ? {name,src,miniDrama:sbIsMiniDramaEntry(entry),group:String(entry.group||'')} : null;
+            return src ? {name,src,miniDrama:sbIsMiniDramaEntry(entry),group:String(entry.group||''),category:String(entry._category||category)} : null;
           }));
         return loaded.filter(Boolean);
       } catch (error) {
@@ -6897,7 +6900,7 @@
           const activityMs=roomInactiveSince||lastSeenMs;
           const allDisconnected=connectedCount===0;
           const inactiveForMs=allDisconnected&&activityMs?Date.now()-activityMs:0;
-          available.push({id:roomDoc.id,...roomData,playerCount:members.size,lastActivityMs:activityMs,inactiveForMs,allDisconnected});
+          available.push({id:roomDoc.id,...roomData,playerCount:members.size,lastActivityMs:activityMs,inactiveForMs,allDisconnected,isMember:members.docs.some(d=>d.id===auth.currentUser?.uid)});
         } catch (cleanupError) {
           // Se não for possível confirmar os membros, não mexe na sala.
           console.warn('Não foi possível verificar a sala '+roomDoc.id+'; mantendo-a aberta.', cleanupError);
@@ -6916,7 +6919,7 @@
         result.innerHTML='';const title=document.createElement('strong');title.textContent=label;result.appendChild(title);const intro=document.createElement('p');intro.textContent='Salas disponíveis:';result.appendChild(intro);
         if(!rooms.length){const empty=document.createElement('p');empty.className='sb-room-muted';empty.textContent='Nenhuma sala aberta com esse filtro. Você pode escolher outra categoria ou criar uma sala.';result.appendChild(empty);return;}
         const list=document.createElement('div');list.className='sb-room-list';
-        rooms.forEach(r=>{const item=document.createElement('div');item.className='sb-room-list-item';const info=document.createElement('span');const name=document.createElement('b');name.textContent=sbRoomCategoryLabel(r.category,r.gameVersion==='1.0-mini',r.categoryFilter||'')+' • Sala '+(r.roomCode||r.id.slice(0,6));info.appendChild(name);info.appendChild(document.createElement('br'));const detail=document.createElement('small');detail.textContent=Number(r.playerCount||0)+'/'+Number(r.maxPlayers||2)+' participantes • '+(r.status==='active'?'Partida em andamento':'Aguardando jogadores');info.appendChild(detail);item.appendChild(info);const actions=document.createElement('div');actions.style.cssText='display:flex;align-items:center;gap:6px;flex-wrap:wrap';if(auth.currentUser?.uid===ADMIN_UID){const close=document.createElement('button');close.type='button';close.className='btn-pill-gold';close.textContent='Fechar sala';close.onclick=()=>sbAdminForceCloseRoom(r.id,category||r.category,label);actions.appendChild(close);}const isFull=Number(r.playerCount||0)>=Number(r.maxPlayers||2);const join=document.createElement('button');join.type='button';join.className='btn-pill-gold';join.textContent=isFull?'Completa':'Entrar';join.disabled=isFull;if(!isFull)join.onclick=()=>window.joinSequestroBiasLocalRoom(r.id);actions.appendChild(join);item.appendChild(actions);list.appendChild(item);});
+        rooms.forEach(r=>{const item=document.createElement('div');item.className='sb-room-list-item';const info=document.createElement('span');const name=document.createElement('b');name.textContent=sbRoomCategoryLabel(r.category,r.gameVersion==='1.0-mini',r.categoryFilter||'')+' • Sala '+(r.roomCode||r.id.slice(0,6));info.appendChild(name);info.appendChild(document.createElement('br'));const detail=document.createElement('small');detail.textContent=Number(r.playerCount||0)+'/'+Number(r.maxPlayers||2)+' participantes • '+(r.status==='active'?'Partida em andamento':'Aguardando jogadores');info.appendChild(detail);item.appendChild(info);const actions=document.createElement('div');actions.style.cssText='display:flex;align-items:center;gap:6px;flex-wrap:wrap';if(auth.currentUser?.uid===ADMIN_UID){const close=document.createElement('button');close.type='button';close.className='btn-pill-gold';close.textContent='Fechar sala';close.onclick=()=>sbAdminForceCloseRoom(r.id,category||r.category,label);actions.appendChild(close);}const isFull=Number(r.playerCount||0)>=Number(r.maxPlayers||2);const isMember=!!r.isMember;const canJoin=r.status==='waiting'&&!isFull;const join=document.createElement('button');join.type='button';join.className='btn-pill-gold';join.textContent=isMember?'Retomar sala':(r.status==='active'?'Em andamento':(isFull?'Completa':'Entrar'));join.disabled=!isMember&&!canJoin;if(isMember||canJoin)join.onclick=()=>window.joinSequestroBiasLocalRoom(r.id);actions.appendChild(join);item.appendChild(actions);list.appendChild(item);});
         result.appendChild(list);
       }catch(error){console.error(error);result.innerHTML='<p class="sb-room-muted">Não foi possível consultar as salas no Firestore. Confira a conexão e as regras publicadas.</p>';}
     };
@@ -7031,7 +7034,7 @@
         await setDoc(roomRef,roomData);
         creationStage = 'gravar participante na subcoleção players';
         await setDoc(doc(db,SB_ROOMS_COLLECTION,roomRef.id,'players',player.id),{
-          uid:player.id, displayName:player.name, gameHandle:player.name, gameHandleLower:player.gameHandleLower, teamId:mode==='duo'?'team1':null, selectedNumbers:[], ready:false, joinedAt:serverTimestamp()
+          uid:player.id, displayName:player.name, gameHandle:player.name, gameHandleLower:player.gameHandleLower, teamId:mode==='duo'?'team1':null, selectedIdolGroup:['idols-exo','idols-suju','idols-bts','idols-blackpink','idols-outros-grupos'].includes(category)?category:'', selectedNumbers:[], ready:false, joinedAt:serverTimestamp()
         });
         sbCurrentRoomData={id:roomRef.id,...roomData};
         sbCurrentRoomId=roomRef.id;
@@ -7084,7 +7087,7 @@
           if(joinedBefore.size>=Number(room.maxPlayers||4)&&!existing.exists())throw new Error('A sala em dupla já atingiu o limite de participantes.');
         }
         if(!existing.exists()) {
-          await setDoc(playerRef,{uid:player.id,displayName:player.name,gameHandle:player.name,gameHandleLower:player.gameHandleLower,teamId,acceptedInviteId:inviteId||null,selectedNumbers:[],ready:false,joinedAt:serverTimestamp(),connected:true,lastSeen:serverTimestamp()});
+          await setDoc(playerRef,{uid:player.id,displayName:player.name,gameHandle:player.name,gameHandleLower:player.gameHandleLower,teamId,acceptedInviteId:inviteId||null,selectedIdolGroup:'',selectedNumbers:[],ready:false,joinedAt:serverTimestamp(),connected:true,lastSeen:serverTimestamp()});
         }else{await setDoc(playerRef,{connected:true,lastSeen:serverTimestamp(),leftAt:null,...(teamId?{teamId,acceptedInviteId:inviteId||null}: {})},{merge:true});}
         if(inviteId)await updateDoc(doc(db,'sequestro_bias_invites',inviteId),{status:'accepted',respondedAt:serverTimestamp()});
         // Depois de entrar, o próprio jogador já pode consultar a lista de membros.
@@ -7368,22 +7371,27 @@
           return `<span class="sb-room-card-back" style="background-image:url('${backFor(n||j+1)}')"><b>${n||'?'}</b></span>`;
         }).join('');
         const cardsEach=Number(roomData.cardsPerPlayer||sbCardsPerPlayer(roomData.maxPlayers));
-        if(!uttOptionsLoaded){uttPhotoOptions=await sbLoadCategoryPhotos(roomData.category,includeMiniDrama,roomData.categoryFilter||'');uttOptionsLoaded=true;}
+        const idolGroupKeys=['idols-exo','idols-suju','idols-bts','idols-blackpink','idols-outros-grupos'];
+        const isIdolRoom=String(roomData.category||'').startsWith('idols');
+        if(!uttOptionsLoaded){uttPhotoOptions=isIdolRoom?(await Promise.all(idolGroupKeys.map(key=>sbLoadCategoryPhotos(key,includeMiniDrama,'')))).flat():await sbLoadCategoryPhotos(roomData.category,includeMiniDrama,roomData.categoryFilter||'');uttOptionsLoaded=true;}
         window.__sbRoomUttPhotoOptionsByRoom=window.__sbRoomUttPhotoOptionsByRoom||new Map();
         window.__sbRoomUttPhotoOptionsByRoom.set(String(roomId),uttPhotoOptions);
         const uttGroups=[...new Set(uttPhotoOptions.map(item=>String(item.group||'').trim()).filter(Boolean))];
         const savedUttGroup=String(mine.uttFavoriteGroup||'');
         const selectedUttGroup=uttGroups.includes(savedUttGroup)?savedUttGroup:(uttGroups[0]||'');
         const uttGroupOptionsHtml=uttGroups.map(group=>`<option value="${sbSafeText(group)}" ${selectedUttGroup===group?'selected':''}>${sbSafeText(group)}</option>`).join('');
-        const uttOptionsHtml=uttPhotoOptions.map(item=>`<option data-group="${sbSafeText(String(item.group||''))}" value="${sbSafeText(item.src)}" ${mine.uttFavoriteSrc===item.src?'selected':''}>${sbSafeText(item.name)}</option>`).join('');
+        const savedIdolGroup=String(mine.selectedIdolGroup||((mine.uid===roomData.hostUid&&idolGroupKeys.includes(roomData.category))?roomData.category:''));
+        const idolGroupLabels={'idols-exo':'EXO','idols-suju':'Super Junior','idols-bts':'BTS','idols-blackpink':'BLACKPINK','idols-outros-grupos':'Outros grupos'};
+        const idolGroupPickerHtml=isIdolRoom?`<label style="display:block;margin:12px 0;color:#f2d9a5;font-weight:800">Escolha meu grupo<select data-idol-group style="display:block;width:100%;margin-top:7px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)" onchange="sbSaveSequestroBiasPlayerIdolGroup('${roomId}',this.value)"><option value="">Selecione seu grupo</option>${idolGroupKeys.map(key=>`<option value="${key}" ${savedIdolGroup===key?'selected':''}>${idolGroupLabels[key]}</option>`).join('')}</select></label>`:'';
+        const uttOptionsHtml=uttPhotoOptions.map(item=>`<option data-category="${sbSafeText(String(item.category||''))}" data-group="${sbSafeText(String(item.group||''))}" value="${sbSafeText(item.src)}" ${mine.uttFavoriteSrc===item.src?'selected':''}>${sbSafeText(item.name)}</option>`).join('');
         const uttGroupPickerHtml=uttGroups.length?`<label style="display:block;margin:12px 0;color:#f2d9a5;font-weight:700">Escolha o grupo<select data-utt-group onchange="sbFilterUttMembers(this)" style="display:block;width:100%;margin-top:7px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)"><option value="">Selecione o grupo</option>${uttGroupOptionsHtml}</select></label>`:'';
-        const uttPickerHtml=`<div class="sb-utt-picker sb-utt-after-confirm" data-room-id="${sbSafeText(roomId)}" style="position:sticky;top:0;z-index:30;margin:12px 0;padding:14px;border:2px solid #64b5ff;border-radius:14px;background:linear-gradient(135deg,#073b83,#1266c5);box-shadow:0 8px 22px rgba(0,0,0,.4);color:#fff"><div style="font-size:15px;font-weight:900;line-height:1.35;margin-bottom:6px">💙 AGORA ESCOLHA SEU UTT </div><p style="font-size:12px;line-height:1.45;margin:0 0 8px;color:#eaf4ff">Suas cartas já estão confirmadas. Escolha seu UTT exclusivo nesta sala — ele não poderá ser escolhido por outro participante.</p>${uttGroupPickerHtml}<label style="display:block;margin:12px 0;color:#fff;font-weight:800">Escolha seu UTT favorito<select data-utt-member id="sbLocalUttFavorite" onchange="saveSequestroBiasUttFavorite('${roomId}',this.value)" style="display:block;width:100%;margin-top:7px;padding:12px;border-radius:9px;background:#fff;color:#12315c;border:2px solid #8ecbff;font-weight:700"><option value="">Selecione seu UTT</option>${uttOptionsHtml}</select></label><div style="font-size:11px;line-height:1.4;color:#eaf4ff">O integrante escolhido será atribuído secretamente a uma das suas cartas.</div></div>`;
+        const uttPickerHtml=`<div class="sb-utt-picker sb-utt-after-confirm" data-room-id="${sbSafeText(roomId)}" style="position:sticky;top:0;z-index:30;margin:12px 0;padding:14px;border:2px solid #64b5ff;border-radius:14px;background:linear-gradient(135deg,#073b83,#1266c5);box-shadow:0 8px 22px rgba(0,0,0,.4);color:#fff"><div style="font-size:15px;font-weight:900;line-height:1.35;margin-bottom:6px">💙 ESCOLHA SEU GRUPO E SEU UTT </div><p style="font-size:12px;line-height:1.45;margin:0 0 8px;color:#eaf4ff">Escolha o grupo que vai desafiar o grupo anfitrião. Seu UTT será exclusivo nesta sala.</p>${idolGroupPickerHtml}${uttGroupPickerHtml}<label style="display:block;margin:12px 0;color:#fff;font-weight:800">Escolha seu UTT favorito<select data-utt-member id="sbLocalUttFavorite" onchange="saveSequestroBiasUttFavorite('${roomId}',this.value)" style="display:block;width:100%;margin-top:7px;padding:12px;border-radius:9px;background:#fff;color:#12315c;border:2px solid #8ecbff;font-weight:700"><option value="">Selecione seu UTT</option>${uttOptionsHtml}</select></label><div style="font-size:11px;line-height:1.4;color:#eaf4ff">O integrante escolhido será atribuído secretamente a uma das suas cartas.</div></div>`;
         if(uttGroups.length){
           const currentPicker=Array.from(document.querySelectorAll('.sb-utt-picker')).find(element=>element.dataset.roomId===String(roomId));
           const groupSelect=currentPicker?.querySelector('[data-utt-group]');
           const memberSelect=currentPicker?.querySelector('[data-utt-member]');
           if(groupSelect){groupSelect.value=selectedUttGroup;}
-          if(memberSelect){Array.from(memberSelect.options).forEach(option=>{if(option.value)option.hidden=!!selectedUttGroup&&option.dataset.group!==selectedUttGroup;});}
+          if(memberSelect){Array.from(memberSelect.options).forEach(option=>{if(option.value)option.hidden=(!!savedIdolGroup&&option.dataset.category!==savedIdolGroup)||(!!selectedUttGroup&&option.dataset.group!==selectedUttGroup);});}
         }
         if(sbSelectedLocalPhotos.length===0 && Array.isArray(mine.selectedNumbers)) sbSelectedLocalPhotos=mine.selectedNumbers.map(Number).filter(Number.isFinite).slice(0,cardsEach);
         const claimedNumbers=new Set(playerDocs.filter(p=>p.uid!==player.id).flatMap(p=>Array.isArray(p.selectedNumbers)?p.selectedNumbers.map(Number):[]));
@@ -7418,6 +7426,7 @@
           <div class="sb-room-top"><div><strong>Sala de jogo</strong><div class="sb-room-muted">${playerDocs.length}/${roomData.maxPlayers} participantes • mínimo ${roomData.minPlayers||2}</div></div></div>
           <div class="sb-room-code-display"><span>Código da sala</span><strong>${sbSafeText(roomData.roomCode || '------')}</strong><small>Compartilhe este número para entrarem diretamente.</small></div>
           <p class="sb-room-muted">${includeMiniDrama?'Inclui atores de mini dramas.':'Sem atores de mini dramas.'} Escolha ${cardsEach} números. Os atores ficam secretos até a carta ser eliminada.</p>
+          ${isIdolRoom?idolGroupPickerHtml:''}
           ${duoInviteHtml}
           <div class="sb-room-slots">${Array.from({length:Number(roomData.maxPlayers)||4},(_,i)=>{
             const p=playerDocs[i];
@@ -7477,10 +7486,11 @@
       const memberSelect=picker?.querySelector('[data-utt-member]');
       if(!picker||!memberSelect)return;
       const group=String(groupSelect.value||'');
+      const idolGroup=String(picker.querySelector('[data-idol-group]')?.value||'');
       const currentValue=memberSelect.value;
       Array.from(memberSelect.options).forEach(option=>{
         if(!option.value)return;
-        option.hidden=!!group&&String(option.dataset.group||'')!==group;
+        option.hidden=(!!idolGroup&&String(option.dataset.category||'')!==idolGroup)||(!!group&&String(option.dataset.group||'')!==group);
       });
       if(clearSelection||memberSelect.selectedOptions[0]?.hidden)memberSelect.value='';
       else memberSelect.value=currentValue;
@@ -7489,6 +7499,20 @@
     function sbNormalizeUttName(value){return String(value||'').trim().normalize('NFKC').toLocaleLowerCase();}
     async function sbUttSourceReservationKey(value){const bytes=new TextEncoder().encode(String(value||'')),digest=await crypto.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');}
     function sbUttReservationRef(roomId,kind,key){return doc(db,SB_ROOMS_COLLECTION,roomId,'utt_reservations',kind+'_'+key);}
+    window.sbSaveSequestroBiasPlayerIdolGroup=async function(roomId,group){
+      try{
+        const allowed=['idols-exo','idols-suju','idols-bts','idols-blackpink','idols-outros-grupos'];
+        const selected=String(group||'');
+        if(selected&&!allowed.includes(selected))throw new Error('Escolha um grupo válido.');
+        const player=sbRoomPlayer(),playerRef=doc(db,SB_ROOMS_COLLECTION,roomId,'players',player.id);
+        const snap=await getDoc(playerRef);if(!snap.exists())throw new Error('Seu cadastro nesta sala não foi encontrado.');
+        const oldGroup=String(snap.data().selectedIdolGroup||'');
+        if(oldGroup===selected)return;
+        if(String(snap.data().uttFavoriteSrc||''))await window.saveSequestroBiasUttFavorite(roomId,'');
+        await updateDoc(playerRef,{selectedIdolGroup:selected,ready:false,uttFavoriteGroup:'',updatedAt:serverTimestamp()});
+      }catch(error){console.error(error);alert(error.message||'Não foi possível salvar seu grupo nesta sala.');}
+    };
+
     window.saveSequestroBiasUttFavorite=async function(roomId,src){
       try{
         const player=sbRoomPlayer(),playerRef=doc(db,SB_ROOMS_COLLECTION,roomId,'players',player.id);
@@ -7512,6 +7536,8 @@
         }
         const item=options.find(photo=>photo.src===selectedSrc);
         if(!item)throw new Error('Escolha um UTT válido da categoria desta sala.');
+        const currentGroup=String(mine.selectedIdolGroup||'');
+        if(String(sbCurrentRoomData?.category||'').startsWith('idols')&&(!currentGroup||String(item.category||'')!==currentGroup))throw new Error('Escolha primeiro seu grupo e selecione um UTT desse mesmo grupo.');
         const chosenName=sbNormalizeUttName(item.name),nameKey=encodeURIComponent(chosenName),srcKey=await sbUttSourceReservationKey(item.src);
         const newNameRef=sbUttReservationRef(roomId,'name',nameKey),newSrcRef=sbUttReservationRef(roomId,'src',srcKey);
         await runTransaction(db,async transaction=>{
