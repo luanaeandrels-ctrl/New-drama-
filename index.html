@@ -6943,7 +6943,7 @@
           </select>
           <label for="sbRoomCardsPerPlayer" class="sb-room-muted" style="display:block;margin:10px 0 5px">Cartas por participante</label>
           <select id="sbRoomCardsPerPlayer" class="form-control" style="width:100%;max-width:260px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)">
-            ${Array.from({length:16},(_,i)=>i+5).map(n=>`<option value="${n}" ${n===5?'selected':''}>${n} cartas cada</option>`).join('')}
+            ${Array.from({length:6},(_,i)=>i+5).map(n=>`<option value="${n}" ${n===5?'selected':''}>${n} cartas cada</option>`).join('')}
           </select>${miniChoice}${mergeChoice}
           <p class="sb-room-muted">Escolha de 2 a 20 participantes e de 5 a 20 cartas por participante. A quantidade de cartas é livre dentro dessa faixa, independentemente do número de participantes. O modo em dupla continua limitado a 14 participantes.</p>`;
       } else {
@@ -6966,18 +6966,13 @@
 
 
     window.sbUpdateSequestroBiasCardCount = function(){
-      const mode=document.getElementById('sbRoomMode')?.value==='duo'?'duo':'solo';
       const count=Number(document.getElementById('sbRoomMaxPlayers')?.value||2);
       const select=document.getElementById('sbRoomCardsPerPlayer');
       if(!select)return;
-      const allowed=Array.from({length:16},(_,i)=>i+5);
+      const allowed=count<=5?Array.from({length:6},(_,i)=>i+5):[1,2,3,4,5];
       const previous=Number(select.value||5);
-      Array.from(select.options).forEach(option=>{
-        const valid=allowed.includes(Number(option.value));
-        option.hidden=!valid;
-        option.disabled=!valid;
-      });
-      select.value=String(allowed.includes(previous)?previous:5);
+      select.innerHTML=allowed.map(n=>'<option value="'+n+'">'+n+' cartas cada</option>').join('');
+      select.value=String(allowed.includes(previous)?previous:(count<=5?5:3));
     };
     window.sbUpdateSequestroBiasMode = function(){
       const duo=document.getElementById('sbRoomMode')?.value==='duo';
@@ -6998,7 +6993,8 @@
       const maxPlayers = Math.max(2,Math.min(20,Number(document.getElementById('sbRoomMaxPlayers')?.value)||2));
       const cardsPerPlayer = Number(document.getElementById('sbRoomCardsPerPlayer')?.value)||5;
       if(mode==='duo'&&![4,6,8,10,12,14].includes(maxPlayers)){alert('No modo em dupla, escolha 4, 6, 8, 10, 12 ou 14 participantes.');return;}
-      if(!Number.isInteger(cardsPerPlayer)||cardsPerPlayer<5||cardsPerPlayer>20){alert('Escolha de 5 a 20 cartas por participante.');return;}
+      const minCards=maxPlayers<=5?5:1,maxCards=maxPlayers<=5?10:5;
+      if(!Number.isInteger(cardsPerPlayer)||cardsPerPlayer<minCards||cardsPerPlayer>maxCards){alert('Para '+maxPlayers+' participantes, escolha de '+minCards+' a '+maxCards+' cartas por participante.');return;}
       const includeMiniDrama = category==='asiaticos-minidrama' || ((category==='atores-asiaticos' || category==='atrizes-asiaticas' || category==='geral-asiaticos' || category==='geral-misto') && !!document.getElementById('sbIncludeMiniDrama')?.checked);
       let creationStage = 'validar participante';
       try {
