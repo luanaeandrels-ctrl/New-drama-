@@ -5475,7 +5475,7 @@
         <main class="sb-bias-screen" id="sequestroBiasHome" style="min-height:100%;background:transparent">
           <section class="sb-bias-hero">
             <h2>O Sequestro</h2>
-            <p>Escolha como deseja organizar a partida. Os papéis secretos são processados no motor do jogo.</p>
+            <p>Cada participante recebe a mesma quantidade de cartas. Os personagens e os papéis são distribuídos secretamente entre ladrões, policiais e vítimas. Em cada rodada, cada carta ativa envia uma ação. As cartas sequestradas ou capturadas são reveladas, enquanto os papéis restantes continuam secretos. Será que você consegue salvar seus personagens?</p>
           </section>
           <div class="sb-bias-mode-grid">
             <button type="button" class="sb-bias-mode" onclick="showSequestroBiasPanel('multiplayer')"><strong>🎮 Multiplayer SherBluss</strong></button>
@@ -6966,13 +6966,14 @@
           <select id="sbRoomMode" class="form-control" onchange="sbUpdateSequestroBiasMode();sbUpdateSequestroBiasCardCount()" style="width:100%;max-width:260px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)"><option value="solo">Individual</option><option value="duo">Jogar em dupla (2 equipes de 2)</option></select>
           <label for="sbRoomMaxPlayers" class="sb-room-muted" style="display:block;margin:10px 0 5px">Quantidade de participantes</label>
           <select id="sbRoomMaxPlayers" class="form-control" onchange="sbUpdateSequestroBiasCardCount()" style="width:100%;max-width:260px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)">
-            ${Array.from({length:19},(_,i)=>`<option value="${i+2}" ${i===0?'selected':''}>${i+2} participantes</option>`).join('')}
+            ${Array.from({length:21},(_,i)=>`<option value="${i+2}" ${i===0?'selected':''}>${i+2} participantes</option>`).join('')}
           </select>
           <label for="sbRoomCardsPerPlayer" class="sb-room-muted" style="display:block;margin:10px 0 5px">Cartas por participante</label>
           <select id="sbRoomCardsPerPlayer" class="form-control" style="width:100%;max-width:260px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)">
             ${Array.from({length:6},(_,i)=>i+5).map(n=>`<option value="${n}" ${n===5?'selected':''}>${n} cartas cada</option>`).join('')}
           </select>${idolGroupChoice}${miniChoice}${mergeChoice}
-          <p class="sb-room-muted">Com 2 a 5 participantes, escolha de 5 a 10 cartas por participante. Com 6 a 20 participantes, escolha de 1 a 5 cartas por participante. O modo em dupla continua limitado a 14 participantes.</p>`;
+          <p class="sb-room-muted">Escolha apenas uma das combinações disponíveis de participantes e cartas. No modo em dupla, continuam permitidos 4, 6, 8, 10, 12 ou 14 participantes.</p>`;
+        window.sbUpdateSequestroBiasMode?.();
       } else {
         result.innerHTML = `<strong>${sbSafeText(label)}</strong><p>Buscando salas no Firestore...</p>`;
         try {
@@ -6992,15 +6993,8 @@
     };
 
 
-    window.sbUpdateSequestroBiasCardCount = function(){
-      const count=Number(document.getElementById('sbRoomMaxPlayers')?.value||2);
-      const select=document.getElementById('sbRoomCardsPerPlayer');
-      if(!select)return;
-      const allowed=count<=5?Array.from({length:6},(_,i)=>i+5):[1,2,3,4,5];
-      const previous=Number(select.value||5);
-      select.innerHTML=allowed.map(n=>'<option value="'+n+'">'+n+' cartas cada</option>').join('');
-      select.value=String(allowed.includes(previous)?previous:(count<=5?5:3));
-    };
+    window.sbSequestroRoomCardsConfig={"2":[3,4,5],"3":[3,4,5],"4":[4,5],"5":[3,4,5],"6":[3,4,5],"7":[2,3,4,5],"8":[2,3,4,5],"9":[2,3,4,5],"10":[2,4,5],"11":[2,3],"12":[2,3],"13":[2],"14":[2,3,4],"15":[2,3],"16":[2],"17":[2],"18":[2,3],"19":[2],"20":[2],"21":[2],"22":[2]};
+    window.sbUpdateSequestroBiasCardCount=function(){const count=Number(document.getElementById('sbRoomMaxPlayers')?.value||2),select=document.getElementById('sbRoomCardsPerPlayer');if(!select)return;const allowed=window.sbSequestroRoomCardsConfig[count]||[],previous=Number(select.value||5);select.innerHTML=allowed.map(n=>'<option value="'+n+'">'+n+' cartas cada</option>').join('');select.value=String(allowed.includes(previous)?previous:(allowed[0]||''));};
     window.sbUpdateSequestroBiasMode = function(){
       const duo=document.getElementById('sbRoomMode')?.value==='duo';
       const players=document.getElementById('sbRoomMaxPlayers');
@@ -7017,11 +7011,11 @@
       if(category==='geral-asiaticos'&&document.getElementById('sbMergeGenders')?.checked===false)category='atores-asiaticos';
       if(category==='geral-ocidentais'&&document.getElementById('sbMergeGenders')?.checked===false)category='atores-ocidentais';
       const mode=document.getElementById('sbRoomMode')?.value==='duo'?'duo':'solo';
-      const maxPlayers = Math.max(2,Math.min(20,Number(document.getElementById('sbRoomMaxPlayers')?.value)||2));
+      const maxPlayers = Math.max(2,Math.min(22,Number(document.getElementById('sbRoomMaxPlayers')?.value)||2));
       const cardsPerPlayer = Number(document.getElementById('sbRoomCardsPerPlayer')?.value)||5;
       if(mode==='duo'&&![4,6,8,10,12,14].includes(maxPlayers)){alert('No modo em dupla, escolha 4, 6, 8, 10, 12 ou 14 participantes.');return;}
-      const minCards=maxPlayers<=5?5:1,maxCards=maxPlayers<=5?10:5;
-      if(!Number.isInteger(cardsPerPlayer)||cardsPerPlayer<minCards||cardsPerPlayer>maxCards){alert('Para '+maxPlayers+' participantes, escolha de '+minCards+' a '+maxCards+' cartas por participante.');return;}
+      const allowedCards=window.sbSequestroRoomCardsConfig?.[maxPlayers]||[];
+      if(!allowedCards.includes(cardsPerPlayer)){alert('Essa combinação de participantes e cartas não está disponível. Escolha uma das combinações permitidas.');return;}
       const includeMiniDrama = category==='asiaticos-minidrama' || ((category==='atores-asiaticos' || category==='atrizes-asiaticas' || category==='geral-asiaticos' || category==='geral-misto') && !!document.getElementById('sbIncludeMiniDrama')?.checked);
       let creationStage = 'validar participante';
       try {
@@ -7234,7 +7228,7 @@
           const finalNotice=duoOutcome+(isFinal?'<div class="sb-mp-final-notice"><strong>Apenas '+activeCardCount+' cartas na mesa ('+activeParticipantCount+' participantes ativos).</strong><br>Envie uma ação para cada carta ativa que você controla; se tiver duas cartas, envie duas ações separadas por espaço.</div>':'');
           const actionPanel=me&&me.submitted
             ? '<div class="sb-mp-action-panel">'+finalNotice+'<p class="sb-mp-action-status">Sua jogada foi enviada. Aguardando os outros participantes.</p><button type="button" onclick="sbMpEditActions()">Editar jogada</button></div>'
-            : '<div class="sb-mp-action-panel">'+finalNotice+'<strong>Enviar sua jogada</strong><p class="sb-mp-action-status">'+(isFinal?'No mata-mata, envie uma ação para cada carta ativa sua, separadas por espaço. Ex.: 06 > 18 # 07 > 11 *':'Na rodada normal, envie ataque, defesa e denúncia juntos, separados por espaço. Ex.: 06 > 18 * 07 > 11 # 08 > 20 !')+'</p><textarea id="sbMpActionInput" placeholder="'+(isFinal?'06 > 18 # 07 > 11 *':'06 > 18 * 07 > 11 # 08 > 20 !')+'"></textarea><div class="sb-mp-action-status" id="sbMpActionStatus"></div><button type="button" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">Enviar jogada</button></div>';
+            : '<div class="sb-mp-action-panel">'+finalNotice+'<strong>Enviar sua jogada</strong><p class="sb-mp-action-status">'+(isFinal?'No mata-mata, envie uma ação para cada carta ativa sua, separadas por espaço. Ex.: 06 > 18 # 07 > 11 *':'Na rodada normal, envie uma ação para cada carta ativa sua, separadas por espaço. Ex.: 06 > 18 * 07 > 11 # 08 > 20 !')+'</p><textarea id="sbMpActionInput" placeholder="'+(isFinal?'06 > 18 # 07 > 11 *':'06 > 18 * 07 > 11 # 08 > 20 !')+'"></textarea><div class="sb-mp-action-status" id="sbMpActionStatus"></div><button type="button" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">Enviar jogada</button></div>';
           const isHost=game.hostUid===player.id;
           const allSent=Number(game.submittedCount||0)>=activeParticipantCount;
           const bottomName='';
@@ -7390,7 +7384,7 @@
         const idolGroupPickerHtml=isIdolRoom?`<label style="display:block;margin:12px 0;color:#f2d9a5;font-weight:800">Escolha meu grupo<select data-idol-group style="display:block;width:100%;margin-top:7px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)" onchange="sbSaveSequestroBiasPlayerIdolGroup('${roomId}',this.value)"><option value="">Selecione seu grupo</option>${idolGroupKeys.map(key=>`<option value="${key}" ${savedIdolGroup===key?'selected':''}>${idolGroupLabels[key]}</option>`).join('')}</select></label>`:'';
         const uttOptionsHtml=uttPhotoOptions.map(item=>`<option data-category="${sbSafeText(String(item.category||''))}" data-group="${sbSafeText(String(item.group||''))}" ${isIdolRoom&&savedIdolGroup!==String(item.category||'')?'hidden':''} value="${sbSafeText(item.src)}" ${mine.uttFavoriteSrc===item.src?'selected':''}>${sbSafeText(item.name)}</option>`).join('');
         const uttGroupPickerHtml=uttGroups.length?`<label style="display:block;margin:12px 0;color:#f2d9a5;font-weight:700">Escolha o grupo<select data-utt-group onchange="sbFilterUttMembers(this)" style="display:block;width:100%;margin-top:7px;padding:11px;border-radius:9px;background:#182342;color:#fff;border:1px solid rgba(210,177,112,.5)"><option value="">Selecione o grupo</option>${uttGroupOptionsHtml}</select></label>`:'';
-        const uttPickerHtml=`<div class="sb-utt-picker sb-utt-after-confirm" data-room-id="${sbSafeText(roomId)}" style="position:sticky;top:0;z-index:30;margin:12px 0;padding:14px;border:2px solid #64b5ff;border-radius:14px;background:linear-gradient(135deg,#073b83,#1266c5);box-shadow:0 8px 22px rgba(0,0,0,.4);color:#fff"><div style="font-size:15px;font-weight:900;line-height:1.35;margin-bottom:6px">💙 ESCOLHA SEU GRUPO E SEU UTT </div><p style="font-size:12px;line-height:1.45;margin:0 0 8px;color:#eaf4ff">Escolha o grupo que vai desafiar o grupo anfitrião. Seu UTT será exclusivo nesta sala.</p>${idolGroupPickerHtml}${isIdolRoom?'':uttGroupPickerHtml}<label style="display:block;margin:12px 0;color:#fff;font-weight:800">Escolha seu UTT favorito<select data-utt-member id="sbLocalUttFavorite" onchange="saveSequestroBiasUttFavorite('${roomId}',this.value)" style="display:block;width:100%;margin-top:7px;padding:12px;border-radius:9px;background:#fff;color:#12315c;border:2px solid #8ecbff;font-weight:700"><option value="">Selecione seu UTT</option>${uttOptionsHtml}</select></label><div style="font-size:11px;line-height:1.4;color:#eaf4ff">O integrante escolhido será atribuído secretamente a uma das suas cartas.</div></div>`;
+        const uttPickerHtml=`<div class="sb-utt-picker sb-utt-after-confirm" data-room-id="${sbSafeText(roomId)}" style="position:sticky;top:0;z-index:30;margin:12px 0;padding:14px;border:2px solid #64b5ff;border-radius:14px;background:linear-gradient(135deg,#073b83,#1266c5);box-shadow:0 8px 22px rgba(0,0,0,.4);color:#fff"><div style="font-size:15px;font-weight:900;line-height:1.35;margin-bottom:6px">💙 ESCOLHA SEU GRUPO E SEU UTT </div><p style="font-size:12px;line-height:1.45;margin:0 0 8px;color:#eaf4ff">Escolha o grupo que vai desafiar o grupo anfitrião. Seu UTT será exclusivo nesta sala.</p>${idolGroupPickerHtml}${isIdolRoom?'':uttGroupPickerHtml}<label style="display:block;margin:12px 0;color:#fff;font-weight:800">Escolha seu UTT (seu personagem favorito)<select data-utt-member id="sbLocalUttFavorite" onchange="saveSequestroBiasUttFavorite('${roomId}',this.value)" style="display:block;width:100%;margin-top:7px;padding:12px;border-radius:9px;background:#fff;color:#12315c;border:2px solid #8ecbff;font-weight:700"><option value="">Selecione seu UTT</option>${uttOptionsHtml}</select></label><div style="font-size:11px;line-height:1.4;color:#eaf4ff">O integrante escolhido será atribuído secretamente a uma das suas cartas. Será que você consegue salvar seus personagens?</div></div>`;
         if(uttGroups.length){
           const currentPicker=Array.from(document.querySelectorAll('.sb-utt-picker')).find(element=>element.dataset.roomId===String(roomId));
           const groupSelect=currentPicker?.querySelector('[data-utt-group]');
