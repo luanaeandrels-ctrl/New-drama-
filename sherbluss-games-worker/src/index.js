@@ -592,7 +592,7 @@ async function startFirestoreRoom(request, env, roomId) {
   if (players.length < Number(room.minPlayers || 2)) return fail(`São necessários pelo menos ${Number(room.minPlayers || 2)} participantes.`);
   if (players.length > Number(room.maxPlayers || 20)) return fail('A sala ultrapassou o limite de participantes.');
   const cardCount=Number(room.cardsPerPlayer||cardsPerPlayer(players.length));
-  const allowedCardCounts={2:[3,4,5],3:[3,4,5],4:[4,5],5:[3,4,5],6:[3,4,5],7:[2,3,4,5],8:[2,3,4,5],9:[2,3,4,5],10:[2,4,5],11:[2,3],12:[2,3],13:[2],14:[2,3,4],15:[2,3],16:[2],17:[2],18:[2,3],19:[2],20:[2],21:[2],22:[2]};
+  const allowedCardCounts={2:[3,4,5],3:[3,4,5],4:[4,5],5:[3,4,5],6:[3,4,5],7:[2,3,4,5],8:[2,3,4,5],9:[2,3,4,5],10:[2,3,4],11:[2,3],12:[2,3],13:[2],14:[2,3],15:[2,3],16:[2],17:[2],18:[2],19:[2],20:[2],21:[2],22:[2]};
   if(players.length!==Number(room.maxPlayers||players.length))return fail('A sala precisa estar completa antes de iniciar.');
   if(!Number.isInteger(cardCount)||!(allowedCardCounts[players.length]||[]).includes(cardCount))return fail('Essa combinação de participantes e cartas não está disponível.');
   if (players.some(p => p.ready !== true || !Array.isArray(p.selectedNumbers) || p.selectedNumbers.length !== cardCount)) return fail(`Todos os participantes precisam confirmar ${cardCount} números.`);
