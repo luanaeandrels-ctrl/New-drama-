@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SherBluss — Teste visual de presentes da LIVE</title>
+<style>
+:root{color-scheme:dark;--gold:#f4d28b;--bg:#080d1c;--panel:#111a30;--muted:#aeb9d0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;padding:14px}
+main{max-width:980px;margin:auto}
+h1{font-size:20px;color:var(--gold);margin:0 0 6px}
+.note{font-size:12px;color:var(--muted);margin:0 0 14px}
+.panel{background:var(--panel);border:1px solid #695632;border-radius:12px;padding:12px;margin-bottom:12px}
+.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+label{display:block;font-size:11px;color:var(--gold);font-weight:700}
+select,input{display:block;width:100%;margin-top:5px;padding:9px;border:1px solid #64748b;border-radius:8px;background:#0b1326;color:#fff;font:inherit;font-size:13px}
+.checks{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:12px;color:#e2e8f0}
+.checks label{display:flex;align-items:center;gap:6px;color:#e2e8f0;font-weight:500}
+.checks input{width:16px;height:16px;margin:0}
+.board-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.board-head strong{font-size:13px;color:var(--gold)}
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.card{position:relative;display:block;min-width:0;aspect-ratio:.58;overflow:hidden;border:1px solid #68748b;border-radius:6px;padding:0;background:linear-gradient(145deg,#283956,#111a2c 55%,#34415b);color:white;cursor:pointer}
+.card:before{content:"";position:absolute;inset:5px;border:1px solid #d7bd83;border-radius:4px;opacity:.48;pointer-events:none}
+.card .art{position:absolute;inset:0;display:grid;place-items:center;font-family:Georgia,serif;font-size:clamp(10px,2.1vw,19px);font-weight:700;letter-spacing:.04em;color:#f2dfb6;text-shadow:0 2px 5px #000;text-align:center;padding:8px}
+.card .num{position:absolute;left:4px;bottom:4px;background:#080a12d9;border-radius:3px;padding:2px 4px;font-size:clamp(7px,.9vw,10px)}
+.card .gift{position:absolute;right:4px;top:4px;display:flex;align-items:center;gap:2px;max-width:62%;padding:2px 4px;border-radius:5px;background:#080a12e8;border:1px solid #f4d28b;color:#fff;font-size:clamp(8px,1.1vw,11px);font-weight:800;white-space:nowrap;overflow:hidden}
+.card .gift .symbol{font-size:1.1em;flex:0 0 auto}
+.card .gift .count{overflow:hidden;text-overflow:ellipsis}
+.card .artist{position:absolute;left:3px;right:3px;bottom:20px;padding:3px 2px;background:#080d1ce8;border-radius:3px;font-size:clamp(7px,.95vw,10px);font-weight:800;text-align:center;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.configured{border-color:#f4d28b;box-shadow:inset 0 0 0 1px #f4d28b}
+.card:focus-visible{outline:2px solid white;outline-offset:2px}
+button{font:inherit}
+.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+.action{border:1px solid var(--gold);border-radius:8px;padding:8px 12px;background:#1b2945;color:var(--gold);font-weight:700;cursor:pointer}
+.action.primary{background:#77551e;color:white}
+dialog{width:min(390px,calc(100vw - 28px));border:1px solid var(--gold);border-radius:13px;background:#101a30;color:white;padding:15px}
+dialog::backdrop{background:#000b}
+dialog h2{font-size:16px;color:var(--gold);margin:0 0 12px}
+.field{margin:10px 0}
+.help{font-size:11px;color:var(--muted);line-height:1.4}
+@media(max-width:520px){body{padding:8px}.controls{grid-template-columns:1fr 1fr}.panel{padding:9px}.board{gap:3px}.card .gift{right:2px;top:2px;padding:1px 3px}.card .num{left:2px;bottom:2px}.card .artist{bottom:17px}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Teste visual — presentes nas 25 cartas</h1>
+  <p class="note">Protótipo separado: serve para conferir a posição do símbolo e do contador. Não altera nem controla uma partida real.</p>
+  <section class="panel">
+    <div class="controls">
+      <label>Categoria principal
+        <select id="category">
+          <option value="asian">Atores asiáticos</option>
+          <option value="western">Atores ocidentais</option>
+          <option value="anime">Animes</option>
+          <option value="idols">Idols</option>
+        </select>
+      </label>
+      <label>Opção da categoria
+        <select id="subcategory"></select>
+      </label>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" id="mix"> Mesclar gêneros</label>
+      <label><input type="checkbox" id="mini"> Incluir mini-dramas (categoria asiática)</label>
+    </div>
+  </section>
+  <section class="panel">
+    <div class="board-head"><strong>Prévia das 25 cartas</strong><span class="help">Toque numa carta para configurar o presente</span></div>
+    <div class="board" id="board"></div>
+  </section>
+</main>
+<dialog id="editor">
+  <h2 id="editorTitle">Configurar presente da carta</h2>
+  <div class="field"><label for="giftName">Nome do presente</label><input id="giftName" placeholder="Ex.: Coração vermelho"></div>
+  <div class="field"><label for="giftSymbol">Símbolo que aparecerá na carta</label><input id="giftSymbol" maxlength="5" placeholder="Ex.: ❤️"></div>
+  <p class="help">O símbolo e o contador aparecem sobre a carta, no cantinho superior direito. A imagem e o nome da carta não mudam de tamanho.</p>
+  <div class="actions">
+    <button class="action" id="clearGift" type="button">Limpar</button>
+    <button class="action" id="cancel" type="button">Cancelar</button>
+    <button class="action primary" id="save" type="button">Salvar</button>
+  </div>
+</dialog>
+<script>
+(function(){
+  const options={
+    asian:[['Geral','geral'],['Atores','atores'],['Atrizes','atrizes']],
+    western:[['Geral','geral'],['Atores','atores'],['Atrizes','atrizes'],['Franquias (Marvel, DC etc.)','franquias']],
+    anime:[['Geral','geral'],['Títulos de anime','titulos']],
+    idols:[['Geral','geral'],['Grupos K-pop','grupos'],['Solistas K-pop masculinos','kpop-m'],['Solistas K-pop femininos','kpop-f'],['Solistas ocidentais','ocidentais']]
+  };
+  const names=['ARTISTA 01','ARTISTA 02','ARTISTA 03','ARTISTA 04','ARTISTA 05','ARTISTA 06','ARTISTA 07','ARTISTA 08','ARTISTA 09','ARTISTA 10','ARTISTA 11','ARTISTA 12','ARTISTA 13','ARTISTA 14','ARTISTA 15','ARTISTA 16','ARTISTA 17','ARTISTA 18','ARTISTA 19','ARTISTA 20','ARTISTA 21','ARTISTA 22','ARTISTA 23','ARTISTA 24','ARTISTA 25'];
+  const state={gifts:{},selected:0};
+  const category=document.getElementById('category'),sub=document.getElementById('subcategory'),board=document.getElementById('board'),dialog=document.getElementById('editor');
+  function updateSub(){sub.innerHTML=options[category.value].map(o=>'<option value="'+o[1]+'">'+o[0]+'</option>').join('');}
+  function render(){
+    board.innerHTML=names.map((name,i)=>{
+      const gift=state.gifts[i]||{};
+      const badge=gift.name?'<span class="gift"><span class="symbol">'+escapeHtml(gift.symbol||'🎁')+'</span><span class="count">0</span></span>':'';
+      return '<button class="card '+(gift.name?'configured':'')+'" type="button" data-card="'+i+'" aria-label="Configurar presente da carta '+(i+1)+'">'+badge+'<span class="art">SHER<br>BLUSS</span><span class="artist">'+name+'</span><span class="num">'+String(i+1).padStart(2,'0')+'</span></button>';
+    }).join('');
+  }
+  function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  board.addEventListener('click',e=>{
+    const card=e.target.closest('[data-card]');if(!card)return;
+    state.selected=Number(card.dataset.card);
+    const gift=state.gifts[state.selected]||{};
+    document.getElementById('editorTitle').textContent='Carta '+String(state.selected+1).padStart(2,'0')+' — configurar presente';
+    document.getElementById('giftName').value=gift.name||'';
+    document.getElementById('giftSymbol').value=gift.symbol||'';
+    dialog.showModal();
+  });
+  document.getElementById('save').addEventListener('click',()=>{
+    const name=document.getElementById('giftName').value.trim(),symbol=document.getElementById('giftSymbol').value.trim();
+    if(name)state.gifts[state.selected]={name,symbol:symbol||'🎁'};
+    else delete state.gifts[state.selected];
+    dialog.close();render();
+  });
+  document.getElementById('clearGift').addEventListener('click',()=>{
+    delete state.gifts[state.selected];dialog.close();render();
+  });
+  document.getElementById('cancel').addEventListener('click',()=>dialog.close());
+  category.addEventListener('change',updateSub);
+  updateSub();render();
+})();
+</script>
+</body>
+</html>
