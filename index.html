@@ -7341,7 +7341,7 @@
           const finalNotice=duoOutcome+(isFinal?'<div class="sb-mp-final-notice"><strong>Apenas '+activeCardCount+' cartas na mesa ('+activeParticipantCount+' participantes ativos).</strong><br>Envie uma ação para cada carta ativa que você controla; se tiver duas cartas, envie duas ações separadas por espaço.</div>':'');
           const actionPanel=me&&me.submitted
             ? '<div class="sb-mp-action-panel">'+finalNotice+'<p class="sb-mp-action-status">Sua jogada foi enviada. Aguardando os outros participantes.</p><button type="button" onclick="sbMpEditActions()">Editar jogada</button></div>'
-            : '<div class="sb-mp-action-panel">'+finalNotice+'<strong>Enviar sua jogada</strong><p class="sb-mp-action-status">'+(isFinal?'No mata-mata, envie uma ação para cada carta ativa sua, separadas por espaço. Ex.: 06 > 18 # 07 > 11 *':'Na rodada normal, envie uma ação para cada carta ativa sua, separadas por espaço. Ex.: 06 > 18 * 07 > 11 # 08 > 20 !')+'</p><textarea id="sbMpActionInput" placeholder="'+(isFinal?'5 cartas: 06 > 18 # 07 > 11 * 08 > 20 ! 09 > 14 # 10 > 03 *':'5 cartas: 06 > 18 * 07 > 11 # 08 > 20 ! 09 > 14 * 10 > 03 #')+'"></textarea><div class="sb-mp-action-status" id="sbMpActionStatus"></div><button type="button" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">Enviar jogada</button></div>';
+            : '<div class="sb-mp-action-panel">'+finalNotice+'<strong>Enviar sua jogada</strong><p class="sb-mp-action-status">Envie três comandos: um referente ao policial, um ao ladrão e um à vítima, separados por espaço. Ex.: 06 > 18 * 07 > 11 # 08 > 20 !</p><textarea id="sbMpActionInput" placeholder="3 comandos: 06 > 18 * 07 > 11 # 08 > 20 !"></textarea><div class="sb-mp-action-status" id="sbMpActionStatus"></div><button type="button" onclick="sbMpSubmitActions(\''+esc(roomId)+'\')">Enviar jogada</button></div>';
           const isHost=game.hostUid===player.id;
           const allSent=Number(game.submittedCount||0)>=activeParticipantCount;
           const bottomName='';
@@ -14361,14 +14361,14 @@ const slides=[...track.children];dots.innerHTML=slides.map((_,i)=>'<button type=
   pointer-events:none!important;
 }
 #sbMpBoard.sb-mp-board-only #sbMpActionStatus:empty{display:none!important}
-/* A confirmação fica legível logo abaixo do cabeçalho, sem ser cortada em 10px. */
+/* Mantém a confirmação discreta no tamanho aprovado: 10px e fonte 8px. */
 #sbMpBoard.sb-mp-board-only>.sb-mp-submitted-notice{
-  display:block!important;height:auto!important;min-height:25px!important;
-  max-height:none!important;overflow:visible!important;
-  margin:0!important;padding:5px 8px!important;
-  color:#fbbf24!important;background:rgba(7,17,39,.78)!important;
-  font:700 12px/1.35 system-ui,sans-serif!important;
-  white-space:normal!important;text-align:center!important;
+  display:block!important;box-sizing:border-box!important;width:100%!important;
+  height:10px!important;min-height:10px!important;max-height:10px!important;
+  overflow:hidden!important;margin:0!important;padding:0 2px!important;
+  color:#fbbf24!important;background:rgba(7,17,39,.45)!important;
+  font:700 8px/10px system-ui,sans-serif!important;
+  white-space:nowrap!important;text-align:center!important;
 }
 /* O placeholder é apenas uma dica, não texto digitado. */
 #sbMpBoard.sb-mp-board-only #sbMpActionInput::placeholder{
