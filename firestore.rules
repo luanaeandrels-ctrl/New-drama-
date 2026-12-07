@@ -526,6 +526,32 @@ service cloud.firestore {
       }
 
       // -------------------------------------------------
+      // RESERVAS DE UTT — únicas dentro desta sala
+      // -------------------------------------------------
+      match /utt_reservations/{reservationId} {
+        allow read: if isGameRoomMember(roomId);
+        allow create: if isGameRoomMember(roomId)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.roomId == roomId
+          && request.resource.data.kind in ['name','src']
+          && request.resource.data.key is string
+          && request.resource.data.key.size() <= 700
+          && reservationId == request.resource.data.kind + '_' + request.resource.data.key
+          && request.resource.data.keys().hasOnly(['uid','roomId','kind','key','updatedAt']);
+        allow update: if isGameRoomMember(roomId)
+          && resource.data.uid == request.auth.uid
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.roomId == roomId
+          && request.resource.data.kind in ['name','src']
+          && request.resource.data.key is string
+          && request.resource.data.key.size() <= 700
+          && reservationId == request.resource.data.kind + '_' + request.resource.data.key
+          && request.resource.data.keys().hasOnly(['uid','roomId','kind','key','updatedAt']);
+        allow delete: if isGameRoomMember(roomId)
+          && resource.data.uid == request.auth.uid;
+      }
+
+      // -------------------------------------------------
       // PAPÉIS SECRETOS
       // -------------------------------------------------
 
