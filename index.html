@@ -7381,8 +7381,19 @@
             if(type==='protection')return 'Ataque bloqueado por defesa';
             return 'Resultado não informado pelo motor';
           };
+          const historyResultShort=action=>{
+            const full=historyResultText(action),value=String(full||'').toLowerCase();
+            if(/sem efeito|sem ação|nao teve efeito|não teve efeito/.test(value))return 'Sem SAJ';
+            if(value.includes('captur'))return 'Preso';
+            if(value.includes('recuper'))return 'Recup.';
+            if(value.includes('denúncia correta')||value.includes('denuncia correta'))return 'Denúncia OK';
+            if(value.includes('bloqueado')||value.includes('proteção')||value.includes('protecao'))return 'Bloq.';
+            if(value.includes('bem-sucedido')||value.includes('sucesso'))return 'Ação OK';
+            if(value==='resultado não informado pelo motor')return '—';
+            return full.length>12?full.slice(0,10)+'…':full;
+          };
           const ownAttackNumbers=new Set((Array.isArray(me?.numbers)?me.numbers:[]).map(Number));const availableAttackNumbers=allCards.filter(card=>card.active!==false&&!ownAttackNumbers.has(Number(card.number))).map(card=>Number(card.number)).filter(Number.isFinite).sort((a,b)=>a-b);const submittedNoticeHtml='<div class="sb-mp-submitted-notice" id="sbMpSubmittedNotice" role="status" aria-live="polite">'+(me?.submitted?'Jogada enviada · aguardando início da rodada':'')+'</div>';const attackNumbersHtml='<div class="sb-mp-attack-numbers" aria-label="Números disponíveis para atacar">'+availableAttackNumbers.map(number=>'<span>'+String(number).padStart(2,'0')+'</span>').join('')+'</div>';
-          const historyHtml='<section class="sb-mp-history" aria-label="Histórico de jogadas"><h4>Histórico</h4><div class="sb-mp-history-list">'+(historyRows.length?historyRows.map(row=>'<div class="sb-mp-history-entry"><div class="sb-mp-history-actions">'+historyActionTypes.map(([type,label])=>{const action=row.actions[type];const color=action?historyResultClass(action):'is-history-grey';const command=action?String(action.command||(action.source!=null&&action.target!=null?String(action.source)+' > '+String(action.target):action.target??'')):'—';const result=action?historyResultText(action):'Sem '+label.toLowerCase();const title=action?command+' • '+label+' • '+result:'Sem '+label.toLowerCase();const resultHtml=action&&/^sem efeito (?:nesta rodada|nessa jogada)$/i.test(result)?'<small>Sem<br>Efeito</small>':'<small>'+esc(result)+'</small>';return '<span class="sb-mp-history-action '+color+'" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+(action?'<b class="sb-mp-history-command">'+esc(command)+'</b>'+resultHtml:'—')+'</span>';}).join('')+'</div></div>').join(''):'<div class="sb-mp-history-empty-message">Nenhuma jogada registrada</div>')+'</div></section>';
+          const historyHtml='<section class="sb-mp-history" aria-label="Histórico de jogadas"><h4>Histórico</h4><div class="sb-mp-history-list">'+(historyRows.length?historyRows.map(row=>'<div class="sb-mp-history-entry"><div class="sb-mp-history-actions">'+historyActionTypes.map(([type,label])=>{const action=row.actions[type];const color=action?historyResultClass(action):'is-history-grey';const command=action?String(action.command||(action.source!=null&&action.target!=null?String(action.source)+' > '+String(action.target):action.target??'')):'—';const result=action?historyResultText(action):'Sem '+label.toLowerCase();const title=action?command+' • '+label+' • '+result:'Sem '+label.toLowerCase();const shortResult=action?historyResultShort(action):'';const resultHtml=action?'<small class="sb-mp-history-result-short">'+esc(shortResult)+'</small>':'';const compactCommand=command.replace(/\\s+/g,'');return '<span class="sb-mp-history-action '+color+'" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+(action?'<b class="sb-mp-history-command">'+esc(compactCommand)+'</b>'+resultHtml:'—')+'</span>';}).join('')+'</div></div>').join(''):'<div class="sb-mp-history-empty-message">Nenhuma jogada registrada</div>')+'</div></section>';
           const signature=JSON.stringify({status:game.status,round:game.round,phase:game.phase,teamResult:game.teamResult,podiumResult:game.podiumResult||[],history:historyEntries,pendingHistory:pendingEntries,cards:cards.map(c=>[c.number,c.active,c.revealed,c.imageUrl]),participants:participants.map(p=>[p.id,p.name,p.teamId,p.numbers,p.active,p.submitted,p.actedLastRound]),submitted:game.submittedCount});
           if(signature===lastSignature)return;
           lastSignature=signature;
@@ -14418,9 +14429,7 @@ const slides=[...track.children];dots.innerHTML=slides.map((_,i)=>'<button type=
  display:block!important;flex:0 0 auto!important;font-weight:700!important;
  line-height:6px!important;margin:0!important;padding:0!important;
 }
-#sbMpBoard.sb-mp-board-only .sb-mp-my-numbers strong,
-#sbMpBoard.sb-mp-board-only .sb-mp-pending-actions strong{font-size:5px!important}
-#sbMpBoard.sb-mp-board-only .sb-mp-adversary-numbers strong{font-size:3px!important;line-height:4px!important}
+#sbMpBoard.sb-mp-board-only .sb-mp-my-numbers strong,#sbMpBoard.sb-mp-board-only .sb-mp-adversary-numbers strong,#sbMpBoard.sb-mp-board-only .sb-mp-pending-actions strong{font-size:6px!important;line-height:7px!important}
 #sbMpBoard.sb-mp-board-only .sb-mp-my-numbers span,
 #sbMpBoard.sb-mp-board-only .sb-mp-adversary-numbers span,
 #sbMpBoard.sb-mp-board-only .sb-mp-pending-actions span{
@@ -14439,6 +14448,14 @@ const slides=[...track.children];dots.innerHTML=slides.map((_,i)=>'<button type=
   width:100%!important;max-width:none!important;
  }
 }
+
+/* Histórico com fundo azul sólido e comando/resultado na mesma linha. */
+#sbMpBoard.sb-mp-board-only>.sb-mp-history{background:#123b70!important;border:1px solid #28558b!important;color:#fff!important;box-shadow:none!important}
+#sbMpBoard.sb-mp-board-only>.sb-mp-history h4,#sbMpBoard.sb-mp-board-only .sb-mp-history-empty-message,#sbMpBoard.sb-mp-board-only .sb-mp-history-name{color:#fff!important}
+#sbMpBoard.sb-mp-board-only .sb-mp-history-entry{background:transparent!important;color:#fff!important}
+#sbMpBoard.sb-mp-board-only .sb-mp-history-action{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:2px!important;white-space:nowrap!important;overflow:hidden!important;font-size:12px!important;line-height:12px!important;color:#fff!important;border-color:rgba(255,255,255,.22)!important}
+#sbMpBoard.sb-mp-board-only .sb-mp-history-command{display:inline-block!important;flex:0 0 auto!important;font-size:12px!important;line-height:12px!important;color:#fff!important;white-space:nowrap!important}
+#sbMpBoard.sb-mp-board-only .sb-mp-history-result-short{display:inline-block!important;flex:0 1 auto!important;font-size:8px!important;line-height:9px!important;color:#fff!important;opacity:1!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important}
 </style>
 
 </body>
