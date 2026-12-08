@@ -5655,8 +5655,8 @@
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Preparar partida</h3><button type="button" class="btn-pill-gold" id="sbLiveResumeRoomButton" hidden style="display:none" onclick="sbLiveResumeLastRoom()">Sala aberta — retomar</button></div>
             <div class="sb-live-setup-row">
               <label>Categoria<br><select id="sbLiveParentCategory" onchange="sbUpdateLiveCategorySubcategory()"><option value="atores-asiaticos" selected>Atores asiáticos</option><option value="atores-ocidentais">Atores ocidentais</option><option value="idols">Idols</option><option value="anime">Anime</option></select><select id="sbLiveCategory" onchange="sbLiveRenderParticipants();sbLiveShowCategoryStatus()" style="margin-top:5px"><option value="geral-asiaticos" selected>Geral</option><option value="atores-asiaticos">Atores</option><option value="atrizes-asiaticas">Atrizes</option></select></label>
-              <label>Quantidade de participantes<br><select id="sbLiveCount" onchange="sbLiveUpdateCardChoices();sbLiveRenderParticipants()"><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option></select></label>
-              <label>Cartas por participante<br><select id="sbLiveCardsPerPlayer" onchange="sbLiveRenderParticipants()"><option value="1">1 carta</option><option value="2">2 cartas</option><option value="3">3 cartas</option><option value="4">4 cartas</option><option value="5" selected>5 cartas</option><option value="7">7 cartas</option><option value="10">10 cartas</option></select></label>
+              <label>Quantidade de participantes<br><select id="sbLiveCount" onchange="sbLiveUpdateCardChoices();sbLiveRenderParticipants()"><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option></select></label>
+              <label>Cartas por participante<br><select id="sbLiveCardsPerPlayer" onchange="sbLiveRenderParticipants()"><option value="4">4 cartas</option><option value="5" selected>5 cartas</option></select></label>
             </div>
             <p id="sbLiveCategoryStatus" style="margin:8px 0;color:#f2d9a5;font-size:12px">Geral / Misto usa as imagens disponíveis de atores asiáticos e Idols.</p>
             <label style="display:flex;align-items:center;gap:9px;margin:14px 0 8px;color:#f2d9a5">
@@ -5775,6 +5775,7 @@
         else if(!document.getElementById('sbLiveIndependentScreen')){clearInterval(window.__sbLiveAdminRefreshTimer);window.__sbLiveAdminRefreshTimer=null;}
       },2000);
       window.sbUpdateLiveCategorySubcategory();
+      window.sbLiveUpdateCardChoices();
       if(typeof window.sbLiveCheckLastOpenRoom==='function')window.sbLiveCheckLastOpenRoom();
     };
 
@@ -5791,22 +5792,19 @@
       status.textContent=waiting?label+' — ainda aguardando imagens. Esta categoria não está liberada para partidas.':'Categoria com imagens disponíveis.';
     };
 
+    window.sbLiveAllowedCardCounts=function(count){
+      const allowed={3:[3,4,5],4:[4,5],5:[3,4,5],6:[3,4,5],7:[2,3,4,5],8:[2,3,4,5],9:[2,3,4,5],10:[2,3,4],11:[2,3],12:[2,3],13:[2],14:[2,3],15:[2,3],16:[2],17:[2],18:[2],19:[2],20:[2]};
+      return allowed[Number(count)]||[];
+    };
     window.sbLiveUpdateCardChoices=function(){
       const count=Number(document.getElementById('sbLiveCount')?.value||4);
       const select=document.getElementById('sbLiveCardsPerPlayer');
       if(!select)return;
-      const options=count===2?[5,10]:count===3?[5,7]:count>=10?[1,2,3,4,5]:[5];
+      const allowed=window.sbLiveAllowedCardCounts(count);
       const previous=Number(select.value||5);
-      select.innerHTML=options.map(n=>'<option value="'+n+'">'+n+' cartas</option>').join('');
-      select.value=options.includes(previous)?String(previous):'5';
-    };
-    window.sbLiveUpdateCardChoices = function(){
-      const count=Number(document.getElementById('sbLiveCount')?.value||4);
-      const select=document.getElementById('sbLiveCardsPerPlayer');
-      if(!select)return;
-      const allowed=count===2?[5,10]:count===3?[5,7]:count>=6&&count<=20?[1,2,3,4,5]:[5];
       select.innerHTML=allowed.map(n=>'<option value="'+n+'">'+n+' '+(n===1?'carta':'cartas')+'</option>').join('');
-      select.value=String(count===3?5:count>=6&&count<=20?1:5);
+      const fallback=allowed.includes(5)?5:(allowed[allowed.length-1]||2);
+      select.value=String(allowed.includes(previous)?previous:fallback);
     };
 
     window.sbLiveAddParticipant = function() {
@@ -6002,12 +6000,12 @@
       if (!status) return;
       if (!window.sbLiveSaveParticipants()) return;
       const chatText = document.getElementById('sbLiveChatPaste')?.value || '';
-      if (!Number.isInteger(count) || count < 2 || count > 20) {
-        status.textContent = 'Escolha entre 2 e 20 participantes.';
+      if (!Number.isInteger(count) || count < 3 || count > 20) {
+        status.textContent = 'Escolha entre 3 e 20 participantes.';
         return;
       }
-      const allowedCards=count===2?[5,10]:count===3?[5,7]:count>=6&&count<=20?[1,2,3,4,5]:[5];
-      if(!allowedCards.includes(cardsPerPlayer)){status.textContent='Quantidade de cartas inválida para este número de participantes.';return;}
+      const allowedCards=window.sbLiveAllowedCardCounts(count);
+      if(!allowedCards.includes(cardsPerPlayer)){status.textContent='Essa combinação de participantes e cartas não está disponível no Multiplayer.';return;}
       try {
         status.textContent = 'Carregando as imagens enviadas e criando a partida...';
         const includeMiniDrama = !!document.getElementById('sbLiveIncludeMiniDrama')?.checked;
