@@ -5799,12 +5799,12 @@
       window.__sbLiveUttOptionsPromise=(async()=>{
         const categories=['idols-exo','idols-suju','idols-bts','idols-blackpink','idols-outros-grupos'];
         const loaded=await Promise.all(categories.map(category=>sbLoadCategoryPhotos(category,true)));
-        const seen=new Set(),options=[];
+        const seen=new Set(),options=[],groupLabels={'idols-exo':'EXO','idols-suju':'Super Junior','idols-bts':'BTS','idols-blackpink':'BLACKPINK','idols-outros-grupos':'Outros grupos'};
         loaded.flat().forEach(item=>{
           const src=new URL(item.src,location.href).href;
           if(!src.startsWith('https://')||seen.has(src))return;
           seen.add(src);
-          options.push({name:String(item.name||'Idol'),group:String(item.group||item.category||''),category:String(item.category||''),src});
+          options.push({name:String(item.name||'Idol'),group:String(item.group||groupLabels[item.category]||item.category||''),category:String(item.category||''),src});
         });
         window.__sbLiveUttOptions=options;
         window.__sbLiveUttOptionsLoaded=true;
@@ -5893,7 +5893,7 @@
         details.innerHTML = `<section class="sb-live-private-history"><h4>Histórico das jogadas</h4><div><span>A partida ainda não começou.</span></div></section>`;
       }
       const textarea = document.getElementById('sbLiveChatPaste');
-      if (textarea) textarea.value = list.slice(0,count).map(item => typeof item === 'string' ? item : item.name + ' | ' + (item.numbers||[]).join(',') + ' | ' + (item.uttFavoriteSrc||'') + ' | ' + (item.uttFavoriteName||'')).join('\\n');
+      if (textarea) textarea.value = list.slice(0,count).map(item => typeof item === 'string' ? item : item.name + ' | ' + (item.numbers||[]).join(',') + ' | ' + (item.uttFavoriteSrc||'') + ' | ' + (item.uttFavoriteName||'')).join('\n');
     };
 
     window.sbLiveRemoveParticipant = function(index) {
@@ -6038,6 +6038,9 @@
       const cardsPerPlayer=Number(document.getElementById('sbLiveCardsPerPlayer')?.value||5);
       if (!status) return;
       if (!window.sbLiveSaveParticipants()) return;
+      const configuredParticipants=(window.__sbLiveParticipants||[]).slice(0,count);
+      const missingUtt=configuredParticipants.filter(item=>typeof item==='string'||!String(item.uttFavoriteSrc||'').trim()).map(item=>typeof item==='string'?item:item.name);
+      if(missingUtt.length&&!window.confirm('Estes participantes estão sem UTT: '+missingUtt.join(', ')+'. Deseja criar a partida mesmo assim?'))return;
       const chatText = document.getElementById('sbLiveChatPaste')?.value || '';
       if (!Number.isInteger(count) || count < 3 || count > 20) {
         status.textContent = 'Escolha entre 3 e 20 participantes.';
