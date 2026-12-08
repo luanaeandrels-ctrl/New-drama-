@@ -187,7 +187,7 @@ function publicState(game) {
     participantCount: p.participants.length, activeParticipantCount, activeCardCount, submittedCount,
     mode: p.mode || 'solo', teams: (p.teams || []).map(t => ({ id:t.id, name:t.name, members:(t.memberUids || []).map(uid => p.participants.find(x => x.id === uid)?.name || '@participante') })), teamResult: p.teamResult || null, victoryResult: p.victoryResult || null, podiumResult: p.podiumResult || [],
     hostUid: p.hostUid || null,
-    participants: p.participants.map(x => ({ id: x.id, name: publicName(x.name), teamId:x.teamId || null, numbers: p.cards.filter(c => c.ownerId === x.id).map(c => Number(c.number)).sort((a,b)=>a-b), connected: x.connected !== false, active: activeOwnerIds.has(x.id),
+    participants: p.participants.map(x => ({ id: x.id, name: publicName(x.name), teamId:x.teamId || null, numbers: p.cards.filter(c => c.ownerId === x.id && c.active).map(c => Number(c.number)).sort((a,b)=>a-b), connected: x.connected !== false, active: activeOwnerIds.has(x.id),
       submitted: Boolean(p.pendingActions && p.pendingActions[x.id]),
       actedLastRound: (p.lastRoundParticipantIds || []).includes(x.id) })),
     cards: p.cards.slice().sort((a,b)=>Number(a.number)-Number(b.number)).map(c => ({ number: c.number, ownerName: publicName(c.ownerName), back: c.back,
