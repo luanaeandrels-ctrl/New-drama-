@@ -5792,6 +5792,38 @@
       status.textContent=waiting?label+' — ainda aguardando imagens. Esta categoria não está liberada para partidas.':'Categoria com imagens disponíveis.';
     };
 
+    window.__sbLiveUttOptions=window.__sbLiveUttOptions||[];
+    window.sbLiveLoadUttOptions=async function(){
+      if(window.__sbLiveUttOptionsPromise)return window.__sbLiveUttOptionsPromise;
+      window.__sbLiveUttOptionsPromise=(async()=>{
+        const categories=['idols-exo','idols-suju','idols-bts','idols-blackpink','idols-outros-grupos'];
+        const loaded=await Promise.all(categories.map(category=>sbLoadCategoryPhotos(category,true)));
+        const seen=new Set(),options=[];
+        loaded.flat().forEach(item=>{
+          const src=new URL(item.src,location.href).href;
+          if(!src.startsWith('https://')||seen.has(src))return;
+          seen.add(src);
+          options.push({name:String(item.name||'Idol'),group:String(item.group||item.category||''),category:String(item.category||''),src});
+        });
+        window.__sbLiveUttOptions=options;
+        window.sbLiveRenderParticipants();
+        const status=document.getElementById('sbLiveAdminStatus');
+        if(!options.length&&status)status.textContent='A lista de UTT ainda não carregou imagens de Idols.';
+        return options;
+      })().finally(()=>{window.__sbLiveUttOptionsPromise=null;});
+      return window.__sbLiveUttOptionsPromise;
+    };
+    window.sbLiveSetParticipantUtt=function(index,src){
+      const list=window.__sbLiveParticipants||[],item=list[Number(index)];
+      if(!item||typeof item==='string')return;
+      const selected=String(src||'');
+      const option=(window.__sbLiveUttOptions||[]).find(entry=>entry.src===selected);
+      item.uttFavoriteSrc=option?option.src:'';
+      item.uttFavoriteName=option?option.name:'';
+      item.uttFavoriteGroup=option?option.group:'';
+      window.sbLiveRenderParticipants();
+    };
+
     window.sbLiveAllowedCardCounts=function(count){
       const allowed={3:[3,4,5],4:[4,5],5:[3,4,5],6:[3,4,5],7:[2,3,4,5],8:[2,3,4,5],9:[2,3,4,5],10:[2,3,4],11:[2,3],12:[2,3],13:[2],14:[2,3],15:[2,3],16:[2],17:[2],18:[2],19:[2],20:[2]};
       return allowed[Number(count)]||[];
@@ -5805,6 +5837,7 @@
       select.innerHTML=allowed.map(n=>'<option value="'+n+'">'+n+' '+(n===1?'carta':'cartas')+'</option>').join('');
       const fallback=allowed.includes(5)?5:(allowed[allowed.length-1]||2);
       select.value=String(allowed.includes(previous)?previous:fallback);
+      if(typeof window.sbLiveLoadUttOptions==='function')window.sbLiveLoadUttOptions();
     };
 
     window.sbLiveAddParticipant = function() {
@@ -5843,18 +5876,22 @@
       if (controls && list.length) controls.hidden = false;
       const details = document.getElementById('sbLivePrivateDetails');
       if (details && !window.__sbLiveRoomId) {
+        const uttOptions=Array.isArray(window.__sbLiveUttOptions)?window.__sbLiveUttOptions:[];
         const people = list.map((item,index) => {
           const name = typeof item === 'string' ? item : item.name;
           const numbers = typeof item === 'string' ? [] : (item.numbers || []);
           const shown = numbers.length ? numbers.map(n=>String(n).padStart(2,'0')).join(' · ') : 'Sem cartas escolhidas';
-          return `<div class="sb-live-private-person"><strong>${sbSafeText(name)}</strong><span>${sbSafeText(shown)}</span><button type="button" aria-label="Remover participante" title="Remover participante" onclick="sbLiveRemoveParticipant(${index})" style="margin-left:auto;flex:0 0 auto;border:0;background:transparent;color:#f4d28b;font-size:18px;line-height:1;cursor:pointer;padding:0 4px">×</button></div>`;
+          const selectedSrc=String(item.uttFavoriteSrc||'');
+          const uttOptionsHtml=uttOptions.map(option=>'<option value="'+sbSafeText(option.src)+'" '+(selectedSrc===option.src?'selected':'')+'>'+sbSafeText(option.name+(option.group?' · '+option.group:''))+'</option>').join('');
+          const uttPicker='<label style="display:block;grid-column:1/-1;margin:4px 0 8px;color:#cfe4ff;font-size:11px;font-weight:700">UTT do participante (opcional)<select onchange="sbLiveSetParticipantUtt('+index+',this.value)" style="display:block;width:100%;margin-top:4px;padding:7px;border-radius:7px;background:#0c1b3b;color:#fff;border:1px solid #526d9a;font-size:11px"><option value="">Sem UTT</option>'+uttOptionsHtml+'</select></label>';
+          return `<div class="sb-live-private-person" style="flex-wrap:wrap"><strong>${sbSafeText(name)}</strong><span>${sbSafeText(shown)}</span><button type="button" aria-label="Remover participante" title="Remover participante" onclick="sbLiveRemoveParticipant(${index})" style="margin-left:auto;flex:0 0 auto;border:0;background:transparent;color:#f4d28b;font-size:18px;line-height:1;cursor:pointer;padding:0 4px">×</button>${uttPicker}</div>`;
         }).join('');
         const mapDetails = document.getElementById('sbLivePrivateMapDetails');
         if (mapDetails) mapDetails.innerHTML = `<section class="sb-live-private-map"><h4>Mapa privado de participantes</h4><div class="sb-live-private-people">${people || '<span>Adicione participantes para preencher o mapa.</span>'}</div></section>`;
         details.innerHTML = `<section class="sb-live-private-history"><h4>Histórico das jogadas</h4><div><span>A partida ainda não começou.</span></div></section>`;
       }
       const textarea = document.getElementById('sbLiveChatPaste');
-      if (textarea) textarea.value = list.slice(0,count).map(item => typeof item === 'string' ? item : item.name + (item.numbers?.length ? ' | ' + item.numbers.join(',') : '')).join('\\n');
+      if (textarea) textarea.value = list.slice(0,count).map(item => typeof item === 'string' ? item : item.name + ' | ' + (item.numbers||[]).join(',') + ' | ' + (item.uttFavoriteSrc||'') + ' | ' + (item.uttFavoriteName||'')).join('\\n');
     };
 
     window.sbLiveRemoveParticipant = function(index) {
@@ -5926,7 +5963,7 @@
       const textarea = document.getElementById('sbLiveChatPaste');
       if (textarea) textarea.value = list.slice(0, count).map(item => {
         if (typeof item === 'string') return item;
-        return item.name + (item.numbers?.length ? ' | ' + item.numbers.join(',') : '');
+        return item.name + ' | ' + (item.numbers||[]).join(',') + ' | ' + (item.uttFavoriteSrc||'') + ' | ' + (item.uttFavoriteName||'');
       }).join('\n');
       if (status) status.textContent = `${count} participantes salvos. Agora você pode criar a partida.`;
       return true;
@@ -5967,10 +6004,10 @@
       const entries = String(chatText || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
       if (entries.length < count) throw new Error(`Adicione os nomes dos ${count} participantes.`);
       const parsed = entries.slice(0,count).map(line => {
-        const [rawName, rawNumbers] = line.split('|');
+        const [rawName, rawNumbers, rawUttSrc='', rawUttName=''] = line.split('|');
         const name = rawName.trim();
         const numbers = rawNumbers ? rawNumbers.split(',').map(value => Number(value.trim())) : [];
-        return {name,numbers};
+        return {name,numbers,uttFavoriteSrc:String(rawUttSrc||'').trim(),uttFavoriteName:String(rawUttName||'').trim()};
       });
       const used = parsed.flatMap(item => item.numbers);
       if (used.some(n => !Number.isInteger(n) || n < 1 || n > totalCards)) {
@@ -5989,7 +6026,7 @@
       }
       return parsed.map(item => {
         const selectedPhotos = item.numbers.map(number => photos[number - 1]);
-        return `${item.name} | ${selectedPhotos.join(',')} | ${item.numbers.join(',')}`;
+        return `${item.name} | ${selectedPhotos.join(',')} | ${item.numbers.join(',')} | ${item.uttFavoriteSrc||''} | ${item.uttFavoriteName||''}`;
       }).join('\n');
     }
 
