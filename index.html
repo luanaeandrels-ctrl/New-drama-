@@ -1763,7 +1763,7 @@
     .sb-live-pocket-card.is-thief{border:2px solid #fb4b5f;box-shadow:0 0 0 2px rgba(251,75,95,.34),0 0 14px rgba(251,75,95,.72);filter:brightness(1.08) saturate(1.18)}
     .sb-live-pocket-card img{display:block;width:100%;height:100%;object-fit:cover}
     .sb-live-pocket-card b{position:absolute;left:2px;top:2px;padding:1px 3px;border-radius:3px;background:rgba(10,12,25,.78);color:#fff;font-size:8px}
-    .sb-live-pocket-name{display:none;position:absolute;inset:auto 0 0;padding:3px 2px;background:rgba(10,12,25,.88);color:#fff;font-size:12px;line-height:1.15;text-align:center;overflow-wrap:anywhere}
+    .sb-live-pocket-name{display:none;position:absolute;inset:auto 0 0;padding:3px 2px;background:rgba(10,12,25,.88);color:#fff;font-size:12px;line-height:1.15;text-align:center;overflow-wrap:anywhere}.sb-live-pocket-card.is-utt-card .sb-live-pocket-name{display:block}
     .sb-live-pocket-card.show-name .sb-live-pocket-name{display:block}
     .sb-live-pocket-card.is-out{opacity:.45;filter:grayscale(.7)}
     .sb-live-pocket-empty{padding:10px;text-align:center;font-size:10px;color:#c4c9da}
@@ -6192,7 +6192,7 @@
       };
       window.addEventListener('resize',applyLivePocketWindowBounds);
       const style = document.createElement('style');
-      style.textContent = '#sbLivePocketDetachedGrid .sb-live-pocket-card{position:relative;display:block;aspect-ratio:2/3;min-width:0;overflow:hidden;border:1px solid #59647a;border-radius:5px;background:#20263a;padding:0;cursor:pointer}#sbLivePocketDetachedGrid img{display:block;width:100%;height:100%;object-fit:cover}#sbLivePocketDetachedGrid b{position:absolute;left:2px;top:2px;padding:1px 3px;background:#090d19d9;color:#fff;font-size:9px;border-radius:3px}#sbLivePocketDetachedGrid .sb-live-pocket-name{display:none;position:absolute;inset:auto 0 0;padding:4px 2px;background:#080d1ce8;color:#fff;font-size:11px;text-align:center;overflow-wrap:anywhere}#sbLivePocketDetachedGrid .show-name .sb-live-pocket-name{display:block}#sbLivePocketDetachedGrid .is-out{opacity:.45;filter:grayscale(.7)}';
+      style.textContent = '#sbLivePocketDetachedGrid .sb-live-pocket-card{position:relative;display:block;aspect-ratio:2/3;min-width:0;overflow:hidden;border:1px solid #59647a;border-radius:5px;background:#20263a;padding:0;cursor:pointer}#sbLivePocketDetachedGrid img{display:block;width:100%;height:100%;object-fit:cover}#sbLivePocketDetachedGrid b{position:absolute;left:2px;top:2px;padding:1px 3px;background:#090d19d9;color:#fff;font-size:9px;border-radius:3px}#sbLivePocketDetachedGrid .sb-live-pocket-card.is-utt-card .sb-live-pocket-name{display:block}#sbLivePocketDetachedGrid .sb-live-pocket-name{display:none;position:absolute;inset:auto 0 0;padding:4px 2px;background:#080d1ce8;color:#fff;font-size:11px;text-align:center;overflow-wrap:anywhere}#sbLivePocketDetachedGrid .show-name .sb-live-pocket-name{display:block}#sbLivePocketDetachedGrid .is-out{opacity:.45;filter:grayscale(.7)}';
       document.head.appendChild(style);
       const safe = value => sbSafeText(value);
       let pocketRenderBusy=false;
@@ -6209,12 +6209,12 @@
           grid.style.gridTemplateColumns='repeat('+columns+',minmax(0,1fr))';
           applyLivePocketWindowBounds();
           grid.innerHTML = cards.length ? cards.map(card => {
-            const source = card.imageUrl || card.back || './jogos/jogo-1/verso1.png';
-            const artist = window.__sbLiveArtistByUrl?.[card.imageUrl] || (card.imageUrl ? decodeURIComponent(card.imageUrl.split('/').pop()).replace(/\.(?:jpe?g|png|webp)$/i,'').replace(/[_-]+/g,' ') : 'Nome não disponível');
+            const source = card.uttImageUrl || card.imageUrl || card.back || './jogos/jogo-1/verso1.png';
+            const artist = card.uttName || window.__sbLiveArtistByUrl?.[card.imageUrl] || (card.imageUrl ? decodeURIComponent(card.imageUrl.split('/').pop()).replace(/\.(?:jpe?g|png|webp)$/i,'').replace(/[_-]+/g,' ') : 'Nome não disponível');
             const role = roles[card.number] || roles[String(card.number)] || '';
             const roleStyle = role === 'police' ? 'border:2px solid #38bdf8' : role === 'thief' ? 'border:2px solid #fb4b5f' : '';
             const clickAction = card.revealed ? "this.classList.toggle('show-name')" : "window.sbLiveAskFlipCard(this,'" + roomId + "'," + Number(card.number) + ",window.__sbLivePocketDetachedRender)";
-            return '<button type="button" class="sb-live-pocket-card' + (card.active ? '' : ' is-out') + '" style="' + roleStyle + '" onclick="' + clickAction + '" title="Carta ' + Number(card.number) + (card.revealed ? ' — tocar para ver o nome' : ' — tocar para virar a carta do público') + '"><img src="' + safe(card.imageUrl || source) + '" alt="Carta ' + Number(card.number) + '"><b>' + String(card.number).padStart(2,'0') + '</b><span class="sb-live-pocket-name">' + safe(artist) + '</span></button>';
+            return '<button type="button" class="sb-live-pocket-card' + (card.active ? '' : ' is-out') + (card.isUttCard ? ' is-utt-card' : '') + '" style="' + roleStyle + '" onclick="' + clickAction + '" title="Carta ' + Number(card.number) + (card.isUttCard ? ' — UTT de ' + safe(artist) : card.revealed ? ' — tocar para ver o nome' : ' — tocar para virar a carta do público') + '"><img src="' + safe(card.uttImageUrl || (card.revealed ? card.imageUrl : source)) + '" alt="Carta ' + Number(card.number) + '"><b>' + String(card.number).padStart(2,'0') + '</b><span class="sb-live-pocket-name">' + safe(artist) + '</span></button>';
           }).join('') : '<div style="grid-column:1/-1;text-align:center;padding:12px;color:#b7c2d9">A partida ainda não tem cartas.</div>';
         } catch (error) {
           if (grid) grid.innerHTML = '<div style="grid-column:1/-1;color:#fff;padding:12px">Falha ao atualizar a prévia: ' + safe(error?.message || 'erro desconhecido') + '</div>';
@@ -6247,14 +6247,15 @@
         if (pocket) {
           if (!Object.keys(window.__sbLiveArtistByUrl || {}).length) await sbLiveBuildArtistNameMap();
           pocket.innerHTML = pocketCards.length ? pocketCards.map(card => {
-            const source = card.revealed && card.imageUrl ? card.imageUrl : (card.back || './jogos/jogo-1/verso1.png');
-            const artist = window.__sbLiveArtistByUrl?.[card.imageUrl] || (card.imageUrl ? decodeURIComponent(card.imageUrl.split('/').pop()).replace(/\.(?:jpe?g|png|webp)$/i,'').replace(/[_-]+/g,' ') : 'Nome não disponível');
+            const source = card.uttImageUrl || (card.revealed && card.imageUrl ? card.imageUrl : (card.back || './jogos/jogo-1/verso1.png'));
+            const artist = card.uttName || window.__sbLiveArtistByUrl?.[card.imageUrl] || (card.imageUrl ? decodeURIComponent(card.imageUrl.split('/').pop()).replace(/\.(?:jpe?g|png|webp)$/i,'').replace(/[_-]+/g,' ') : 'Nome não disponível');
             const out = card.active ? '' : ' is-out';
             const role = roles[card.number] || '';
             const roleClass = role === 'police' ? ' is-police' : role === 'thief' ? ' is-thief' : '';
             const safeArtist = sbSafeText(artist);
             const clickAction = card.revealed ? "this.classList.toggle('show-name')" : "window.sbLiveAskFlipCard(this,'" + roomId + "'," + Number(card.number) + ",window.sbLiveRefreshAdmin)";
-            return `<button type="button" class="sb-live-pocket-card${out}${roleClass}" title="Carta ${card.number}${card.revealed ? ' — ' + safeArtist : ' — tocar para virar'}" aria-label="Carta ${card.number}${card.revealed ? ', mostrar nome do artista' : ', tocar para virar'}" onclick="${clickAction}"><img src="${sbSafeText(source)}" alt="Carta ${card.number}"><b>${String(card.number).padStart(2,'0')}</b><span class="sb-live-pocket-name">${safeArtist}</span></button>`;
+            const uttClass=card.isUttCard?' is-utt-card':'';
+            return `<button type="button" class="sb-live-pocket-card${out}${roleClass}${uttClass}" title="Carta ${card.number}${card.isUttCard ? ' — UTT de '+safeArtist : card.revealed ? ' — '+safeArtist : ' — tocar para virar'}" aria-label="Carta ${card.number}${card.isUttCard ? ', UTT atribuído' : card.revealed ? ', mostrar nome do artista' : ', tocar para virar'}" onclick="${clickAction}"><img src="${sbSafeText(card.uttImageUrl||source)}" alt="Carta ${card.number}"><b>${String(card.number).padStart(2,'0')}</b><span class="sb-live-pocket-name">${safeArtist}</span></button>`;
           }).join('') : '<div class="sb-live-pocket-empty">A sala ainda não tem cartinhas.</div>';
         }
         const roleCode = { thief: 'L', police: 'P', victim: 'V', ladrão: 'L', policial: 'P', vítima: 'V', victimRole: 'V' };
