@@ -5794,6 +5794,7 @@
 
     window.__sbLiveUttOptions=window.__sbLiveUttOptions||[];
     window.sbLiveLoadUttOptions=async function(){
+      if(window.__sbLiveUttOptionsLoaded)return window.__sbLiveUttOptions;
       if(window.__sbLiveUttOptionsPromise)return window.__sbLiveUttOptionsPromise;
       window.__sbLiveUttOptionsPromise=(async()=>{
         const categories=['idols-exo','idols-suju','idols-bts','idols-blackpink','idols-outros-grupos'];
@@ -5806,6 +5807,7 @@
           options.push({name:String(item.name||'Idol'),group:String(item.group||item.category||''),category:String(item.category||''),src});
         });
         window.__sbLiveUttOptions=options;
+        window.__sbLiveUttOptionsLoaded=true;
         window.sbLiveRenderParticipants();
         const status=document.getElementById('sbLiveAdminStatus');
         if(!options.length&&status)status.textContent='A lista de UTT ainda não carregou imagens de Idols.';
