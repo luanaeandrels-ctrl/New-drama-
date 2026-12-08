@@ -93,12 +93,15 @@ function parseParticipants(chatText, count, cardsEach = 5) {
   const lines = String(chatText || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   if (lines.length < count) throw new Error(`Cole os nomes dos ${count} participantes, um por linha.`);
   const participants = lines.slice(0, count).map((line, i) => {
-    const [rawName, rawUrls = '', rawNumbers = ''] = line.split('|');
+    const [rawName, rawUrls = '', rawNumbers = '', rawUttSrc = '', rawUttName = ''] = line.split('|');
     const urls = rawUrls.split(',').map(x => x.trim()).filter(Boolean).slice(0, cardsEach);
     const cardNumbers = rawNumbers.trim() ? rawNumbers.split(',').map(x => Number(x.trim())) : [];
+    const uttFavoriteSrc=String(rawUttSrc||'').trim();
+    const uttFavoriteName=String(rawUttName||'').trim();
+    if(uttFavoriteSrc&&!/^https:\/\//i.test(uttFavoriteSrc))throw new Error(`URL do UTT inválida para ${rawName||`participante ${i+1}`}.`);
     if (urls.some(u => !/^https:\/\//i.test(u) && !/^\.\.?\//.test(u))) throw new Error(`URL de foto inválida para ${rawName || `participante ${i + 1}`}. Use endereço HTTPS.`);
     if (cardNumbers.length && (cardNumbers.length !== cardsEach || cardNumbers.some(n => !Number.isInteger(n) || n < 1 || n > count * cardsEach) || new Set(cardNumbers).size !== cardNumbers.length)) throw new Error(`Números de cartas inválidos para ${rawName || `participante ${i + 1}`}.`);
-    return { id: `p${i + 1}`, name: safeName(rawName) || `Participante ${i + 1}`, photoUrls: urls, photoCategories: urls.map(inferArtistCategory), cardNumbers };
+    return { id: `p${i + 1}`, name: safeName(rawName) || `Participante ${i + 1}`, photoUrls: urls, photoCategories: urls.map(inferArtistCategory), cardNumbers, uttFavoriteSrc, uttFavoriteName };
   }).map((p, i) => {
     if (!p.cardNumbers.length) p.cardNumbers = Array.from({ length: cardsEach }, (_, ci) => i * cardsEach + ci + 1);
     return p;
@@ -118,12 +121,22 @@ function cardsPerPlayer(count) {
   return allowed.includes(5)?5:(allowed[allowed.length-1]||2);
 }
 function makeCards(participants, cardCount = 5) {
-  return participants.flatMap((p, pi) => Array.from({ length: cardCount }, (_, ci) => ({
+  const cards=participants.flatMap((p, pi) => Array.from({ length: cardCount }, (_, ci) => ({
     number: Number(p.cardNumbers?.[ci] ?? (pi * cardCount + ci + 1)), ownerId: p.id, ownerName: p.name,
     imageUrl: p.photoUrls[ci] || null, artistCategory: p.photoCategories?.[ci] || inferArtistCategory(p.photoUrls[ci]),
     back: `./jogos/jogo-1/verso${((Number(p.cardNumbers?.[ci] ?? (pi * cardCount + ci + 1)) - 1) % 4) + 1}.png`,
     active: true, revealed: false, revealedRole: null
   })));
+  for(const participant of participants){
+    if(!participant.uttFavoriteSrc)continue;
+    const owned=cards.filter(card=>card.ownerId===participant.id);
+    if(!owned.length)continue;
+    const uttCard=owned[Math.floor(Math.random()*owned.length)];
+    uttCard.uttImageUrl=participant.uttFavoriteSrc;
+    uttCard.uttName=participant.uttFavoriteName||'UTT';
+    uttCard.isUttCard=true;
+  }
+  return cards;
 }
 
 function multiplayerRoleCounts(totalCards){const exact={45:[8,7],44:[7,5],42:[6,4],40:[6,4],39:[5,3],38:[5,3],36:[4,2],35:[4,2],34:[4,2],33:[3,2],32:[3,2],30:[3,2],28:[3,2],27:[3,2],26:[3,2],25:[3,2],24:[3,2],22:[3,2],21:[3,2],20:[3,2],18:[3,2],16:[3,2],15:[2,1],14:[2,1],12:[2,1],10:[2,1]};if(exact[totalCards])return{thieves:exact[totalCards][0],police:exact[totalCards][1]};if(totalCards>=16){const n=Object.keys(exact).map(Number).filter(x=>x<=totalCards).sort((a,b)=>b-a)[0];if(n)return{thieves:exact[n][0],police:exact[n][1]};}return totalCards>=6?{thieves:2,police:1}:{thieves:1,police:1};}
@@ -199,7 +212,7 @@ function publicState(game) {
       submitted: Boolean(p.pendingActions && Array.isArray(p.pendingActions[x.id]) && p.pendingActions[x.id].length === 3),
       actedLastRound: (p.lastRoundParticipantIds || []).includes(x.id) })),
     cards: p.cards.slice().sort((a,b)=>Number(a.number)-Number(b.number)).map(c => ({ number: c.number, ownerName: publicName(c.ownerName), back: c.back,
-      imageUrl: c.revealed ? c.imageUrl : null, revealed: c.revealed, revealedRole: c.revealedRole,
+      imageUrl: c.revealed ? (c.uttImageUrl || c.imageUrl) : null, revealed: c.revealed, revealedRole: c.revealedRole,
       statusLabel: c.statusLabel || null,
       active: c.active, marked: (p.marked||[]).some(n=>Number(n)===Number(c.number)), artistCategory: c.artistCategory || null,
       ownerActedLastRound: (p.lastRoundParticipantIds || []).includes(c.ownerId) })),
@@ -1127,7 +1140,7 @@ export default {
           }
           return json({ ok: true, cardNumber, revealed: true, public: publicState(game) });
         }
-        return json({ ok: true, ...publicState(game), participants: game.private.participants, roles: game.private.roles, events: game.private.events, lastActions: game.private.lastActions, history: game.private.history || [], adminCards: game.private.cards.slice().sort((a,b)=>Number(a.number)-Number(b.number)).map(c => ({ number: c.number, ownerId: c.ownerId, ownerName: c.ownerName, imageUrl: c.imageUrl, back: c.back, active: c.active, revealed: c.revealed, revealedRole: c.revealedRole, statusLabel: c.statusLabel || null })) });
+        return json({ ok: true, ...publicState(game), participants: game.private.participants, roles: game.private.roles, events: game.private.events, lastActions: game.private.lastActions, history: game.private.history || [], adminCards: game.private.cards.slice().sort((a,b)=>Number(a.number)-Number(b.number)).map(c => ({ number: c.number, ownerId: c.ownerId, ownerName: c.ownerName, imageUrl: c.imageUrl, uttImageUrl: c.uttImageUrl || null, uttName: c.uttName || null, isUttCard: c.isUttCard === true, back: c.back, active: c.active, revealed: c.revealed, revealedRole: c.revealedRole, statusLabel: c.statusLabel || null })) });
       }
       const closeLive = path.match(/^\/api\/sequestro-bias\/live\/([A-Z0-9]+)\/close$/i);
       if (closeLive && request.method === 'POST') {
