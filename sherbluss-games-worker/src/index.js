@@ -188,7 +188,7 @@ function publicState(game) {
     mode: p.mode || 'solo', teams: (p.teams || []).map(t => ({ id:t.id, name:t.name, members:(t.memberUids || []).map(uid => p.participants.find(x => x.id === uid)?.name || '@participante') })), teamResult: p.teamResult || null, victoryResult: p.victoryResult || null, podiumResult: p.podiumResult || [],
     hostUid: p.hostUid || null,
     participants: p.participants.map(x => ({ id: x.id, name: publicName(x.name), teamId:x.teamId || null, numbers: p.cards.filter(c => c.ownerId === x.id && c.active).map(c => Number(c.number)).sort((a,b)=>a-b), connected: x.connected !== false, active: activeOwnerIds.has(x.id),
-      submitted: Boolean(p.pendingActions && p.pendingActions[x.id]),
+      submitted: Boolean(p.pendingActions && Array.isArray(p.pendingActions[x.id]) && p.pendingActions[x.id].length === 3),
       actedLastRound: (p.lastRoundParticipantIds || []).includes(x.id) })),
     cards: p.cards.slice().sort((a,b)=>Number(a.number)-Number(b.number)).map(c => ({ number: c.number, ownerName: publicName(c.ownerName), back: c.back,
       imageUrl: c.revealed ? c.imageUrl : null, revealed: c.revealed, revealedRole: c.revealedRole,
@@ -723,23 +723,26 @@ async function submitMultiplayerActions(request, env, roomId) {
   catch (error) { return fail(error.message || 'Formato de jogada inválido.'); }
   const ownCards = p.cards.filter(c => c.active && c.ownerId === user.sub);
   const ownNumbers = new Set(ownCards.map(c => Number(c.number)));
-  const actionTypes=new Set(actions.map(a=>a.type));
-  if(actions.length!==3||actionTypes.size!==3||!['defense','attack','denunciation'].every(type=>actionTypes.has(type)))return fail('Envie exatamente três comandos: um ataque (#), uma defesa (*) e uma denúncia (!).');
-  if(actions.some(a=>!ownNumbers.has(Number(a.source))))return fail('Cada comando precisa partir de uma das suas cartas ativas.');
+  const existing=Array.isArray(p.pendingActions?.[user.sub])?p.pendingActions[user.sub]:[];
+  if(existing.length+actions.length>3)return fail('Você já registrou os três comandos desta rodada.');
+  const combined=[...existing,...actions];
+  const actionTypes=new Set(combined.map(a=>a.type));
+  if(actionTypes.size!==combined.length)return fail('Cada comando deve ser diferente: envie um ataque (#), uma defesa (*) e uma denúncia (!), um por vez.');
+  if(combined.some(a=>!ownNumbers.has(Number(a.source))))return fail('Cada comando precisa partir de uma das suas cartas ativas.');
   for (const a of actions) {
-    const source = p.cards.find(c => c.number === Number(a.source));
-    const target = p.cards.find(c => c.number === Number(a.target));
+    const source = p.cards.find(c => Number(c.number) === Number(a.source));
+    const target = p.cards.find(c => Number(c.number) === Number(a.target));
     if (!source || !ownNumbers.has(Number(a.source))) return fail('A carta de origem precisa ser uma das suas cartas ativas.');
     if (!target || !target.active) return fail('Escolha uma carta-alvo que ainda esteja na partida.');
-    if (source.number === target.number && a.type !== 'defense') return fail('Uma carta não pode mirar nela mesma, exceto ao usar defesa (*).');
+    if (target.ownerId===user.sub && a.type!=='defense') return fail('Ataque (#) e denúncia (!) precisam mirar números de outros participantes. Só a defesa (*) pode mirar uma das suas cartas.');
     if (!['attack','defense','denunciation'].includes(a.type)) return fail('Tipo de ação inválido.');
   }
   p.pendingActions = p.pendingActions || {};
-  p.pendingActions[user.sub] = actions;
+  p.pendingActions[user.sub] = combined;
   await saveGame(env, game);
   const activeParticipants = p.participants.filter(x => p.cards.some(c => c.active && c.ownerId === x.id));
-  const submittedCount = activeParticipants.filter(x => Array.isArray(p.pendingActions[x.id])).length;
-  return json({ok:true,submitted:true,submittedCount,participantCount:activeParticipants.length,allSubmitted:submittedCount===activeParticipants.length});
+  const submittedCount = activeParticipants.filter(x => Array.isArray(p.pendingActions[x.id]) && p.pendingActions[x.id].length===3).length;
+  return json({ok:true,submitted:combined.length===3,actionCount:combined.length,submittedCount,participantCount:activeParticipants.length,allSubmitted:submittedCount===activeParticipants.length});
 }
 async function resolveMultiplayerRound(request, env, roomId) {
   const user = await authenticate(request);
@@ -816,7 +819,7 @@ function resolveMultiplayerFinal(game,p,finalPhase,caught,stolen,thieves,police,
 async function processMultiplayerRound(game,env,roomId,lines,actorUid){
  if(game.status==='closed')return fail('Esta sala foi encerrada.');if(game.status==='finished')return fail('A partida já terminou.');if(game.status==='paused')return fail('A partida está pausada porque não há participantes elegíveis para realocar os papéis.');if(!lines.length)return fail('Cole os comandos da rodada.');
  const p=game.private,actions=lines.map(x=>typeof x==='string'?parseActionLine(x):x),active=p.cards.filter(c=>c.active);p.performanceStats=p.performanceStats||{};const addPerformance=(ownerId,key)=>{if(!ownerId)return;const row=p.performanceStats[ownerId]||(p.performanceStats[ownerId]={captures:0,sequestrations:0,defenses:0});row[key]=Number(row[key]||0)+1;};const activeParticipants=p.participants.filter(owner=>active.some(c=>c.ownerId===owner.id));
- for(const a of actions){const s=p.cards.find(c=>Number(c.number)===Number(a.source)),t=p.cards.find(c=>Number(c.number)===Number(a.target));if(!s||!s.active)return fail('A carta de origem precisa ser uma das suas cartas ativas.');if(!t||!t.active)return fail('Escolha uma carta-alvo que ainda esteja na partida.');if(s.number===t.number&&a.type!=='defense')return fail('Uma carta não pode mirar nela mesma, exceto ao usar defesa (*).');if(!['attack','defense','denunciation'].includes(a.type))return fail('Tipo de ação inválido.');}
+ for(const a of actions){const s=p.cards.find(c=>Number(c.number)===Number(a.source)),t=p.cards.find(c=>Number(c.number)===Number(a.target));if(!s||!s.active)return fail('A carta de origem precisa ser uma das suas cartas ativas.');if(!t||!t.active)return fail('Escolha uma carta-alvo que ainda esteja na partida.');if(t.ownerId===s.ownerId&&a.type!=='defense')return fail('Ataque (#) e denúncia (!) precisam mirar números de outros participantes. Só a defesa (*) pode mirar uma das suas cartas.');if(!['attack','defense','denunciation'].includes(a.type))return fail('Tipo de ação inválido.');}
  for(const owner of activeParticipants){const ownerCards=new Set(active.filter(c=>c.ownerId===owner.id).map(c=>Number(c.number)));const ownerActions=actions.filter(a=>ownerCards.has(Number(a.source)));const types=ownerActions.map(a=>a.type).sort().join(',');if(ownerActions.length!==3||types!=='attack,defense,denunciation')return fail(`${owner.name||'Participante'}: são necessários exatamente três comandos — um ataque, uma defesa e uma denúncia.`);}
  if(actions.length!==activeParticipants.length*3)return fail('A rodada contém comandos a mais ou a menos.');
  const finalPhase=p.phase==='final';p.round=Number(p.round||0)+1;if(p.lastCorrectReportRound&&p.round>Number(p.lastCorrectReportRound)+1){p.lastCorrectReporter=null;p.lastCorrectReporterOwner=null;p.lastCorrectThiefNumber=null;p.lastCorrectReportRound=0;}p.lastActions=actions;p.roundResults=[];p.lastRoundParticipantIds=[...new Set(actions.map(a=>p.cards.find(c=>Number(c.number)===Number(a.source))?.ownerId).filter(Boolean))];p.pendingActions={};
