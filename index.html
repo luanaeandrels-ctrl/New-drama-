@@ -3807,6 +3807,11 @@
 #sbMpStoryTrack .sb-mp-story-rule{box-sizing:border-box!important;flex:1 1 auto!important;min-height:0!important;padding:7px 8px!important;gap:4px!important;}
 #sbMpStoryTrack .sb-mp-story-rule h4{font-size:13px!important;line-height:1.2!important;margin:0!important;}
 #sbMpStoryTrack .sb-mp-story-rule p{font-size:12px!important;line-height:1.28!important;margin:0!important;}
+#sbMpStoryTrack>.sb-mp-story-slide{aspect-ratio:.71/1!important;}
+#sbMpStoryTrack .sb-mp-story-rule h4{font-size:14px!important;}
+#sbMpStoryTrack .sb-mp-story-rule p{font-size:12px!important;line-height:1.35!important;}
+#sbMpBoard .sb-mp-card.is-result-red{border:3px solid #b91c1c!important;}
+#sbMpBoard .sb-mp-card.is-result-orange{border:3px solid #c2410c!important;}
 #sbMpStoryTrack .sb-mp-story-rules .sb-mp-story-example{font-size:12px!important;line-height:1.25!important;padding:7px!important;}
 #sbMpStoryTrack .sb-mp-story-art{min-height:58px!important;font-size:31px!important;gap:9px!important;}
 #sbMpStoryTrack .sb-mp-story-art span,#sbMpStoryTrack .sb-mp-story-art b{min-width:40px!important;min-height:40px!important;}
@@ -7315,7 +7320,9 @@
               return window.__sbMpArtistByFile.get(filename.toLowerCase())||filename.replace(/[_-]+/g,' ');
             }catch(error){return '';}
           };
-          const cards=allCards;;
+          const cards=allCards;
+          const boardCardEffects=new Map();
+          (Array.isArray(game.history)?game.history:[]).forEach(entry=>{const type=String(entry.resultType||'');let affected=Number(entry.target);let colorClass='';if(type==='police-capture'){affected=entry.sourceRole==='thief'?Number(entry.source):Number(entry.target);colorClass='is-result-red';}else if(type==='thief-attack-success'){affected=Number(entry.target);colorClass='is-result-red';}else if(type==='correct-denunciation'||type==='denunciation-correct'){affected=Number(entry.target);colorClass='is-result-orange';}if(Number.isFinite(affected)&&colorClass)boardCardEffects.set(affected,colorClass);});
           const cardHtml=cards.map(c=>{
             const backSrc='./jogos/jogo-1/'+cardBacks[(Number(c.number||1)-1)%cardBacks.length];
             const reveal=reveals.find(r=>Number(r.cardNumber)===Number(c.number));
@@ -7333,7 +7340,8 @@
             const adminRoleLabel=adminRole==='thief'?'LADRÃO':adminRole==='police'?'POLICIAL':'';
             const adminRoleColor=adminRole==='thief'?'#fb4b5f':adminRole==='police'?'#38bdf8':'';const markedStyle=c.marked?'border:2px solid #e34d61':'';
             const adminRoleHtml=adminRoleLabel?'<em class="sb-mp-admin-role" style="position:absolute;top:2px;right:2px;z-index:4;padding:2px 3px;border-radius:3px;background:'+adminRoleColor+';color:#07111f;font-size:7px;font-style:normal;font-weight:900;line-height:1">'+adminRoleLabel+'</em>':'';
-            return '<div class="sb-mp-card'+(c.active?'':' is-out')+(c.statusLabel&&c.revealed?' has-status':'')+(shouldAnimate&&artSrc?' is-revealing':'')+'" style="--sb-status-color:'+statusColor+(c.marked?';'+markedStyle:(adminRoleColor?';border:2px solid '+adminRoleColor:''))+'" data-sb-reveal-card="'+c.number+'" data-artist-category="'+esc(c.artistCategory||'')+'"><img loading="lazy" src="'+esc(src)+'" alt="Carta '+c.number+'"><b>'+String(c.number).padStart(2,'0')+'</b>'+adminRoleHtml+statusHtml+'</div>';
+            const boardEffectClass=boardCardEffects.get(Number(c.number))||'';
+            return '<div class="sb-mp-card'+(c.active?'':' is-out')+(c.statusLabel&&c.revealed?' has-status':'')+(shouldAnimate&&artSrc?' is-revealing':'')+(boardEffectClass?' '+boardEffectClass:'')+'" style="--sb-status-color:'+statusColor+(c.marked?';'+markedStyle:(adminRoleColor?';border:2px solid '+adminRoleColor:''))+'" data-sb-reveal-card="'+c.number+'" data-artist-category="'+esc(c.artistCategory||'')+'"><img loading="lazy" src="'+esc(src)+'" alt="Carta '+c.number+'"><b>'+String(c.number).padStart(2,'0')+'</b>'+adminRoleHtml+statusHtml+'</div>';
           }).join('');
           const playerColors=['#f472b6','#60a5fa','#a78bfa','#34d399','#fbbf24','#fb7185','#22d3ee','#c084fc','#a3e635','#f97316','#818cf8','#2dd4bf'];
           const colorFor=(p,index)=>playerColors[(Number.isInteger(index)?index:Math.max(0,participants.findIndex(x=>x.id===p.id)))%playerColors.length];
@@ -7369,7 +7377,7 @@
           });
           const historyRows=[...groupedHistory.values()].sort((a,b)=>b.round-a.round);
           const historyActionTypes=[['attack','Ataque'],['defense','Defesa'],['denunciation','Denúncia']];
-          const historyResultClass=action=>{const type=String(action?.resultType||''),role=String(action?.sourceRole||'');if(type==='correctDenunciation'||type==='correct-denunciation'||type==='denunciation-correct'||type==='denunciation-recovery')return'is-history-red';if(type==='thief-attack-success'||role==='thief')return'is-history-red';if(role==='police'&&action?.actionType==='attack'&&type==='police-capture')return'is-history-blue';return'is-history-grey';};
+          const historyResultClass=action=>{const type=String(action?.resultType||''),role=String(action?.sourceRole||'');if(type==='correctDenunciation'||type==='correct-denunciation'||type==='denunciation-correct'||type==='denunciation-recovery')return'is-history-orange';if(type==='thief-attack-success')return'is-history-red';if(role==='police'&&action?.actionType==='attack'&&type==='police-capture')return'is-history-blue';return'is-history-grey';};
           const historyResultText=action=>{
             const type=String(action?.resultType||'');
             if(action?.resultLabel||action?.resultText||action?.message)return String(action.resultLabel||action.resultText||action.message);
@@ -7384,7 +7392,7 @@
           };
           const ownAttackNumbers=new Set((Array.isArray(me?.numbers)?me.numbers:[]).map(Number));const availableAttackNumbers=allCards.filter(card=>card.active!==false&&!ownAttackNumbers.has(Number(card.number))).map(card=>Number(card.number)).filter(Number.isFinite).sort((a,b)=>a-b);const submittedNoticeHtml='<div class="sb-mp-submitted-notice" id="sbMpSubmittedNotice" role="status" aria-live="polite">'+(me?.submitted?'Jogada enviada · aguardando início da rodada':'')+'</div>';const attackNumbersHtml='<div class="sb-mp-attack-numbers" aria-label="Números disponíveis para atacar">'+availableAttackNumbers.map(number=>'<span>'+String(number).padStart(2,'0')+'</span>').join('')+'</div>';
           const historyHtml='<section class="sb-mp-history" aria-label="Histórico de jogadas"><h4>Histórico</h4><div class="sb-mp-history-list">'+(historyRows.length?historyRows.map(row=>'<div class="sb-mp-history-entry"><div class="sb-mp-history-actions">'+historyActionTypes.map(([type,label])=>{const action=row.actions[type];const color=action?historyResultClass(action):'is-history-grey';const command=action?String(action.command||(action.source!=null&&action.target!=null?String(action.source)+' > '+String(action.target):action.target??'')):'—';const title=action?command+' • '+label:'Sem '+label.toLowerCase();return '<span class="sb-mp-history-action '+color+'" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+(action?'<b class="sb-mp-history-command">'+esc(command)+'</b>':'—')+'</span>';}).join('')+'</div></div>').join(''):'<div class="sb-mp-history-empty-message">Nenhuma jogada registrada</div>')+'</div></section>';
-          const signature=JSON.stringify({status:game.status,round:game.round,phase:game.phase,teamResult:game.teamResult,podiumResult:game.podiumResult||[],history:historyEntries,pendingHistory:pendingEntries,cards:cards.map(c=>[c.number,c.active,c.revealed,c.imageUrl]),participants:participants.map(p=>[p.id,p.name,p.teamId,p.numbers,p.active,p.submitted,p.actedLastRound]),submitted:game.submittedCount});
+          const signature=JSON.stringify({status:game.status,round:game.round,phase:game.phase,teamResult:game.teamResult,podiumResult:game.podiumResult||[],history:historyEntries,pendingHistory:pendingEntries,boardEffects:[...boardCardEffects.entries()],cards:cards.map(c=>[c.number,c.active,c.revealed,c.imageUrl,c.marked]),participants:participants.map(p=>[p.id,p.name,p.teamId,p.numbers,p.active,p.submitted,p.actedLastRound]),submitted:game.submittedCount});
           if(signature===lastSignature)return;
           lastSignature=signature;
           const scrollTop=board.querySelector('.sb-mp-cards')?.scrollTop||0;
