@@ -5576,12 +5576,18 @@
             <h2>O Sequestro</h2>
             <p>Cada participante recebe a mesma quantidade de cartas. Os personagens e os papéis são distribuídos secretamente entre ladrões, policiais e vítimas. Em cada rodada, cada carta ativa envia uma ação. As cartas sequestradas ou capturadas são reveladas, enquanto os papéis restantes continuam secretos. Será que você consegue salvar seus personagens?</p>
           </section>
+          ${auth.currentUser && auth.currentUser.uid === ADMIN_UID ? `
           <div class="sb-bias-mode-grid">
             <button type="button" class="sb-bias-mode" onclick="showSequestroBiasPanel('multiplayer')"><strong>🎮 Multiplayer SherBluss</strong></button>
-            ${auth.currentUser && auth.currentUser.uid === ADMIN_UID ? `<button type="button" class="sb-bias-mode" onclick="openSequestroBiasLiveAdmin()"><strong>📺 Painel independente da Live</strong><span>Organize participantes, controle a partida e abra o quadro quadrado para transmissão.</span></button>` : ''}
-          </div>
+            <button type="button" class="sb-bias-mode" onclick="openSequestroBiasLiveAdmin()"><strong>📺 Painel independente da Live</strong><span>Organize participantes, controle a partida e abra o quadro quadrado para transmissão.</span></button>
+          </div>` : ''}
           <div id="sequestroBiasModePanel"></div>
         </main>`;
+      if (!auth.currentUser || auth.currentUser.uid !== ADMIN_UID) {
+        const hero = document.querySelector('#sequestroBiasHome .sb-bias-hero');
+        if (hero) hero.style.display = 'none';
+        window.showSequestroBiasPanel('multiplayer');
+      }
     };
 
     window.showSequestroBiasPanel = function(mode) {
@@ -5597,7 +5603,7 @@
       if (mode === 'multiplayer') {
         panel.innerHTML = `
           <section class="sb-bias-lobby-box" id="sbMultiplayerHome">
-            <h4>🎮 Multiplayer SherBluss</h4>
+            <h4>${auth.currentUser && auth.currentUser.uid === ADMIN_UID ? "🎮 Multiplayer SherBluss" : "⚙️ Configurar partida"}</h4>
             <p class="sb-room-muted">Crie uma sala para reunir os participantes ou entre em uma sala que já esteja aberta.</p>
             <details class="sb-bias-instructions" ontoggle="if(this.open)sbMpStoryInit(this)"><summary>📖 Aprenda a jogar — passe para o lado</summary>
 <div class="sb-mp-story" aria-label="Tutorial visual do jogo">
