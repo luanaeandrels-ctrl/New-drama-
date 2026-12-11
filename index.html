@@ -2754,8 +2754,8 @@
       font-size:11px!important;line-height:1.4!important;
     }
     #sbLiveIndependentScreen .sb-live-pocket{
-      max-width:none!important;width:auto!important;min-width:220px!important;
-      height:auto!important;min-height:180px!important;max-height:none!important;
+      max-width:none!important;width:auto!important;min-width:0!important;
+      height:auto!important;min-height:0!important;max-height:none!important;
       resize:both!important;overflow:auto!important;align-self:start!important;position:relative!important;z-index:3!important;
     }
     #sbLiveIndependentScreen .sb-live-pocket-grid{
@@ -5728,10 +5728,10 @@
         });
         window.addEventListener('pointermove',event=>{
           if(!pocketResize || event.pointerId!==pocketResize.pointerId)return;
-          const maxWidth=Math.max(312,window.innerWidth-pocket.getBoundingClientRect().left-8);
-          const maxHeight=Math.max(230,window.innerHeight-pocket.getBoundingClientRect().top-8);
-          const width=Math.max(312,Math.min(maxWidth,pocketResize.width+event.clientX-pocketResize.x));
-          const height=Math.max(230,Math.min(maxHeight,pocketResize.height+event.clientY-pocketResize.y));
+          const maxWidth=Math.max(0,window.innerWidth-pocket.getBoundingClientRect().left-8);
+          const maxHeight=Math.max(0,window.innerHeight-pocket.getBoundingClientRect().top-8);
+          const width=Math.max(0,Math.min(maxWidth,pocketResize.width+event.clientX-pocketResize.x));
+          const height=Math.max(0,Math.min(maxHeight,pocketResize.height+event.clientY-pocketResize.y));
           pocket.style.setProperty('width',width+'px','important');
           pocket.style.setProperty('height',height+'px','important');
           event.preventDefault();
@@ -6430,9 +6430,9 @@
 
       const requestedSize = Math.max(40, Math.min(100, Number(params.get('size') || 90)));
       document.documentElement.style.cssText = 'margin:0;width:100%;min-height:100%;overflow-x:hidden;overflow-y:auto';
-      document.body.style.cssText = 'margin:0;width:100%;min-height:100dvh;overflow-x:hidden;overflow-y:auto;color:#f8fafc;font-family:system-ui,sans-serif';
+      document.body.style.cssText = 'margin:0;width:100%;min-height:100dvh;overflow-x:auto;overflow-y:auto;color:#f8fafc;font-family:system-ui,sans-serif';
       document.body.innerHTML = `
-        <main id="sbLivePublicRoot" aria-label="Quadro público de transmissão" style="--sb-live-size:${requestedSize}%;width:auto;height:auto;min-height:0;max-height:100dvh;box-sizing:border-box;background:transparent;border:0;padding:0;display:grid;grid-template-columns:56px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:2px;overflow:visible">
+        <main id="sbLivePublicRoot" aria-label="Quadro público de transmissão" style="--sb-live-size:${requestedSize}%;width:auto;height:auto;min-height:0;min-width:440px;max-height:100dvh;box-sizing:border-box;background:transparent;border:0;padding:0;display:grid;grid-template-columns:56px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:2px;overflow:visible">
           <header class="sb-live-public-head" aria-label="Identificadores compactos dos participantes" style="grid-column:1/-1;grid-row:1;display:flex;align-items:center;justify-content:space-evenly;flex-wrap:wrap;min-width:0;min-height:0;overflow:hidden"></header>
           <aside id="sbLivePublicLeft" aria-label="Participantes à esquerda" style="grid-column:1;grid-row:2;display:flex;flex-direction:column;justify-content:space-evenly;align-items:stretch;gap:clamp(3px,.5vw,8px);min-width:0;min-height:0;overflow:hidden"></aside>
           <section id="sbLivePublicCards" aria-label="Cartas da partida" style="grid-column:2;grid-row:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:clamp(3px,.6vw,9px);min-width:0;min-height:0;overflow:hidden;align-content:stretch"></section>
@@ -6459,8 +6459,8 @@
         #sbLivePublicRoot .sb-live-public-name{display:block!important;width:100%!important;font-size:9px!important;line-height:1.1!important;white-space:nowrap!important;text-overflow:ellipsis!important;overflow:hidden!important}
         #sbLivePublicRoot .sb-live-public-numbers{display:flex!important;flex-direction:column!important;gap:1px!important;width:100%!important;font-size:7px!important;line-height:1.1!important;white-space:nowrap!important;overflow:hidden!important}
         #sbLivePublicRoot .sb-live-public-numbers>span{display:block!important;text-align:center!important;white-space:nowrap!important}
-        #sbLivePublicRoot #sbLivePublicCards{grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-auto-rows:auto!important;align-content:center!important;justify-items:stretch!important;min-width:0!important;min-height:0!important;height:auto!important;overflow:visible!important}
-        #sbLivePublicRoot .sb-live-public-card{aspect-ratio:.58!important;height:auto!important;align-self:start!important;background:transparent!important}
+        #sbLivePublicRoot #sbLivePublicCards{grid-template-columns:repeat(4,minmax(96px,1fr))!important;grid-auto-rows:auto!important;align-content:center!important;justify-items:stretch!important;min-width:0!important;min-height:0!important;height:auto!important;overflow:visible!important}
+        #sbLivePublicRoot .sb-live-public-card{aspect-ratio:.58!important;height:auto!important;min-width:96px!important;box-sizing:border-box!important;align-self:start!important;background:transparent!important}
         #sbLivePublicRoot .sb-live-public-card img{object-fit:cover!important;object-position:center!important}
         @media(max-aspect-ratio:4/3){
           #sbLivePublicRoot{
@@ -6483,7 +6483,7 @@
           #sbLivePublicRoot #sbLivePublicRight,#sbLivePublicRoot #sbLivePublicBottom{display:none!important}
           #sbLivePublicRoot #sbLivePublicCards{
             grid-column:2!important;grid-row:2!important;display:grid!important;
-            grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-auto-rows:auto!important;
+            grid-template-columns:repeat(4,minmax(96px,1fr))!important;grid-auto-rows:auto!important;
             align-content:start!important;justify-items:stretch!important;gap:2px!important;
             height:auto!important;min-width:0!important;min-height:0!important;overflow:visible!important;
           }
@@ -6494,7 +6494,7 @@
           }
           #sbLivePublicRoot .sb-live-public-name{font-size:7px!important;line-height:1.05!important}
           #sbLivePublicRoot .sb-live-public-numbers{font-size:6px!important;line-height:1.05!important}
-          #sbLivePublicRoot .sb-live-public-card{aspect-ratio:2/3!important;height:auto!important;align-self:start!important}
+          #sbLivePublicRoot .sb-live-public-card{aspect-ratio:2/3!important;height:auto!important;min-width:96px!important;box-sizing:border-box!important;align-self:start!important}
           #sbLivePublicRoot{grid-template-columns:20px minmax(0,1fr)!important;grid-template-rows:20px minmax(0,1fr)!important;gap:0!important}
           #sbLivePublicRoot .sb-live-public-head{height:20px!important;min-height:20px!important;max-height:20px!important;display:flex!important;flex-wrap:nowrap!important;justify-content:flex-start!important;gap:0!important;overflow-x:auto!important;overflow-y:hidden!important}
           #sbLivePublicRoot #sbLivePublicLeft{width:20px!important;min-width:20px!important;max-width:20px!important;gap:0!important;justify-content:flex-start!important;overflow-y:auto!important;overflow-x:hidden!important}
@@ -6597,7 +6597,8 @@
           const cardGridWidth=Math.max(140,window.innerWidth-56);
           root.style.setProperty('width','100vw','important');
           root.style.setProperty('height','auto','important');
-          root.style.setProperty('max-width','100vw','important');
+          root.style.setProperty('min-width','440px','important');
+           root.style.setProperty('max-width','none','important');
           root.style.setProperty('max-height','100dvh','important');
           root.style.setProperty('background','transparent','important');
           root.style.setProperty('border','0','important');
@@ -6612,7 +6613,8 @@
             target.appendChild(holder.firstElementChild);
           });
           // Four columns, natural card ratio, and no second black frame.
-          box.style.setProperty('grid-template-columns','repeat(4,minmax(0,1fr))','important');
+          box.style.setProperty('min-width','420px','important');
+           box.style.setProperty('grid-template-columns','repeat(4,minmax(96px,1fr))','important');
           box.style.setProperty('grid-template-rows','repeat('+rows+',auto)','important');
           box.style.setProperty('grid-auto-rows','auto','important');
           box.style.setProperty('align-content','start','important');
@@ -15038,26 +15040,4 @@ const slides=[...track.children];dots.innerHTML=slides.map((_,i)=>'<button type=
 </style>
 
 
-<style id="sb-live-pocket-minimum-card-size-fix">
-/* Pocket independente: preserva tamanho legível das cinco cartas; não depende de breakpoint de 760px. */
-#sbLiveIndependentScreen .sb-live-pocket{
-  box-sizing:border-box!important;
-  width:312px!important;min-width:312px!important;
-  height:230px!important;min-height:230px!important;
-}
-#sbLiveIndependentScreen #sbLivePocketPreview{
-  display:grid!important;
-  grid-template-columns:repeat(5,minmax(54px,1fr))!important;
-  grid-auto-rows:max-content!important;
-  gap:5px!important;
-  min-width:0!important;
-  overflow:auto!important;
-  align-content:start!important;
-}
-#sbLiveIndependentScreen #sbLivePocketPreview .sb-live-pocket-card{
-  box-sizing:border-box!important;
-  width:100%!important;min-width:54px!important;
-  aspect-ratio:2/3!important;
-  flex:none!important;
-}
-</style>
+
