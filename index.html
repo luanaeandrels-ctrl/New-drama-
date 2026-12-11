@@ -6219,7 +6219,7 @@
             const role = roles[card.number] || roles[String(card.number)] || '';
             const roleStyle = role === 'police' ? 'border:2px solid #38bdf8' : role === 'thief' ? 'border:2px solid #fb4b5f' : '';
             const clickAction = card.revealed ? "this.classList.toggle('show-name')" : "window.sbLiveAskFlipCard(this,'" + roomId + "'," + Number(card.number) + ",window.__sbLivePocketDetachedRender)";
-            return '<button type="button" class="sb-live-pocket-card' + (card.active ? '' : ' is-out') + (card.isUttCard ? ' is-utt-card' : '') + '" style="' + roleStyle + '" onclick="' + clickAction + '" title="Carta ' + Number(card.number) + (card.isUttCard ? ' — UTT de ' + safe(artist) : card.revealed ? ' — tocar para ver o nome' : ' — tocar para virar a carta do público') + '"><img src="' + safe(card.uttImageUrl || (card.revealed ? card.imageUrl : source)) + '" alt="Carta ' + Number(card.number) + '"><b>' + String(card.number).padStart(2,'0') + '</b><span class="sb-live-pocket-name">' + safe(artist) + '</span></button>';
+            return '<button type="button" class="sb-live-pocket-card' + (card.active ? '' : ' is-out') + (card.isUttCard ? ' is-utt-card' : '') + '" style="' + roleStyle + '" onclick="' + clickAction + '" title="Carta ' + Number(card.number) + (card.isUttCard ? ' — UTT de ' + safe(artist) : card.revealed ? ' — tocar para ver o nome' : ' — tocar para virar a carta do público') + '"><img src="' + safe(card.uttImageUrl || (card.imageUrl || source)) + '" alt="Carta ' + Number(card.number) + '"><b>' + String(card.number).padStart(2,'0') + '</b><span class="sb-live-pocket-name">' + safe(artist) + '</span></button>';
           }).join('') : '<div style="grid-column:1/-1;text-align:center;padding:12px;color:#b7c2d9">A partida ainda não tem cartas.</div>';
         } catch (error) {
           if (grid) grid.innerHTML = '<div style="grid-column:1/-1;color:#fff;padding:12px">Falha ao atualizar a prévia: ' + safe(error?.message || 'erro desconhecido') + '</div>';
@@ -6260,7 +6260,7 @@
             const safeArtist = sbSafeText(artist);
             const clickAction = card.revealed ? "this.classList.toggle('show-name')" : "window.sbLiveAskFlipCard(this,'" + roomId + "'," + Number(card.number) + ",window.sbLiveRefreshAdmin)";
             const uttClass=card.isUttCard?' is-utt-card':'';
-            return `<button type="button" class="sb-live-pocket-card${out}${roleClass}${uttClass}" title="Carta ${card.number}${card.isUttCard ? ' — UTT de '+safeArtist : card.revealed ? ' — '+safeArtist : ' — tocar para virar'}" aria-label="Carta ${card.number}${card.isUttCard ? ', UTT atribuído' : card.revealed ? ', mostrar nome do artista' : ', tocar para virar'}" onclick="${clickAction}"><img src="${sbSafeText(card.uttImageUrl||source)}" alt="Carta ${card.number}"><b>${String(card.number).padStart(2,'0')}</b><span class="sb-live-pocket-name">${safeArtist}</span></button>`;
+            return `<button type="button" class="sb-live-pocket-card${out}${roleClass}${uttClass}" title="Carta ${card.number}${card.isUttCard ? ' — UTT de '+safeArtist : card.revealed ? ' — '+safeArtist : ' — tocar para virar'}" aria-label="Carta ${card.number}${card.isUttCard ? ', UTT atribuído' : card.revealed ? ', mostrar nome do artista' : ', tocar para virar'}" onclick="${clickAction}"><img src="${sbSafeText(card.uttImageUrl||card.imageUrl||source)}" alt="Carta ${card.number}"><b>${String(card.number).padStart(2,'0')}</b><span class="sb-live-pocket-name">${safeArtist}</span></button>`;
           }).join('') : '<div class="sb-live-pocket-empty">A sala ainda não tem cartinhas.</div>';
         }
         const roleCode = { thief: 'L', police: 'P', victim: 'V', ladrão: 'L', policial: 'P', vítima: 'V', victimRole: 'V' };
@@ -6504,10 +6504,15 @@
           #sbLivePublicRoot .sb-live-public-player.is-empty{border-color:var(--sb-player-color)!important;background:transparent!important;box-shadow:none!important}
           #sbLivePublicRoot .sb-live-public-dot,#sbLivePublicRoot .sb-live-public-numbers{display:none!important}#sbLivePublicRoot .sb-live-public-name{display:block!important;position:static!important;width:100%!important;max-width:100%!important;margin:0!important;padding:0!important;font-size:18px!important;font-weight:900!important;font-style:normal!important;line-height:18px!important;text-transform:uppercase!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important;color:#000!important;text-align:left!important;vertical-align:top!important}#sbLivePublicRoot #sbLivePublicLeft .sb-live-public-name{writing-mode:vertical-rl!important;text-orientation:mixed!important;width:100%!important;height:100%!important;max-height:100%!important;font-size:18px!important;line-height:18px!important;white-space:normal!important;overflow:hidden!important;text-align:left!important;}
           #sbLivePublicRoot .sb-live-public-card img{width:100%!important;height:100%!important;object-fit:cover!important}
-          #sbLivePublicRoot .sb-live-public-artist-name{position:absolute!important;left:0!important;right:0!important;bottom:0!important;z-index:6!important;display:flex!important;align-items:center!important;box-sizing:border-box!important;width:100%!important;height:20px!important;min-height:20px!important;margin:0!important;padding:0 3px!important;background:#0d224c!important;opacity:1!important;color:#fff!important;font-family:Arial,sans-serif!important;font-size:18px!important;font-weight:700!important;line-height:20px!important;text-align:left!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important;text-shadow:none!important}#sbLivePublicRoot .sb-live-public-artist-name-text{display:inline-block!important;flex:0 0 auto!important;width:max-content!important;max-width:none!important;white-space:nowrap!important;transform:scaleX(.68)!important;transform-origin:left center!important;letter-spacing:0!important}
+          #sbLivePublicRoot .sb-live-public-artist-name{position:absolute!important;left:0!important;right:0!important;bottom:0!important;z-index:6!important;display:flex!important;align-items:center!important;box-sizing:border-box!important;width:100%!important;height:20px!important;min-height:20px!important;margin:0!important;padding:0 3px!important;background:#0d224c!important;opacity:1!important;color:#fff!important;font-family:Arial,sans-serif!important;font-size:18px!important;font-weight:700!important;line-height:20px!important;text-align:left!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important;text-shadow:none!important}#sbLivePublicRoot .sb-live-public-artist-name-text{display:inline-block!important;flex:0 0 auto!important;width:max-content!important;max-width:none!important;white-space:nowrap!important;transform:scaleX(.68)!important;transform-origin:center center!important;letter-spacing:0!important}
           #sbLivePublicRoot .sb-card-status{bottom:20px!important;background:rgba(5,10,22,.94)!important}
         }
 `;
+      style.textContent += `
+        /* Nomes das cartas: faixa escura do Pocket e texto branco centralizado. */
+        #sbLivePublicRoot .sb-live-public-artist-name{background:rgba(10,12,25,.88)!important;color:#fff!important;justify-content:center!important;text-align:center!important;font-size:clamp(10px,1.35vw,16px)!important;font-weight:800!important;}
+        #sbLivePublicRoot .sb-live-public-artist-name-text{transform-origin:center center!important;}
+      `;
       document.head.appendChild(style);
       // Mesma paleta e ordem de cores do multiplayer.
       const colorSet=['#f472b6','#60a5fa','#a78bfa','#34d399','#fbbf24','#fb7185','#22d3ee','#c084fc','#a3e635','#f97316','#818cf8','#2dd4bf','#e879f9','#84cc16','#f43f5e','#38bdf8','#d97706','#14b8a6','#e5e7eb','#be123c'];
@@ -14328,6 +14333,7 @@ const slides=[...track.children];dots.innerHTML=slides.map((_,i)=>'<button type=
   margin:0!important;padding:0!important;box-sizing:border-box!important;
   transform:none!important;font-size:clamp(8px,1vw,11px)!important;
   line-height:1.05!important;font-weight:800!important;color:#fff!important;
+  background:rgba(10,12,25,.88)!important;padding:3px 2px!important;border-radius:0 0 4px 4px!important;
   text-align:center!important;white-space:nowrap!important;
   overflow:hidden!important;text-overflow:clip!important;
 }
