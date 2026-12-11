@@ -6510,8 +6510,9 @@
 `;
       style.textContent += `
         /* Nomes das cartas: faixa escura do Pocket e texto branco centralizado. */
-        #sbLivePublicRoot .sb-live-public-artist-name{background:rgba(10,12,25,.88)!important;color:#fff!important;justify-content:center!important;text-align:center!important;font-size:clamp(10px,1.35vw,16px)!important;font-weight:800!important;}
-        #sbLivePublicRoot .sb-live-public-artist-name-text{transform-origin:center center!important;}
+        #sbLivePublicRoot .sb-live-public-artist-name{background:rgba(10,12,25,.88)!important;color:#fff!important;justify-content:center!important;position:absolute!important;left:0!important;right:0!important;bottom:0!important;height:26px!important;min-height:26px!important;box-sizing:border-box!important;padding:0 25px!important;text-align:center!important;font-size:18px!important;font-weight:800!important;line-height:26px!important;}
+        #sbLivePublicRoot .sb-live-public-artist-number{position:absolute!important;left:4px!important;top:0!important;height:100%!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;font-size:18px!important;font-weight:800!important;line-height:26px!important;}
+        #sbLivePublicRoot .sb-live-public-artist-name-text{display:block!important;flex:1 1 auto!important;width:100%!important;max-width:100%!important;transform:none!important;transform-origin:center center!important;text-align:center!important;font-size:18px!important;font-weight:800!important;line-height:26px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important;}
       `;
       document.head.appendChild(style);
       // Mesma paleta e ordem de cores do multiplayer.
@@ -6631,9 +6632,9 @@
             const marked=card.marked?'border:2px solid #e34d61;':'';
             const statusColor=card.statusLabel==='SEQUESTRADO'?'#f59e0b':card.statusLabel==='REALOCADO'?'#38bdf8':card.statusLabel==='PRESO'?'#ef4444':'';
             const artist=sbLivePublicArtistName(card);
-            const footerText=String(Number(card.number))+' '+artist;
+            const footerText=artist;
             const statusHtml=card.statusLabel&&card.revealed?'<span class="sb-card-status" style="--sb-status-color:'+statusColor+'"><small>'+safe(card.statusLabel)+'</small></span>':'';
-            return `<div class="sb-live-public-card sb-live-reveal${fresh&&art?' is-revealing':''}${card.statusLabel&&card.revealed?' has-status':''}" data-sb-live-reveal-card="${card.number}" data-live-card-number="${Number(card.number)}" data-artist-category="${safe(card.artistCategory||'')}" style="${marked};--sb-status-color:${statusColor}"><img src="${safe(source||back)}" alt="Carta ${card.number}"><span class="sb-live-public-artist-name" title="${safe(footerText)}"><span class="sb-live-public-artist-name-text">${safe(footerText)}</span></span>${statusHtml}</div>`;
+            return `<div class="sb-live-public-card sb-live-reveal${fresh&&art?' is-revealing':''}${card.statusLabel&&card.revealed?' has-status':''}" data-sb-live-reveal-card="${card.number}" data-live-card-number="${Number(card.number)}" data-artist-category="${safe(card.artistCategory||'')}" style="${marked};--sb-status-color:${statusColor}"><img src="${safe(source||back)}" alt="Carta ${card.number}"><span class="sb-live-public-artist-name" title="${safe(String(Number(card.number))+' '+footerText)}"><span class="sb-live-public-artist-number">${Number(card.number)}</span><span class="sb-live-public-artist-name-text">${safe(footerText)}</span></span>${statusHtml}</div>`;
           }).join('');
           revealQueue.forEach((item,index)=>{
             const el=box.querySelector('[data-sb-live-reveal-card="'+item.number+'"]');
