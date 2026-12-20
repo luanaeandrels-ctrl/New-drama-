@@ -96,6 +96,20 @@ async function serveObject(request, env, key) {
   let object;
   let status = 200;
   let contentRange = "";
+  let responseLength = null;
+
+  if (request.method === "HEAD") {
+    const head = await env.MEDIA_BUCKET.head(key);
+    if (!head) return new Response("Not found", { status: 404, headers: corsHeaders() });
+    const headers = new Headers(corsHeaders());
+    head.writeHttpMetadata(headers);
+    headers.set("Accept-Ranges", "bytes");
+    headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    headers.set("X-Content-Type-Options", "nosniff");
+    headers.set("ETag", head.httpEtag);
+    headers.set("Content-Length", String(head.size));
+    return new Response(null, { status: 200, headers });
+  }
 
   if (rangeHeader) {
     const match = rangeHeader.match(/^bytes=(\d*)-(\d*)$/);
@@ -122,6 +136,7 @@ async function serveObject(request, env, key) {
       });
     }
     const length = end - start + 1;
+    responseLength = length;
     object = await env.MEDIA_BUCKET.get(key, { range: { offset: start, length } });
     if (!object) return new Response("Not found", { status: 404, headers: corsHeaders() });
     status = 206;
@@ -138,11 +153,7 @@ async function serveObject(request, env, key) {
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("ETag", object.httpEtag);
   if (contentRange) headers.set("Content-Range", contentRange);
-  if (status === 206) headers.set("Content-Length", String(object.size));
-  if (request.method === "HEAD") {
-    const head = await env.MEDIA_BUCKET.head(key);
-    return new Response(null, { status: 200, headers: { ...Object.fromEntries(headers), "Content-Length": String(head?.size || 0) } });
-  }
+  if (responseLength !== null) headers.set("Content-Length", String(responseLength));
   return new Response(object.body, { status, headers });
 }
 
