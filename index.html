@@ -5046,8 +5046,8 @@
     const db = getFirestore(app);
     const provider = new GoogleAuthProvider();
 
-    const CLOUDINARY_CLOUD_NAME = 'l6tlvzln';
-    const CLOUDINARY_UPLOAD_PRESET = 'umbrella';
+    // Worker isolado para uploads e entrega de mídia via Cloudflare R2.
+    const SHERBLUSS_MEDIA_WORKER_URL = 'https://sherbluss-media.luanaeandre-ls.workers.dev';
     const LOCAL_KEY = 'sherbluss_state_v3';
     const MAX_FILE_BYTES = 25 * 1024 * 1024;
     const TOLERANCE_BYTES = 25 * 1024 * 1024;
@@ -8393,7 +8393,7 @@ const slides=[...track.children];dots.innerHTML=slides.map((_,i)=>'<button type=
       const item = findBiasRecordByDocId(docId);
       if (!item) return;
 
-      const up = await uploadMediaToCloudinary(file);
+      const up = await uploadMediaToR2(file);
       if (!up) return;
 
       try {
@@ -10301,7 +10301,7 @@ const slides=[...track.children];dots.innerHTML=slides.map((_,i)=>'<button type=
         return;
       }
 
-      const up = await uploadMediaToCloudinary(file);
+      const up = await uploadMediaToR2(file);
       if (!up) return;
 
       document.getElementById('profileAvatarLabel').textContent = '✅ Foto de perfil atualizada';
@@ -10408,7 +10408,7 @@ const slides=[...track.children];dots.innerHTML=slides.map((_,i)=>'<button type=
       let mediaType = '';
 
       if (st.file) {
-        const up = await uploadMediaToCloudinary(st.file);
+        const up = await uploadMediaToR2(st.file);
         if (!up) return;
         mediaUrl = up.url;
         mediaType = up.type;
@@ -10854,7 +10854,7 @@ const slides=[...track.children];dots.innerHTML=slides.map((_,i)=>'<button type=
         return;
       }
 
-      const up = await uploadMediaToCloudinary(file);
+      const up = await uploadMediaToR2(file);
       if (!up) return;
 
       tempBiasPhotoPreviewUrl = up.url;
@@ -11514,7 +11514,7 @@ const slides=[...track.children];dots.innerHTML=slides.map((_,i)=>'<button type=
             sendBtn.textContent = '...';
           }
           try {
-            const up = await uploadMediaToCloudinary(activeFile);
+            const up = await uploadMediaToR2(activeFile);
             if (!up) return;
             mediaUrl = up.url;
             mediaType = up.type;
@@ -13865,42 +13865,38 @@ const slides=[...track.children];dots.innerHTML=slides.map((_,i)=>'<button type=
       return file;
     }
 
-    async function uploadMediaToCloudinary(file) {
+    async function uploadMediaToR2(file) {
       const ready = await prepareMediaFile(file);
       if (!ready) return null;
 
-      const isVideo = ready.type.startsWith('video/');
-      const rt = isVideo ? 'video' : 'image';
-      const fd = new FormData();
-      fd.append('file', ready);
-      fd.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
-
       try {
-        const r = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/${rt}/upload`, {
+        const user = auth?.currentUser;
+        if (!user) throw new Error('Entre na sua conta para enviar fotos e vídeos.');
+        if (!SHERBLUSS_MEDIA_WORKER_URL) throw new Error('O serviço de mídia ainda não foi configurado.');
+
+        const token = await user.getIdToken();
+        const contentType = ready.type || file.type || 'application/octet-stream';
+        const response = await fetch(SHERBLUSS_MEDIA_WORKER_URL.replace(/\/$/, '') + '/upload', {
           method: 'POST',
-          body: fd
+          headers: {
+            'Authorization': 'Bearer ' + token,
+            'Content-Type': contentType
+          },
+          body: ready
         });
-        const d = await r.json();
-        if (d.secure_url) {
-          return {
-            url: d.secure_url,
-            type: rt
-          };
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.url) {
+          throw new Error(data.error || `O serviço de mídia respondeu com erro (${response.status}).`);
         }
-        const errMsg = String(d.error?.message || '').toLowerCase();
-        if (errMsg.includes('file size too large') || errMsg.includes('too large')) {
-          showSpecificUploadError(
-            'Limite de tamanho excedido (25 MB)',
-            'O arquivo excede o tamanho máximo permitido de 25 MB.'
-          );
-          return null;
-        }
-        throw new Error(d.error?.message || 'Falha no upload');
+        return {
+          url: data.url,
+          type: data.type || (contentType.startsWith('video/') ? 'video' : 'image')
+        };
       } catch (e) {
         console.error(e);
         showSpecificUploadError(
-          'Erro no envio do arquivo',
-          `Não foi possível concluir o envio da mídia: ${escapeHtml(e.message || 'falha de rede ou arquivo inválido')}.`
+          'Erro no envio da mídia',
+          `Não foi possível salvar a foto ou o vídeo no novo armazenamento: ${escapeHtml(e.message || 'falha de rede ou arquivo inválido')}.`
         );
         return null;
       }
